@@ -54,3 +54,30 @@ def pz_restart(request):
     else:
         messages.error(request, _('Could not restart the server.'))
     return redirect(reverse('server:home'))
+
+
+@login_required
+def pz_logs(request):
+    """Show the tail of the PZ subprocess log (run/pz-server.log).
+
+    ``?lines=N`` -> show the last N lines (default 50). ``has_more`` + a
+    "load more" link let the user page back through older output.
+    """
+    try:
+        lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
+    except (TypeError, ValueError):
+        lines = pz_server.DEFAULT_LOG_LINES
+    lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
+
+    total, log_lines = pz_server.read_log_tail(lines)
+    context = {
+        'log_lines': log_lines,
+        'lines': lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'step': pz_server.LOG_STEP,
+        'log_path': str(pz_server.log_file()),
+    }
+    return render(request, 'server/logs.html', context)

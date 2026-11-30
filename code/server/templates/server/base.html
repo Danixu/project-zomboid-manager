@@ -24,6 +24,10 @@
          href="{% url 'server:home' %}">
         <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
       </a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
+         href="{% url 'server:pz-logs' %}">
+        <span class="nav-ico" aria-hidden="true">≣</span> {% trans "Server Logs" %}
+      </a>
       <a class="nav-item" href="{% url 'admin:index' %}">
         <span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Admin" %}
       </a>

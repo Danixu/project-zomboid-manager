@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 22:56+0000\n"
+"POT-Creation-Date: 2026-11-30 23:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -31,24 +31,30 @@ msgstr "Ir"
 msgid "Main"
 msgstr "Principal"
 
-#: server/templates/server/base.html:25 server/templates/server/base.html:54
+#: server/templates/server/base.html:25 server/templates/server/base.html:58
 #: server/templates/server/home.html:4 server/templates/server/home.html:5
 msgid "Home"
 msgstr "Inicio"
 
-#: server/templates/server/base.html:28
+#: server/templates/server/base.html:29 server/templates/server/logs.html:4
+#: server/templates/server/logs.html:5 server/templates/server/logs.html:12
+#: server/templates/server/logs.html:20
+msgid "Server Logs"
+msgstr "Registros del servidor"
+
+#: server/templates/server/base.html:32
 msgid "Admin"
 msgstr "Admin"
 
-#: server/templates/server/base.html:38
+#: server/templates/server/base.html:42
 msgid "superuser"
 msgstr "superusuario"
 
-#: server/templates/server/base.html:40
+#: server/templates/server/base.html:44
 msgid "user"
 msgstr "usuario"
 
-#: server/templates/server/base.html:46
+#: server/templates/server/base.html:50
 msgid "Log out"
 msgstr "Cerrar sesión"
 
@@ -118,6 +124,32 @@ msgstr "Contraseña"
 msgid "Trouble logging in? Contact an administrator."
 msgstr "¿Problemas para entrar? Contacta con un administrador."
 
+#: server/templates/server/logs.html:8
+msgid "Refresh"
+msgstr "Actualizar"
+
+#: server/templates/server/logs.html:14
+msgid "Project Zomboid subprocess output, appended to"
+msgstr "Salida del subproceso de Project Zomboid, añadida a"
+
+#: server/templates/server/logs.html:16
+#, python-format
+msgid "Showing the last %(shown)s of %(total)s line(s)."
+msgstr "Mostrando las últimas %(shown)s de %(total)s línea(s)."
+
+#: server/templates/server/logs.html:23
+msgid "No log output yet."
+msgstr "Aún no hay salida de registro."
+
+#: server/templates/server/logs.html:29
+#, python-format
+msgid "Load %(n)s more"
+msgstr "Cargar %(n)s más"
+
+#: server/templates/server/logs.html:32
+msgid "Back to start"
+msgstr "Volver al inicio"
+
 #: server/views.py:31
 msgid "The server is already running."
 msgstr "El servidor ya está en ejecución."
@@ -145,8 +177,3 @@ msgstr "Servidor reiniciado."
 #: server/views.py:55
 msgid "Could not restart the server."
 msgstr "No se pudo reiniciar el servidor."
-
-
-
-
-

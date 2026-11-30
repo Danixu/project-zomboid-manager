@@ -18,15 +18,19 @@ Settings (environment variable wins, then Django setting, then default):
   Default: ``<project>/run``.
 
 The child is started detached (``start_new_session``) with its own session so
-Ctrl+C on Django does not kill it, and its output is appended to
-``pz-server.log``. A pid file plus a liveness check prevents launching a
-second PZ instance when Django reloads (e.g. the ``runserver`` autoreloader).
+Ctrl+C on Django does not kill it, and its output is captured in
+``pz-server.log``. The log is TRUNCATED each time PZ is (re)started, then
+appended within a run, so it only ever contains the current run. A pid file
+plus a liveness check prevents launching a second PZ instance when Django
+reloads (e.g. the ``runserver`` autoreloader).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
+from collections import deque
 import shlex
 import shutil
 import signal
@@ -43,13 +47,37 @@ logger = logging.getLogger(__name__)
 # would make Python try to reap it) and so callers can inspect it later.
 process: subprocess.Popen[bytes] | None = None
 
-# Names of the PZ dedicated-server executable on Linux, in order of preference.
-DEFAULT_BINARY_NAMES = ('ProjectZomboidServer', 'ProjectZomboidServer64')
+# Names of the PZ server launcher on Linux, in order of preference.
+# - `ProjectZomboidServer`(/64): the Steam "Project Zomboid Dedicated Server" tool.
+# - `start-server.sh`: ships inside the main game dir `ProjectZomboid/projectzomboid/`.
+DEFAULT_BINARY_NAMES = ('ProjectZomboidServer', 'ProjectZomboidServer64', 'start-server.sh')
 
 PIDFILE_NAME = 'pz-server.pid'
 LOGFILE_NAME = 'pz-server.log'
 
+# PZ subprocess output -> run/pz-server.log (stdout+stderr); truncated on each start.
+DEFAULT_LOG_LINES = 50   # lines shown initially in the UI
+LOG_STEP = 50            # how many more each "load more" adds
+MAX_LOG_LINES = 10000    # safety cap for ?lines=
+
 _FALSY = {'0', 'false', 'no', 'off'}
+
+# Project Zomboid prints its version at startup in several shapes, e.g.
+#   version=41.78.16 demo=false
+#   versionNumber=41.64 - IWBUMS demo=false
+#   ZNet: SetKeyValue key='version' value='41.78.16'
+#   Version 41.78.16 / Build 41.78.16
+_VERSION_NUM = r'(\d+\.\d+(?:\.\d+)?)'
+_VERSION_PATTERNS = (
+    # Project Zomboid prints its OWN version as version=X.Y.Z (not java.version,
+    # java.specification.version, java.vm.version, os.version, OS ... version: ...).
+    re.compile(r'(?<![\w.])version\s*=\s*[\'"]?' + _VERSION_NUM, re.IGNORECASE),
+    re.compile(r'(?<![\w.])versionNumber\s*=\s*[\'"]?' + _VERSION_NUM, re.IGNORECASE),
+    re.compile(r"key='version'\s+value=['\"]" + _VERSION_NUM, re.IGNORECASE),
+    re.compile(r'(?<![\w.])version\s+' + _VERSION_NUM, re.IGNORECASE),
+)
+_VERSION_FILES = ('version.txt', 'media/version.txt', 'game/version.txt')
+_UNKNOWN = 'unknown'
 
 
 def _setting(name: str, default=None):
@@ -259,7 +287,10 @@ def start_server() -> subprocess.Popen[bytes] | None:
 
     log_path = run_dir / LOGFILE_NAME
     try:
-        log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
+        # Truncate the log on each fresh start; append within the run.
+        # (Opened 'wb' only now, i.e. NOT when we early-returned because PZ
+        # is already running.) 'wb' then Popen writes at its own offset 0.
+        log_file = open(log_path, 'wb')  # noqa: SIM115 - handed to the child
     except OSError as exc:
         logger.error('Could not open PZ log file %s: %s', log_path, exc)
         return None
@@ -299,6 +330,36 @@ def _pidfile() -> Path:
     return _run_dir() / PIDFILE_NAME
 
 
+def log_file() -> Path:
+    """Path to the PZ subprocess stdout/stderr log (truncated on each start)."""
+    return _run_dir() / LOGFILE_NAME
+
+
+def read_log_tail(max_lines: int = DEFAULT_LOG_LINES, log_path: Path | None = None) -> tuple[int, list[str]]:
+    """Return ``(total_lines, last ``max_lines`` lines)`` from the PZ log.
+
+    Streaming read with ``deque(maxlen=...)`` -> O(max_lines) memory, never
+    loads the whole file. Missing file -> ``(0, [])``. Undecodable bytes are
+    replaced. Trailing newlines stripped. ``max_lines`` is clamped to >= 1.
+    """
+    path = log_path if log_path is not None else log_file()
+    try:
+        max_lines = max(1, int(max_lines))
+    except (TypeError, ValueError):
+        max_lines = DEFAULT_LOG_LINES
+
+    total = 0
+    tail: deque[str] = deque(maxlen=max_lines)
+    try:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                total += 1
+                tail.append(line.rstrip('\r\n'))
+    except OSError:
+        return (0, [])
+    return total, list(tail)
+
+
 def _current_pid() -> int | None:
     """PID of the running PZ instance (in-memory handle or pid file), if any."""
     if process is not None and process.poll() is None:
@@ -316,8 +377,58 @@ def is_running() -> bool:
 
 
 def get_pz_version() -> str:
-    """PZ server version, if known. Not detected yet -> literal 'unknown'."""
-    return 'unknown'
+    """Best-effort Project Zomboid server version, or ``'unknown'``.
+
+    Sources, in order (never starts the PZ server):
+      1. ``PZ_VERSION`` env var / Django setting (explicit override).
+      2. a version file shipped with PZ (``version.txt`` etc.).
+      3. parsed from the captured subprocess output ``pz-server.log``.
+    """
+    explicit = _setting('PZ_VERSION')
+    if explicit:
+        return str(explicit).strip() or _UNKNOWN
+
+    version = _read_version_file()
+    if version:
+        return version
+
+    version = _parse_version_from_log()
+    if version:
+        return version
+
+    return _UNKNOWN
+
+
+def _read_version_file() -> str | None:
+    """Find a version string in a PZ-shipped version file, if any."""
+    binary = find_binary()
+    roots = []
+    if binary is not None:
+        roots.append(binary.parent)
+    server_dir = _setting('PZ_SERVER_DIR')
+    if server_dir:
+        roots.append(Path(str(server_dir)).expanduser())
+    for root in roots:
+        for rel in _VERSION_FILES:
+            try:
+                text = (root / rel).read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            match = re.search(_VERSION_NUM, text)
+            if match:
+                return match.group(1)
+    return None
+
+
+def _parse_version_from_log() -> str | None:
+    """Scan the captured PZ output (current run only) for a version string, latest first."""
+    _total, lines = read_log_tail(MAX_LOG_LINES, log_file())
+    for line in reversed(lines):
+        for pattern in _VERSION_PATTERNS:
+            match = pattern.search(line)
+            if match:
+                return match.group(1)
+    return None
 
 
 def stop_server(timeout: float = 5.0) -> bool:

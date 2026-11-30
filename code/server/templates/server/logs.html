@@ -1,0 +1,36 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+
+{% block body_class %}page-logs{% endblock %}
+
+{% block title %}{% trans "Server Logs" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Server Logs" %}{% endblock %}
+
+{% block topbar_extra %}
+  <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}?lines={{ lines }}">{% trans "Refresh" %}</a>
+{% endblock %}
+
+{% block content %}
+  <h1>{% trans "Server Logs" %}</h1>
+  <p class="muted small">
+    {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
+    <code class="log-path">{{ log_path }}</code>.
+    {% blocktrans %}Showing the last {{ shown }} of {{ total }} line(s).{% endblocktrans %}
+  </p>
+
+  {% if log_lines %}
+    <pre class="logs" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}<span class="log-line">{{ line }}</span>
+{% endfor %}</pre>
+  {% else %}
+    <p class="muted">{% trans "No log output yet." %}</p>
+  {% endif %}
+
+  <div class="card-actions">
+    {% if has_more %}
+      <a class="btn btn-primary" href="{% url 'server:pz-logs' %}?lines={{ next_lines }}">
+        {% blocktrans with n=step %}Load {{ n }} more{% endblocktrans %}
+      </a>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}">{% trans "Back to start" %}</a>
+  </div>
+{% endblock %}
