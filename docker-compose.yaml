@@ -2,7 +2,7 @@ services:
   web:
     build: .
     # Bind to 0.0.0.0 INSIDE the container (not just localhost) ...
-    command: python manage.py runserver 0.0.0.0:8000
+    command: python manage.py migrate && python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./code:/app
     ports:

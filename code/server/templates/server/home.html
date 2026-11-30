@@ -1,0 +1,54 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Home" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Home" %}{% endblock %}
+
+{% block content %}
+  <h1>Project Zomboid Manager</h1>
+  <p class="muted">
+    {% blocktrans with username=request.user.username %}Dedicated-server management panel for Project Zomboid. Logged in as <strong>{{ username }}</strong>.{% endblocktrans %}
+  </p>
+
+  <div class="card-grid">
+
+    {# --- Server card: status, version, toggle start/stop + restart ----- #}
+    <section class="card">
+      <h2 class="card-title">{% trans "Server" %}</h2>
+      <p class="small muted">{% trans "Control the Project Zomboid process." %}</p>
+
+      <div class="field">
+        <span class="muted small">{% trans "Status" %}:</span>
+        {% if pz_running %}
+          <span class="badge ok"><span class="dot"></span>{% trans "Running" %}</span>
+        {% else %}
+          <span class="badge danger"><span class="dot"></span>{% trans "Stopped" %}</span>
+        {% endif %}
+      </div>
+
+      <div class="field">
+        <span class="muted small">{% trans "Version" %}:</span>
+        <span class="badge"><span class="dot"></span>{{ pz_version }}</span>
+      </div>
+
+      <div class="card-actions">
+        {# Single toggle: same button; value + style + action depend on state. #}
+        <form method="post"
+              action="{% if pz_running %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
+          {% csrf_token %}
+          {% if pz_running %}
+            <button type="submit" class="btn btn-danger">{% trans "Stop" %}</button>
+          {% else %}
+            <button type="submit" class="btn btn-primary">{% trans "Start" %}</button>
+          {% endif %}
+        </form>
+
+        <form method="post" action="{% url 'server:pz-restart' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost">{% trans "Restart" %}</button>
+        </form>
+      </div>
+    </section>
+
+  </div>
+{% endblock %}

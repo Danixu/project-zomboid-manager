@@ -43,6 +43,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -100,10 +101,28 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Authentication (Django users)
+# Where @login_required sends anonymous users, and where to land after
+# login/logout. Use namespaced route names from server/urls.py.
+LOGIN_URL = 'server:login'
+LOGIN_REDIRECT_URL = 'server:home'
+LOGOUT_REDIRECT_URL = 'server:login'
+
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+# Source strings in this project are written in English; default to
+# Spanish via locale/es. LocaleMiddleware can pick another language per
+# request (Accept-Language header / `django_language` cookie).
+LANGUAGE_CODE = 'es'
+
+LANGUAGES = [
+    ('es', 'Español'),
+    ('en', 'English'),
+]
+
+# Where translation catalogs (.po/.mo) live. `makemessages` + `compilemessages`.
+LOCALE_PATHS = [BASE_DIR / 'locale']
 
 TIME_ZONE = 'UTC'
 
@@ -116,6 +135,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Where `collectstatic` gathers static files for production serving.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

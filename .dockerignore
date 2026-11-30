@@ -37,6 +37,10 @@ code/db.sqlite3
 code/run/
 run/
 
+# Collected static files (produced by `collectstatic`)
+code/staticfiles/
+staticfiles/
+
 # Editor / OS noise
 .DS_Store
 *.swp

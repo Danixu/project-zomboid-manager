@@ -29,8 +29,10 @@ import logging
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -291,6 +293,85 @@ def start_server() -> subprocess.Popen[bytes] | None:
         process.pid, binary, log_path,
     )
     return process
+
+
+def _pidfile() -> Path:
+    return _run_dir() / PIDFILE_NAME
+
+
+def _current_pid() -> int | None:
+    """PID of the running PZ instance (in-memory handle or pid file), if any."""
+    if process is not None and process.poll() is None:
+        return process.pid
+    return _already_running(_pidfile())
+
+
+def is_running() -> bool:
+    """Whether a PZ server process we started is currently alive.
+
+    This is process-level liveness, not a guarantee that PZ has finished
+    loading / is accepting players.
+    """
+    return _current_pid() is not None
+
+
+def get_pz_version() -> str:
+    """PZ server version, if known. Not detected yet -> literal 'unknown'."""
+    return 'unknown'
+
+
+def stop_server(timeout: float = 5.0) -> bool:
+    """Stop the running PZ server. Returns True if it was running.
+
+    Sends SIGTERM (PZ shuts down gracefully where supported), waits up to
+    ``timeout`` seconds, then SIGKILL as a fallback. Never raises.
+    """
+    global process
+
+    pid = _current_pid()
+    if pid is None:
+        _clear_pidfile()
+        return False
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except (ProcessLookupError, OSError):
+        pass
+
+    deadline = time.monotonic() + max(timeout, 0.0)
+    while time.monotonic() < deadline and _pid_alive(pid):
+        time.sleep(0.1)
+
+    if _pid_alive(pid):
+        sigkill = getattr(signal, 'SIGKILL', signal.SIGTERM)
+        try:
+            os.kill(pid, sigkill)
+        except (ProcessLookupError, OSError):
+            pass
+
+    # Reap our own child if we still hold a handle.
+    if process is not None:
+        try:
+            process.wait(timeout=0.2)
+        except Exception:  # noqa: BLE001 - never let cleanup raise
+            pass
+    process = None
+    _clear_pidfile()
+    logger.info('Stopped PZ server (pid=%s).', pid)
+    return True
+
+
+def restart_server() -> subprocess.Popen[bytes] | None:
+    """Stop the PZ server (if running) and start it again."""
+    stop_server()
+    return start_server()
+
+
+def _clear_pidfile() -> None:
+    try:
+        _pidfile().unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 def autostart() -> None:

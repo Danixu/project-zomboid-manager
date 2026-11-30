@@ -1,0 +1,16 @@
+{% load i18n %}
+{% get_current_language as CURRENT_LANGUAGE %}
+{% get_available_languages as AVAILABLE_LANGUAGES %}
+<form class="lang-switch" action="{% url 'set_language' %}" method="post">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label class="lang-label" for="lang-{{ request.resolver_match.url_name|default:'page' }}">{% trans "Language" %}</label>
+  <select name="language" id="lang-{{ request.resolver_match.url_name|default:'page' }}"
+          aria-label="{% trans 'Language' %}"
+          onchange="this.form.submit()">
+    {% for code, name in AVAILABLE_LANGUAGES %}
+      <option value="{{ code }}" {% if code == CURRENT_LANGUAGE %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit" class="btn btn-ghost lang-go">{% trans "Go" %}</button></noscript>
+</form>

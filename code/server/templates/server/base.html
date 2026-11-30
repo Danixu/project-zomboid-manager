@@ -1,0 +1,74 @@
+{% load static %}
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'es' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Project Zomboid Manager{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'server/css/style.css' %}">
+</head>
+<body class="app {% block body_class %}{% endblock %}">
+
+  {% if request.user.is_authenticated %}
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'server:home' %}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Project Zomboid
+        <span class="brand-sub">Manager</span>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="{% trans 'Main' %}">
+      <a class="nav-item {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}"
+         href="{% url 'server:home' %}">
+        <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
+      </a>
+      <a class="nav-item" href="{% url 'admin:index' %}">
+        <span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Admin" %}
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+        <span>
+          <span class="user-name">{{ request.user.username }}</span>
+          {% if request.user.is_superuser %}
+            <span class="user-role">{% trans "superuser" %}</span>
+          {% else %}
+            <span class="user-role">{% trans "user" %}</span>
+          {% endif %}
+        </span>
+      </div>
+      <form method="post" action="{% url 'server:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger btn-block">{% trans "Log out" %}</button>
+      </form>
+    </div>
+  </aside>
+  {% endif %}
+
+  <main class="main">
+    <header class="topbar">
+      <span class="topbar-title">{% block topbar_title %}{% trans "Home" %}{% endblock %}</span>
+      <span class="topbar-spacer"></span>
+      {% include "server/_language_switch.html" %}
+      {% block topbar_extra %}{% endblock %}
+    </header>
+
+    <div class="content">
+      {% if messages %}
+        <ul class="messages">
+          {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+</body>
+</html>
