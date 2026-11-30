@@ -1,0 +1,48 @@
+# Version control
+.git/
+.gitignore
+
+# Python artifacts
+**/__pycache__/
+**/*.py[cod]
+**/*.pyc
+**/*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Virtual environments
+venv/
+.venv/
+env/
+__pycache__/
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Local database (do not bake into the image; the volume provides it)
+code/db.sqlite3
+*.sqlite3
+
+# Runtime state produced by the manager
+code/run/
+run/
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*~
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+docker-compose.yaml

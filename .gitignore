@@ -1,0 +1,76 @@
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+*.whl
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.virtualenv/
+
+# Test / type-check / lint caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+*.py,cover
+
+# --- Django -------------------------------------------------------------
+*.sqlite3
+*.sqlite3-journal
+db.sqlite3
+db.sqlite3-*
+local_settings.py
+media/
+staticfiles/
+STATIC_ROOT/
+
+# Secrets / local config (never commit; keep a template separate)
+.env
+.env.*
+!.env.example
+
+# --- Project Zomboid Manager -------------------------------------------
+# Runtime state produced by the manager (see server/pz_server.py)
+run/
+pz-server.pid
+pz-server.log
+
+# Project Zomboid server itself / data, if you drop it inside the repo
+pzserver/
+ProjectZomboidServer
+ProjectZomboidServer64
+
+# --- Logs ---------------------------------------------------------------
+*.log
+logs/
+
+# --- OS / editor noise --------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/

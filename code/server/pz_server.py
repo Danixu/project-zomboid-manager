@@ -1,0 +1,300 @@
+"""Launcher for the Project Zomboid server binary.
+
+First, intentionally small feature of the manager: when Django starts, launch
+the PZ server executable in the background. Nothing is hard-coded; everything
+is configurable through environment variables or Django settings.
+
+Settings (environment variable wins, then Django setting, then default):
+
+- ``PZ_SERVER_BINARY``: path to the PZ server executable.
+  Linux dedicated server: ``ProjectZomboidServer`` (or ``ProjectZomboidServer64``).
+  If unset, ``PZ_SERVER_DIR`` is searched, then ``PATH``.
+- ``PZ_SERVER_DIR``: directory where the PZ server is installed.
+- ``PZ_SERVER_ARGS``: extra arguments for the binary (shell-style, e.g.
+  ``-servername myserver``). Split with :func:`shlex.split`.
+- ``PZ_AUTOSTART``: set to ``0``/``false``/``no``/``off`` to disable launching
+  at Django startup. Default: enabled.
+- ``PZ_RUN_DIR``: directory for the pid file and the captured PZ output log.
+  Default: ``<project>/run``.
+
+The child is started detached (``start_new_session``) with its own session so
+Ctrl+C on Django does not kill it, and its output is appended to
+``pz-server.log``. A pid file plus a liveness check prevents launching a
+second PZ instance when Django reloads (e.g. the ``runserver`` autoreloader).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# Reference to the launched child. Kept so it is not garbage-collected (which
+# would make Python try to reap it) and so callers can inspect it later.
+process: subprocess.Popen[bytes] | None = None
+
+# Names of the PZ dedicated-server executable on Linux, in order of preference.
+DEFAULT_BINARY_NAMES = ('ProjectZomboidServer', 'ProjectZomboidServer64')
+
+PIDFILE_NAME = 'pz-server.pid'
+LOGFILE_NAME = 'pz-server.log'
+
+_FALSY = {'0', 'false', 'no', 'off'}
+
+
+def _setting(name: str, default=None):
+    """Environment variable wins, then Django setting, then default."""
+    env = os.environ.get(name)
+    if env is not None and env != '':
+        return env
+    value = getattr(settings, name, None)
+    if value is not None and value != '':
+        return value
+    return default
+
+
+# One-shot management commands that are not starting a web server; running
+# `manage.py migrate`, `manage.py check`, etc. must not launch PZ.
+NON_SERVER_COMMANDS = frozenset({
+    'check', 'migrate', 'makemigrations', 'showmigrations', 'sqlmigrate',
+    'squashmigrations', 'flush', 'loaddata', 'dumpdata', 'inspectdb',
+    'collectstatic', 'shell', 'dbshell', 'createsuperuser', 'changepassword',
+    'test', 'testserver', 'makemessages', 'compilemessages', 'diffsettings',
+    'startproject', 'startapp', 'sendtestemail', 'clearsessions',
+    'remove_stale_contenttypes', 'createcachetable', 'optimizemigration',
+})
+
+
+def autostart_enabled() -> bool:
+    """Whether PZ should be launched automatically when Django starts."""
+    if str(_setting('PZ_AUTOSTART', '1')).strip().lower() in _FALSY:
+        return False
+    argv = sys.argv or []
+    # Never launch during the test suite.
+    if 'test' in argv or 'testserver' in argv:
+        return False
+    # Skip one-shot management commands that aren't starting a server.
+    if NON_SERVER_COMMANDS.intersection(argv[1:]):
+        return False
+    # `runserver` with autoreload runs ready() in a reloader parent AND in a
+    # child; only the child (RUN_MAIN=true) should launch PZ.
+    if _is_dev_reloader_parent():
+        return False
+    return True
+
+
+def _is_dev_reloader_parent() -> bool:
+    if os.environ.get('RUN_MAIN') == 'true':
+        return False
+    argv = sys.argv or []
+    prog = Path(argv[0]).name if argv else ''
+    if prog in {'manage.py', 'django-admin'} and len(argv) >= 2 and argv[1] == 'runserver':
+        return '--noreload' not in argv
+    return False
+
+
+def find_binary() -> Path | None:
+    """Locate the PZ server executable, or None if it cannot be found."""
+    explicit = _setting('PZ_SERVER_BINARY')
+    if explicit:
+        return Path(str(explicit)).expanduser()
+
+    server_dir = _setting('PZ_SERVER_DIR')
+    if server_dir:
+        directory = Path(str(server_dir)).expanduser()
+        for name in DEFAULT_BINARY_NAMES:
+            candidate = directory / name
+            if candidate.is_file():
+                return candidate
+
+    for name in DEFAULT_BINARY_NAMES:
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+
+    return None
+
+
+def _run_dir() -> Path:
+    configured = _setting('PZ_RUN_DIR')
+    directory = Path(str(configured)).expanduser() if configured else Path(settings.BASE_DIR) / 'run'
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def _proc_starttime(pid: int) -> str | None:
+    """Process start time from Linux /proc, or None if unavailable.
+
+    Used to detect PID reuse: a recycled PID has a different start time.
+    """
+    try:
+        stat = Path(f'/proc/{pid}/stat').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    try:
+        # Format: pid (comm) state ... ; field 22 (starttime) is index 19
+        # after the comm field, which itself may contain spaces/parens.
+        return stat[stat.rfind(')') + 2:].split()[19]
+    except (IndexError, ValueError):
+        return None
+
+
+def _proc_state(pid: int) -> str | None:
+    """Process state letter from Linux /proc (e.g. 'Z' for zombie), or None."""
+    try:
+        stat = Path(f'/proc/{pid}/stat').read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    try:
+        return stat[stat.rfind(')') + 2:].split()[0]
+    except IndexError:
+        return None
+
+
+def _pid_alive(pid: int) -> bool:
+    """Best-effort check that a PID refers to a live process."""
+    if pid <= 0:
+        return False
+    # Never treat ourselves (or our parent) as an already-running PZ.
+    if pid in (os.getpid(), os.getppid()):
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # exists, owned by someone else
+    except OSError:
+        return False
+    if _proc_state(pid) == 'Z':
+        return False  # zombie: no longer running
+    return True
+
+
+def _already_running(pidfile: Path) -> int | None:
+    """PID of an already-running PZ instance launched previously, if any.
+
+    The pid file stores ``pid [starttime]``; if a start time was recorded and
+    the live process's start time differs, the PID was reused -> not us.
+    """
+    try:
+        parts = pidfile.read_text(encoding='utf-8').split()
+    except OSError:
+        return None
+    if not parts:
+        return None
+    try:
+        pid = int(parts[0])
+    except ValueError:
+        return None
+    if not _pid_alive(pid):
+        return None
+    recorded_start = parts[1] if len(parts) > 1 else None
+    current_start = _proc_starttime(pid)
+    if recorded_start and current_start and recorded_start != current_start:
+        return None  # PID reused by an unrelated process
+    return pid
+
+
+def start_server() -> subprocess.Popen[bytes] | None:
+    """Launch the PZ server in the background. Never raises.
+
+    Returns the :class:`subprocess.Popen` handle, or None if PZ was not
+    started (missing binary, already running, or launch error). Django itself
+    is left running in all cases.
+    """
+    global process
+
+    binary = find_binary()
+    if binary is None:
+        logger.error(
+            'PZ server binary not found. Set PZ_SERVER_BINARY to the path of '
+            'the executable (e.g. /opt/pzserver/ProjectZomboidServer) or '
+            'PZ_SERVER_DIR to its install directory.'
+        )
+        return None
+
+    if not binary.is_file():
+        logger.error(
+            'PZ server binary not found at %s. Check PZ_SERVER_BINARY.', binary
+        )
+        return None
+
+    if os.name != 'nt' and not os.access(binary, os.X_OK):
+        logger.error(
+            'PZ server binary %s is not executable. Run `chmod +x %s`.', binary, binary
+        )
+        return None
+
+    run_dir = _run_dir()
+    pidfile = run_dir / PIDFILE_NAME
+
+    if process is not None and process.poll() is None:
+        logger.info('PZ server already running (pid=%s), not starting another.', process.pid)
+        return None
+
+    existing_pid = _already_running(pidfile)
+    if existing_pid is not None:
+        logger.info('PZ server already running (pid=%s), not starting another.', existing_pid)
+        return None
+
+    args = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
+    cwd = binary.parent
+    env = os.environ.copy()
+    if os.name != 'nt':
+        # PZ ships native libraries next to the binary; help the loader find them.
+        libdir = str(cwd)
+        current = env.get('LD_LIBRARY_PATH')
+        env['LD_LIBRARY_PATH'] = libdir + (os.pathsep + current if current else '')
+
+    log_path = run_dir / LOGFILE_NAME
+    try:
+        log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
+    except OSError as exc:
+        logger.error('Could not open PZ log file %s: %s', log_path, exc)
+        return None
+
+    try:
+        process = subprocess.Popen(  # noqa: S603 - trusted configured binary
+            [str(binary), *args],
+            cwd=str(cwd),
+            stdin=subprocess.DEVNULL,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            env=env,
+            start_new_session=True,  # detach: Ctrl+C on Django won't kill PZ
+        )
+    except OSError as exc:
+        logger.error('Could not launch PZ server binary %s: %s', binary, exc)
+        return None
+    finally:
+        log_file.close()  # the child has its own copy of the fd
+
+    try:
+        start = _proc_starttime(process.pid)
+        pidfile.write_text(
+            f'{process.pid} {start or ""}'.rstrip(), encoding='utf-8'
+        )
+    except OSError as exc:
+        logger.warning('Could not write pid file %s: %s', pidfile, exc)
+
+    logger.info(
+        'Started PZ server (pid=%s, binary=%s, log=%s)',
+        process.pid, binary, log_path,
+    )
+    return process
+
+
+def autostart() -> None:
+    """Entry point called from ``AppConfig.ready``."""
+    if not autostart_enabled():
+        return
+    start_server()

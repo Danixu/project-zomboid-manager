@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    # Bind to 0.0.0.0 INSIDE the container (not just localhost) ...
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./code:/app
+    ports:
+      # ... and publish it on all host interfaces so it is reachable from
+      # outside, not only from localhost. host:8000 -> container:8000.
+      - "0.0.0.0:8000:8000"
+    environment:
+      # Development: run a fake, never-ending PZ process instead of needing a
+      # real Project Zomboid install inside the container. Override
+      # PZ_SERVER_BINARY with the real binary (e.g. /opt/pzserver/ProjectZomboidServer)
+      # or set PZ_AUTOSTART=0 to disable launching PZ entirely.
+      PZ_SERVER_BINARY: ${PZ_SERVER_BINARY:-/app/scripts/fake-pz-server.sh}
+      PZ_AUTOSTART: ${PZ_AUTOSTART:-1}
