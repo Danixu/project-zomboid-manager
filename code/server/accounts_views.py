@@ -105,6 +105,7 @@ def user_delete(request, pk):
 @login_required
 @permission_required('auth.add_group', raise_exception=True)
 @require_POST
+@transaction.atomic
 def group_create(request):
     name = (request.POST.get('name') or '').strip()
     if not name:
@@ -112,7 +113,9 @@ def group_create(request):
     elif Group.objects.filter(name=name).exists():
         messages.error(request, _('That group already exists.'))
     else:
-        Group.objects.create(name=name)
+        group = Group.objects.create(name=name)
+        if request.user.has_perm('auth.change_permission') and 'permissions' in request.POST:
+            group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
         messages.success(request, _('Group created.'))
     return redirect(reverse('server:users') + '?tab=groups')
 
@@ -145,8 +148,9 @@ def group_permissions_update(request, pk):
 @login_required
 @permission_required('auth.change_group', raise_exception=True)
 @require_POST
+@transaction.atomic
 def group_update(request, pk):
-    """Rename a group. (Members/permissions handled separately.)"""
+    """Rename a group + (optionally) set its permissions, in one popup."""
     group = get_object_or_404(Group, pk=pk)
     name = (request.POST.get('name') or '').strip()
     if not name:
@@ -156,6 +160,8 @@ def group_update(request, pk):
     else:
         group.name = name
         group.save(update_fields=['name'])
+        if request.user.has_perm('auth.change_permission') and 'permissions' in request.POST:
+            group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
         messages.success(request, _('Group updated.'))
     return redirect(reverse('server:users') + '?tab=groups')
 
@@ -191,3 +197,20 @@ def user_delete_many(request):
     if count:
         messages.success(request, _('Users deleted.'))
     return redirect(reverse('server:users'))
+
+
+@login_required
+@permission_required('auth.delete_group', raise_exception=True)
+@require_POST
+@transaction.atomic
+def group_delete_many(request):
+    """Delete several groups at once. (Membership/permissions cascade.)"""
+    ids = request.POST.getlist('group_ids')
+    groups = Group.objects.filter(pk__in=ids)
+    count = groups.count()
+    if count:
+        groups.delete()
+        messages.success(request, _('Groups deleted.'))
+    else:
+        messages.info(request, _('No groups selected.'))
+    return redirect(reverse('server:users') + '?tab=groups')
