@@ -201,6 +201,10 @@ body::before {
 .btn:hover { border-color: var(--accent-line); text-decoration: none; }
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.btn:disabled, .btn[disabled], .btn:disabled:hover, .btn[disabled]:hover, .btn:disabled:active {
+  opacity: .45; cursor: not-allowed; transform: none; pointer-events: none;
+  border-color: var(--border); filter: grayscale(35%);
+}
 .btn-primary { background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { border-color: var(--accent-2); background: linear-gradient(180deg, #b8d84a, var(--accent-2)); }
 .btn-ghost { background: transparent; }
@@ -211,7 +215,7 @@ body::before {
 /* Forms */
 .field { margin-bottom: 1rem; }
 label { display: block; font-size: .85rem; color: var(--text-muted); margin-bottom: .35rem; font-weight: 600; }
-input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea {
+input[type="text"], input[type="password"], input[type="email"], input[type="number"], input:not([type]), select, textarea {
   width: 100%; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--border-strong);
   border-radius: var(--radius); padding: .55rem .7rem; outline: none;
@@ -318,7 +322,11 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 .table th, .table td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .table th { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
 .table tr:hover td { background: var(--panel-2); }
-.row-actions { display: flex; gap: .4rem; align-items: flex-start; white-space: nowrap; }
+.row-actions { display: flex; gap: .4rem; align-items: flex-start; white-space: nowrap; justify-content: flex-end; }
+.row-actions-td { text-align: right; }
+.btn-placeholder { visibility: hidden; pointer-events: none; }
+.section-actions { justify-content: flex-start; margin-top: 1rem; margin-bottom: .5rem; }
+.user-select { width: auto; }
 .inline { display: inline; margin: 0; }
 .stack { display: flex; flex-direction: column; gap: .5rem; max-width: 28rem; margin: .5rem 0 1rem; }
 .stack fieldset { border: 1px solid var(--border); border-radius: var(--radius); }
@@ -337,3 +345,14 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 .tab { padding: .5rem 1rem; border-radius: var(--radius) var(--radius) 0 0; color: var(--text-muted); font-weight: 600; border: 1px solid transparent; border-bottom: 0; }
 .tab:hover { color: var(--text); text-decoration: none; background: var(--panel-2); }
 .tab.active { color: var(--accent-2); background: var(--panel); border-color: var(--border); border-bottom: 2px solid var(--panel); margin-bottom: -2px; }
+
+
+/* Modal dialogs (add/edit user & group) */
+dialog.modal {
+  border: 2px solid var(--border); border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--panel), var(--panel-2)); color: var(--text);
+  box-shadow: var(--shadow); padding: 1.25rem; max-width: 30rem; width: calc(100% - 2rem);
+}
+dialog.modal::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(2px); }
+dialog.modal h2, dialog.modal h3 { margin-top: 0; }
+.modal-actions { display: flex; gap: .5rem; justify-content: flex-start; margin: 1.25rem 0 .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }

@@ -383,3 +383,36 @@ msgstr "Miembros"
 
 msgid "Permissions"
 msgstr "Permisos"
+
+msgid "Add user"
+msgstr "Añadir usuario"
+
+msgid "Add group"
+msgstr "Añadir grupo"
+
+msgid "Edit user"
+msgstr "Editar usuario"
+
+msgid "Edit group"
+msgstr "Editar grupo"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Group updated."
+msgstr "Grupo actualizado."
+
+msgid "Delete selected"
+msgstr "Borrar seleccionados"
+
+msgid "Delete selected users?"
+msgstr "¿Borrar los usuarios seleccionados?"
+
+msgid "No users selected."
+msgstr "No hay usuarios seleccionados."
+
+msgid "Users deleted."
+msgstr "Usuarios borrados."
+
+msgid "Select"
+msgstr "Seleccionar"

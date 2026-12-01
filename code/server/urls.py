@@ -22,8 +22,10 @@ urlpatterns = [
     path('users/create/', accounts_views.user_create, name='user-create'),
     path('users/<int:pk>/update/', accounts_views.user_update, name='user-update'),
     path('users/<int:pk>/delete/', accounts_views.user_delete, name='user-delete'),
+    path('users/delete-many/', accounts_views.user_delete_many, name='user-delete-many'),
     path('users/groups/create/', accounts_views.group_create, name='group-create'),
     path('users/groups/<int:pk>/delete/', accounts_views.group_delete, name='group-delete'),
+    path('users/groups/<int:pk>/update/', accounts_views.group_update, name='group-update'),
     path('users/groups/<int:pk>/permissions/', accounts_views.group_permissions_update, name='group-permissions-update'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
