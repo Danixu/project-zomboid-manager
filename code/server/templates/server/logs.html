@@ -14,16 +14,15 @@
   <h1>{% trans "Server Logs" %}</h1>
   <p class="muted small">
     {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
-    <code class="log-path">{{ log_path }}</code>.
-    {% blocktrans %}Showing the last {{ shown }} of {{ total }} line(s).{% endblocktrans %}
+    <code class="log-path" id="log-path">{{ log_path }}</code>.
+    <span id="logs-count">{% blocktrans with shown=shown total=total %}Showing the last {{ shown }} of {{ total }} line(s).{% endblocktrans %}</span>
+    <span class="badge ok" id="logs-live" title="{% trans 'Live' %}"><span class="dot"></span>{% trans "Live" %}</span>
   </p>
 
-  {% if log_lines %}
-    <pre class="logs" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}<span class="log-line">{{ line }}</span>
+  <pre id="logs" class="logs" aria-live="polite" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}{{ line }}
 {% endfor %}</pre>
-  {% else %}
-    <p class="muted">{% trans "No log output yet." %}</p>
-  {% endif %}
+
+  <noscript><p class="muted small">{% trans "No log output yet." %}</p></noscript>
 
   <div class="card-actions">
     {% if has_more %}
@@ -33,4 +32,38 @@
     {% endif %}
     <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}">{% trans "Back to start" %}</a>
   </div>
+
+  {# Real-time updates: poll the JSON feed; safe (textContent, no innerHTML). #}
+  <script>
+    (function () {
+      var pre = document.getElementById('logs');
+      var countEl = document.getElementById('logs-count');
+      var liveEl = document.getElementById('logs-live');
+      var feedUrl = "{% url 'server:pz-logs-feed' %}";
+      var lines = {{ lines|default:50 }};
+      var POLL_MS = 1000;
+
+      async function refresh() {
+        if (document.hidden || !pre) return;
+        try {
+          var res = await fetch(feedUrl + '?lines=' + encodeURIComponent(lines), {
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          });
+          if (!res.ok) return;
+          var data = await res.json();
+          var atBottom = (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 24;
+          pre.textContent = (data.lines || []).join('\n');
+          if (countEl) countEl.textContent = data.shown + ' / ' + data.total;
+          if (liveEl) { liveEl.classList.add('ok'); liveEl.classList.remove('danger'); }
+          if (atBottom) pre.scrollTop = pre.scrollHeight;
+        } catch (e) {
+          if (liveEl) { liveEl.classList.add('danger'); liveEl.classList.remove('ok'); }
+        }
+      }
+
+      refresh();
+      setInterval(refresh, POLL_MS);
+    })();
+  </script>
 {% endblock %}

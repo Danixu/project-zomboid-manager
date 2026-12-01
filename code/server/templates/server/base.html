@@ -75,5 +75,59 @@
     </div>
   </main>
 
+  {% if request.user.is_authenticated %}
+  {# Real-time header server status (safe: textContent, no innerHTML). #}
+  <script>
+    (function () {
+      var box = document.getElementById('server-status');
+      if (!box) return;
+      var statusUrl = "{% url 'server:pz-server-status' %}";
+      var startUrl = "{% url 'server:pz-start' %}";
+      var stopUrl = "{% url 'server:pz-stop' %}";
+      var T = {
+        starting: "{% trans 'Starting'|escapejs %}",
+        running: "{% trans 'Running'|escapejs %}",
+        stopped: "{% trans 'Stopped'|escapejs %}",
+        start: "{% trans 'Start'|escapejs %}",
+        stop: "{% trans 'Stop'|escapejs %}"
+      };
+      function el(id) { return document.getElementById(id); }
+      async function refresh() {
+        if (document.hidden) return;
+        try {
+          var res = await fetch(statusUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+          if (!res.ok) return;
+          var d = await res.json();
+          var badge = el('pz-status-badge');
+          var label = el('pz-status-label');
+          var form = el('pz-toggle-form');
+          var btn = el('pz-toggle-btn');
+          var vlabel = el('pz-version-label');
+          if (vlabel) vlabel.textContent = d.pz_version;
+          if (d.pz_starting) {
+            if (badge) badge.className = 'badge warn';
+            if (label) label.textContent = T.starting;
+            // While starting, show as already started + allow CANCELLING retries.
+            if (form) form.action = stopUrl;
+            if (btn) { btn.textContent = T.stop; btn.className = 'btn btn-danger'; btn.disabled = false; }
+          } else if (d.pz_running) {
+            if (badge) badge.className = 'badge ok';
+            if (label) label.textContent = T.running;
+            if (form) form.action = stopUrl;
+            if (btn) { btn.textContent = T.stop; btn.className = 'btn btn-danger'; btn.disabled = false; }
+          } else {
+            if (badge) badge.className = 'badge danger';
+            if (label) label.textContent = T.stopped;
+            if (form) form.action = startUrl;
+            if (btn) { btn.textContent = T.start; btn.className = 'btn btn-primary'; btn.disabled = false; }
+          }
+        } catch (e) {}
+      }
+      refresh();
+      setInterval(refresh, 1000);
+    })();
+  </script>
+  {% endif %}
+
 </body>
 </html>

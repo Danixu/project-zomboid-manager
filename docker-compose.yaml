@@ -2,7 +2,7 @@ services:
   web:
     build: .
     # Bind to 0.0.0.0 INSIDE the container (not just localhost) ...
-    command: python manage.py migrate && python manage.py runserver 0.0.0.0:8000
+    command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./code:/app
     ports:
@@ -16,3 +16,11 @@ services:
       # or set PZ_AUTOSTART=0 to disable launching PZ entirely.
       PZ_SERVER_BINARY: ${PZ_SERVER_BINARY:-/app/scripts/fake-pz-server.sh}
       PZ_AUTOSTART: ${PZ_AUTOSTART:-1}
+      # Retry-on-startup knobs (see pz_server.start_server):
+      PZ_START_RETRIES: ${PZ_START_RETRIES:-5}
+      PZ_RETRY_DELAY: ${PZ_RETRY_DELAY:-5}
+      # Simulated-failure knobs for the fake PZ test script (no-op for real PZ):
+      PZ_FAKE_VERSION: ${PZ_FAKE_VERSION:-42.22.1}
+      PZ_FAKE_ALWAYS_FAIL: ${PZ_FAKE_ALWAYS_FAIL:-0}
+      PZ_FAKE_FAIL_RATE: ${PZ_FAKE_FAIL_RATE:-0.5}
+      PZ_FAKE_FAIL_EXIT_CODE: ${PZ_FAKE_FAIL_EXIT_CODE:-1}

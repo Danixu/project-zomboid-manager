@@ -184,3 +184,18 @@ msgstr "No se pudo reiniciar el servidor."
 
 #~ msgid "Control the Project Zomboid process."
 #~ msgstr "Control del proceso de Project Zomboid."
+
+msgid "Live"
+msgstr "En vivo"
+
+msgid "Starting"
+msgstr "Iniciando"
+
+msgid "Starting server..."
+msgstr "Iniciando servidor..."
+
+msgid "Restarting server..."
+msgstr "Reiniciando servidor..."
+
+msgid "The server is already starting."
+msgstr "El servidor ya se está iniciando."

@@ -6,9 +6,10 @@ def pz_status(request):
     """Expose Project Zomboid status for the header server-status block.
 
     Process-level liveness (not a guarantee PZ has finished loading) +
-    best-effort version (``unknown`` if it can't be determined).
+    whether a start is in progress + best-effort version (``unknown``).
     """
     return {
         'pz_running': pz_server.is_running(),
+        'pz_starting': pz_server.is_starting(),
         'pz_version': pz_server.get_pz_version(),
     }

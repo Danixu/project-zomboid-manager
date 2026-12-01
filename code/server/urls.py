@@ -19,6 +19,8 @@ urlpatterns = [
     path('', views.home, name='home'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
+    path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
+    path('server-status/', views.pz_server_status, name='pz-server-status'),
     # Project Zomboid process control (POST-only, CSRF, login-required).
     path('server/start/', views.pz_start, name='pz-start'),
     path('server/stop/', views.pz_stop, name='pz-stop'),

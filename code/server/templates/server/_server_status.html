@@ -1,28 +1,32 @@
 {% load i18n %}
 {# Compact server status + controls, shown in the topbar on every page. #}
-<div class="server-status" aria-label="{% trans 'Server status' %}">
-  {% if pz_running %}
-    <span class="badge ok" title="{% trans 'Status' %}"><span class="dot"></span>{% trans "Running" %}</span>
+<div class="server-status" id="server-status" aria-label="{% trans 'Server status' %}">
+  {# tri-state: pz_starting -> warn "Starting"; pz_running -> ok "Running"; else danger "Stopped" #}
+  {% if pz_starting %}
+    <span class="badge warn" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Starting" %}</span></span>
+  {% elif pz_running %}
+    <span class="badge ok" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Running" %}</span></span>
   {% else %}
-    <span class="badge danger" title="{% trans 'Status' %}"><span class="dot"></span>{% trans "Stopped" %}</span>
+    <span class="badge danger" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopped" %}</span></span>
   {% endif %}
-  <span class="badge server-version" title="{% trans 'Version' %}">{{ pz_version }}</span>
+  <span class="badge server-version" id="pz-version-badge" title="{% trans 'Version' %}"><span id="pz-version-label">{{ pz_version }}</span></span>
 
-  {# Single toggle: same button; value + style + action depend on state. #}
-  <form method="post"
-        action="{% if pz_running %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
+  {% comment %}Single toggle. While starting, show it as already started (Stop)
+     and allow CANCELLING the in-progress start + retries -> pz-stop.{% endcomment %}
+  <form id="pz-toggle-form" method="post"
+        action="{% if pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    {% if pz_running %}
-      <button type="submit" class="btn btn-danger">{% trans "Stop" %}</button>
+    {% if pz_running or pz_starting %}
+      <button type="submit" class="btn btn-danger" id="pz-toggle-btn">{% trans "Stop" %}</button>
     {% else %}
-      <button type="submit" class="btn btn-primary">{% trans "Start" %}</button>
+      <button type="submit" class="btn btn-primary" id="pz-toggle-btn">{% trans "Start" %}</button>
     {% endif %}
   </form>
 
-  <form method="post" action="{% url 'server:pz-restart' %}">
+  <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" class="btn btn-ghost">{% trans "Restart" %}</button>
+    <button type="submit" class="btn btn-ghost" id="pz-restart-btn">{% trans "Restart" %}</button>
   </form>
 </div>

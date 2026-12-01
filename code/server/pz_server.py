@@ -35,6 +35,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -47,6 +48,13 @@ logger = logging.getLogger(__name__)
 # would make Python try to reap it) and so callers can inspect it later.
 process: subprocess.Popen[bytes] | None = None
 
+# True while start_server() is running (e.g. in a background thread) and has
+# not yet confirmed PZ is up / given up. Surfaced as `pz_starting`.
+_starting: bool = False
+
+# Set by stop_server() to cancel an in-progress start + its retry loop.
+_cancel_start: threading.Event = threading.Event()
+
 # Names of the PZ server launcher on Linux, in order of preference.
 # - `ProjectZomboidServer`(/64): the Steam "Project Zomboid Dedicated Server" tool.
 # - `start-server.sh`: ships inside the main game dir `ProjectZomboid/projectzomboid/`.
@@ -58,6 +66,9 @@ LOGFILE_NAME = 'pz-server.log'
 # PZ subprocess output -> run/pz-server.log (stdout+stderr); truncated on each start.
 DEFAULT_LOG_LINES = 50   # lines shown initially in the UI
 LOG_STEP = 50            # how many more each "load more" adds
+DEFAULT_RETRIES = 5      # extra attempts after the first
+DEFAULT_RETRY_DELAY = 5.0  # seconds between attempts
+SETTLE_TIME = 0.5        # window to detect an immediate child exit
 MAX_LOG_LINES = 10000    # safety cap for ?lines=
 
 _FALSY = {'0', 'false', 'no', 'off'}
@@ -234,15 +245,31 @@ def _already_running(pidfile: Path) -> int | None:
     return pid
 
 
-def start_server() -> subprocess.Popen[bytes] | None:
-    """Launch the PZ server in the background. Never raises.
+def start_server(
+    max_retries: int | None = None,
+    delay: float | None = None,
+) -> subprocess.Popen[bytes] | None:
+    """Launch the PZ server in the background, retrying on failure. Never raises.
 
-    Returns the :class:`subprocess.Popen` handle, or None if PZ was not
-    started (missing binary, already running, or launch error). Django itself
-    is left running in all cases.
+    A start *attempt* fails if :class:`subprocess.Popen` raises
+    :class:`OSError`, OR the child has already exited by the end of a short
+    ``SETTLE_TIME`` window (e.g. non-zero exit, or a launcher that exits
+    without exec'ing PZ). On failure, any half-started child is reaped, the
+    pid file cleared, we wait ``delay`` seconds, and retry.
+
+    ``max_retries`` (default 5, env ``PZ_START_RETRIES``) = extra attempts
+    after the first; total attempts = 1 + max_retries. ``delay`` seconds
+    between attempts (default 5.0, env ``PZ_RETRY_DELAY``), not after the
+    last. Cancellable: `stop_server` sets `_cancel_start`, which breaks the
+    retry loop and waits. Missing/not-executable binary and "already running" are NOT
+    retried. The PZ log is truncated once; all attempts append to it.
+
+    Returns the live :class:`subprocess.Popen`, or None if every attempt
+    failed (or it wasn't started). Django itself is left running.
     """
     global process
 
+    # --- non-retryable preconditions ----------------------------------
     binary = find_binary()
     if binary is None:
         logger.error(
@@ -264,17 +291,38 @@ def start_server() -> subprocess.Popen[bytes] | None:
         )
         return None
 
-    run_dir = _run_dir()
-    pidfile = run_dir / PIDFILE_NAME
-
     if process is not None and process.poll() is None:
         logger.info('PZ server already running (pid=%s), not starting another.', process.pid)
         return None
+
+    run_dir = _run_dir()
+    pidfile = run_dir / PIDFILE_NAME
 
     existing_pid = _already_running(pidfile)
     if existing_pid is not None:
         logger.info('PZ server already running (pid=%s), not starting another.', existing_pid)
         return None
+
+    global _starting
+    _starting = True
+    _cancel_start.clear()
+    try:
+        return _start_attempts(
+            binary=binary, pidfile=pidfile, run_dir=run_dir,
+            max_retries=max_retries, delay=delay,
+        )
+    finally:
+        _starting = False
+
+
+def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
+    """Resolve knobs + retry loop. Sets `process` + pid file on success."""
+    global process
+
+    # --- resolve knobs -------------------------------------------------
+    max_retries = _resolve_retries(max_retries)
+    delay = _resolve_delay(delay)
+    attempts = max_retries + 1
 
     args = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
     cwd = binary.parent
@@ -286,17 +334,91 @@ def start_server() -> subprocess.Popen[bytes] | None:
         env['LD_LIBRARY_PATH'] = libdir + (os.pathsep + current if current else '')
 
     log_path = run_dir / LOGFILE_NAME
+    # Truncate the log ONCE; every attempt appends to it. (Skipped above if
+    # we returned early because PZ was already running.)
     try:
-        # Truncate the log on each fresh start; append within the run.
-        # (Opened 'wb' only now, i.e. NOT when we early-returned because PZ
-        # is already running.) 'wb' then Popen writes at its own offset 0.
-        log_file = open(log_path, 'wb')  # noqa: SIM115 - handed to the child
+        open(log_path, 'wb').close()
     except OSError as exc:
         logger.error('Could not open PZ log file %s: %s', log_path, exc)
         return None
 
+    # --- retry loop ----------------------------------------------------
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        if _cancel_start.is_set():
+            logger.info('PZ start cancelled before attempt %d/%d.', attempt, attempts)
+            return None
+        try:
+            child = _launch_once(binary, args, cwd, env, log_path)
+        except OSError as exc:
+            child = None
+            last_error = exc
+            logger.warning(
+                'PZ start attempt %d/%d failed (could not launch %s): %s',
+                attempt, attempts, binary, exc,
+            )
+        else:
+            last_error = None
+            if _cancel_start.is_set():
+                logger.info('PZ start cancelled; stopping child pid=%s.', child.pid)
+                _terminate_quietly(child)
+                _clear_pidfile()
+                return None
+            if _process_survives(child, SETTLE_TIME):
+                process = child
+                _write_pidfile(pidfile, child.pid)
+                logger.info(
+                    'Started PZ server (pid=%s, binary=%s, log=%s, attempt=%d/%d)',
+                    child.pid, binary, log_path, attempt, attempts,
+                )
+                return child
+            # child exited within the settle window -> failed start
+            logger.warning(
+                'PZ start attempt %d/%d failed: process exited early (returncode=%s); see %s',
+                attempt, attempts, child.returncode, log_path,
+            )
+            _terminate_quietly(child)
+
+        _clear_pidfile()
+        if attempt < attempts and not _cancel_start.is_set():
+            logger.warning('Retrying PZ start in %.1fs...', delay)
+            # Event.wait -> returns early if stop_server() cancels.
+            if _cancel_start.wait(delay):
+                logger.info('PZ start cancelled during backoff.')
+                return None
+
+    logger.error(
+        'PZ server failed to start after %d attempt(s)%s',
+        attempts, f': {last_error}' if last_error else '',
+    )
+    return None
+
+
+def _resolve_retries(value: int | None) -> int:
+    if value is None:
+        value = _setting('PZ_START_RETRIES', DEFAULT_RETRIES)
     try:
-        process = subprocess.Popen(  # noqa: S603 - trusted configured binary
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return DEFAULT_RETRIES
+
+
+def _resolve_delay(value: float | None) -> float:
+    if value is None:
+        value = _setting('PZ_RETRY_DELAY', DEFAULT_RETRY_DELAY)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return DEFAULT_RETRY_DELAY
+
+
+def _launch_once(
+    binary: Path, args: list[str], cwd: Path, env: dict[str, str], log_path: Path
+) -> subprocess.Popen[bytes]:
+    """One Popen attempt, appending child output to ``log_path``."""
+    log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
+    try:
+        return subprocess.Popen(  # noqa: S603 - trusted configured binary
             [str(binary), *args],
             cwd=str(cwd),
             stdin=subprocess.DEVNULL,
@@ -305,25 +427,40 @@ def start_server() -> subprocess.Popen[bytes] | None:
             env=env,
             start_new_session=True,  # detach: Ctrl+C on Django won't kill PZ
         )
-    except OSError as exc:
-        logger.error('Could not launch PZ server binary %s: %s', binary, exc)
-        return None
     finally:
         log_file.close()  # the child has its own copy of the fd
 
+
+def _process_survives(child: subprocess.Popen[bytes], settle: float) -> bool:
+    """True if the child is still running after a short ``settle`` wait."""
     try:
-        start = _proc_starttime(process.pid)
-        pidfile.write_text(
-            f'{process.pid} {start or ""}'.rstrip(), encoding='utf-8'
-        )
+        child.wait(timeout=settle)
+        return False  # exited (any code) within the window -> failed start
+    except subprocess.TimeoutExpired:
+        return child.poll() is None
+
+
+def _terminate_quietly(child: subprocess.Popen[bytes]) -> None:
+    """Best-effort kill + reap of a half-started child. Never raises."""
+    try:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                sigkill = getattr(signal, 'SIGKILL', signal.SIGTERM)
+                child.kill() if hasattr(child, 'kill') else os.kill(child.pid, sigkill)
+                child.wait(timeout=2)
+    except Exception:  # noqa: BLE001 - cleanup must not raise
+        pass
+
+
+def _write_pidfile(pidfile: Path, pid: int) -> None:
+    try:
+        start = _proc_starttime(pid)
+        pidfile.write_text(f'{pid} {start or ""}'.rstrip(), encoding='utf-8')
     except OSError as exc:
         logger.warning('Could not write pid file %s: %s', pidfile, exc)
-
-    logger.info(
-        'Started PZ server (pid=%s, binary=%s, log=%s)',
-        process.pid, binary, log_path,
-    )
-    return process
 
 
 def _pidfile() -> Path:
@@ -374,6 +511,29 @@ def is_running() -> bool:
     loading / is accepting players.
     """
     return _current_pid() is not None
+
+
+def is_starting() -> bool:
+    """Whether a PZ start is currently in progress (start_server running)."""
+    return _starting
+
+
+def start_server_async(
+    max_retries: int | None = None, delay: float | None = None
+) -> threading.Thread:
+    """Start PZ in a daemon thread; return immediately.
+
+    Lets a web request return while `is_starting()` is true; watch
+    `is_running()`/`is_starting()` (e.g. /pz-server-status) for the result.
+    """
+    thread = threading.Thread(
+        target=start_server,
+        kwargs={'max_retries': max_retries, 'delay': delay},
+        daemon=True,
+        name='pz-start',
+    )
+    thread.start()
+    return thread
 
 
 def get_pz_version() -> str:
@@ -439,6 +599,7 @@ def stop_server(timeout: float = 5.0) -> bool:
     """
     global process
 
+    _cancel_start.set()  # cancel any in-progress start / retry loop
     pid = _current_pid()
     if pid is None:
         _clear_pidfile()

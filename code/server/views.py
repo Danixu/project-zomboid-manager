@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -38,10 +39,12 @@ def _redirect_after(request):
 def pz_start(request):
     if pz_server.is_running():
         messages.info(request, _('The server is already running.'))
-    elif pz_server.start_server() is not None:
-        messages.success(request, _('Server started.'))
+    elif pz_server.is_starting():
+        messages.info(request, _('The server is already starting.'))
     else:
-        messages.error(request, _('Could not start the server.'))
+        # Non-blocking: kick off start_server (with retries) in the background.
+        pz_server.start_server_async()
+        messages.info(request, _('Starting server...'))
     return _redirect_after(request)
 
 
@@ -58,10 +61,10 @@ def pz_stop(request):
 @login_required
 @require_POST
 def pz_restart(request):
-    if pz_server.restart_server() is not None:
-        messages.success(request, _('Server restarted.'))
-    else:
-        messages.error(request, _('Could not restart the server.'))
+    # Stop synchronously, then start non-blocking in the background.
+    pz_server.stop_server()
+    pz_server.start_server_async()
+    messages.info(request, _('Restarting server...'))
     return _redirect_after(request)
 
 
@@ -90,3 +93,38 @@ def pz_logs(request):
         'log_path': str(pz_server.log_file()),
     }
     return render(request, 'server/logs.html', context)
+
+
+@login_required
+def pz_logs_feed(request):
+    """JSON feed of the current PZ log tail for real-time updates.
+
+    GET + login (same clamping as `pz_logs`). Returns the last N lines.
+    """
+    try:
+        lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
+    except (TypeError, ValueError):
+        lines = pz_server.DEFAULT_LOG_LINES
+    lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
+
+    total, log_lines = pz_server.read_log_tail(lines)
+    return JsonResponse({
+        'lines': log_lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'log_path': str(pz_server.log_file()),
+        'pz_running': pz_server.is_running(),
+        'pz_version': pz_server.get_pz_version(),
+    })
+
+
+@login_required
+def pz_server_status(request):
+    """Real-time server status for the header (JSON, GET, login-required)."""
+    return JsonResponse({
+        'pz_running': pz_server.is_running(),
+        'pz_starting': pz_server.is_starting(),
+        'pz_version': pz_server.get_pz_version(),
+    })
