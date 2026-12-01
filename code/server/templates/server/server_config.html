@@ -1,8 +1,20 @@
 {% extends "server/base.html" %}
 {% load i18n pz_filters %}
 
-{% block title %}{% trans "Server settings" %} · Project Zomboid Manager{% endblock %}
-{% block topbar_title %}{% trans "Server settings" %}{% endblock %}
+{% block title %}{% trans "Server settings" %} · Project Zomboid Manager  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
+  <script>
+    (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
+      b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
+        document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
+  </script>
+{% endblock %}
+{% block topbar_title %}{% trans "Server settings" %}  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
+  <script>
+    (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
+      b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
+        document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
+  </script>
+{% endblock %}
 
 {% block content %}
   <h1>{% trans "Server settings" %}</h1>
@@ -21,7 +33,24 @@
               {% trans f.label %}
             {% else %}
               {% trans f.label %}
-              <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+              {% if f.name == 'SERVERNAME' %}
+                {# combobox: pick an existing INI + create a new one #}
+                <span class="combo">
+                  <select id="servername-combo" name="SERVERNAME"
+                          onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
+                    {% for ini in available_inis %}
+                      <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
+                    {% endfor %}
+                    {% if not available_inis %}<option value="{{ cfg|get_item:'SERVERNAME' }}">{{ cfg|get_item:'SERVERNAME' }}</option>{% endif %}
+                  </select>
+                  <button type="button" class="btn btn-ghost btn-icon" id="ini-new-btn"
+                          title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  </button>
+                </span>
+              {% else %}
+                <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+              {% endif %}
             {% endif %}
             {% if f.help %}<span class="muted small cfg-help">{% trans f.help %}</span>{% endif %}
           </label>
@@ -30,4 +59,10 @@
     {% endfor %}
     <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
   </form>
+  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
+  <script>
+    (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
+      b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
+        document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
+  </script>
 {% endblock %}

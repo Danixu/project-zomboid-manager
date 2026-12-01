@@ -36,6 +36,7 @@ urlpatterns = [
     # PZ server configuration.
     path('server-config/', views.server_config, name='server-config'),
     path('server-config/update/', views.server_config_update, name='server-config-update'),
+    path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),

@@ -672,3 +672,12 @@ msgstr "Separado por ;. B42 anteponiendo barras invertidas. Vacío borra."
 
 msgid "Can change server config"
 msgstr "Puede cambiar la configuración del servidor"
+
+msgid "Create new server profile"
+msgstr "Crear nuevo perfil de servidor"
+
+msgid "New server name"
+msgstr "Nombre del nuevo servidor"
+
+msgid "Server profile created."
+msgstr "Perfil de servidor creado."

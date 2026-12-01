@@ -160,13 +160,18 @@ def load() -> dict[str, str]:
     """Defaults <- env <- saved JSON (saved wins)."""
     merged = defaults()
     merged.update(_from_env())
-    merged.update(_from_ini())  # prefill from an existing PZ server INI
+    # server selection: SAVED choice (select_server / created profile) beats env
+    saved_sel = _saved().get('SERVERNAME')
+    if saved_sel:
+        merged['SERVERNAME'] = saved_sel
+    saved = _saved()
+    # app-saved values that are NOT represented in the INI still apply:
+    ini_fields = set(_INI_TO_FIELD.values())
+    for k, v in saved.items():
+        if k == 'SERVERNAME' or k not in ini_fields:
+            merged[k] = v
+    merged.update(_from_ini())  # ...but the actual INI wins for INI keys
     merged.update({k: _norm_bool(v) if _is_bool_field(k) else v for k, v in merged.items()})
-    try:
-        data = json.loads(_path().read_text(encoding='utf-8'))
-        merged.update({k: str(v) for k, v in data.items() if k in _ENV_NAMES})
-    except (OSError, ValueError):
-        pass
     return merged
 
 
@@ -188,7 +193,7 @@ def save(post) -> dict[str, str]:
     # Also persist INI-related keys to the PZ server INI (create it if missing).
     try:
         ini_source = {k: v for k, v in out.items() if k in INI_KEYS}
-        write_server_ini(ini_source)
+        write_server_ini(ini_source, servername=out.get('SERVERNAME') or None)
     except OSError:
         pass
     return out
@@ -304,8 +309,16 @@ def _saved() -> dict[str, str]:
         return {}
 
 
+def _app_overrides() -> dict[str, str]:
+    """App-only saved prefs that are NOT PZ-INI keys (e.g. selection)."""
+    try:
+        return {k: str(v) for k, v in json.loads(_path().read_text(encoding='utf-8')).items() if k not in _ENV_NAMES}
+    except (OSError, ValueError):
+        return {}
+
+
 def server_ini_path(servername: str | None = None) -> Path:
-    name = (servername or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest')
+    name = (servername or _saved().get('SERVERNAME') or os.environ.get('SERVERNAME') or 'servertest')
     return _cache_dir() / 'Server' / f'{name}.ini'
 
 
@@ -401,3 +414,29 @@ def _factory_ini_example() -> dict[str, str]:
         if data:
             return data
     return {}
+
+
+def list_server_inis() -> list[str]:
+    """Names of PZ server INIs available in `<cache>/Server/` (+ current)."""
+    server_dir = _cache_dir() / 'Server'
+    names: list[str] = []
+    try:
+        for path in sorted(server_dir.glob('*.ini')):
+            names.append(path.stem)
+    except OSError:
+        pass
+    current = (os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest')
+    if current and current not in names:
+        names.append(current)
+    return names
+
+
+def select_server(name: str) -> None:
+    """Remember which server INI to use (saved JSON SERVERNAME)."""
+    safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
+    saved = _saved()
+    saved['SERVERNAME'] = safe
+    try:
+        _path().write_text(json.dumps(saved, indent=2, sort_keys=True), encoding='utf-8')
+    except OSError:
+        pass

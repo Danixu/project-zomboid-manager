@@ -215,9 +215,14 @@ def profile_update(request):
 @permission_required('server.change_server_config', raise_exception=True)
 def server_config(request):
     from . import pz_config
+    # allow selecting a server INI via ?servername=
+    requested = (request.GET.get('servername') or '').strip()
+    if requested:
+        pz_config.select_server(requested)
     return render(request, 'server/server_config.html', {
         'cfg': pz_config.load(),
         'sections': pz_config.SECTIONS,
+        'available_inis': pz_config.list_server_inis(),
         'restart_needed': True,
     })
 
@@ -230,3 +235,21 @@ def server_config_update(request):
     pz_config.save(request.POST)
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def server_config_ini_create(request):
+    """Create a new (empty/defaults) PZ server INI for `name`, then select it."""
+    from . import pz_config
+    name = (request.POST.get('name') or request.POST.get('SERVERNAME') or '').strip()
+    safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
+    try:
+        pz_config.write_server_ini({'SERVERNAME': safe}, servername=safe)
+    except OSError:
+        pass
+    # select it
+    pz_config.select_server(safe)
+    messages.success(request, _('Server profile created.'))
+    return redirect(reverse('server:server-config') + '?servername=' + safe)

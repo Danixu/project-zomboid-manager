@@ -415,3 +415,20 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-field { display: flex; flex-direction: column; gap: .2rem; margin: .6rem 0; font-size: .88rem; }
 .cfg-field input[type="checkbox"] { align-self: flex-start; }
 .cfg-help { color: var(--text-dim); }
+
+/* Server-name combobox + create button: aligned heights, square + */
+.combo { --combo-h: 2.6rem; display: inline-flex; align-items: stretch; gap: .4rem; width: 100%; max-width: 28rem; }
+.combo select {
+  appearance: none; flex: 1 1 auto; min-width: 0; height: var(--combo-h);
+  padding: .5rem 2.1rem .5rem .7rem; font: inherit; color: var(--text);
+  background-color: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  /* own chevron (no narrow native arrow) */
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+  background-size: 6px 6px, 6px 6px; background-repeat: no-repeat;
+}
+.combo select:focus { border-color: var(--accent); box-shadow: var(--ring); outline: none; }
+.combo .btn-icon {
+  flex: 0 0 var(--combo-h); width: var(--combo-h); height: var(--combo-h);
+  padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); align-self: stretch;
+}
