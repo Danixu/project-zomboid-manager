@@ -1,0 +1,106 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Users & groups" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Users & groups" %}{% endblock %}
+
+{% block content %}
+  <h1>{% trans "Users & groups" %}</h1>
+
+  <nav class="tabs" aria-label="{% trans 'Users & groups' %}">
+    <a class="tab {% if tab != 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=users">{% trans "Users" %}</a>
+    <a class="tab {% if tab == 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=groups">{% trans "Groups" %}</a>
+  </nav>
+
+  {% if tab == 'groups' %}
+    {# ============================ GROUPS TAB ============================ #}
+    {% for g in groups %}
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{{ g.name }}</h2>
+          <form method="post" action="{% url 'server:group-delete' g.pk %}" class="inline"
+                onsubmit="return confirm('{% trans "Delete this group?"|escapejs %}');">
+            {% csrf_token %}<button type="submit" class="btn btn-danger">{% trans "Delete" %}</button>
+          </form>
+        </div>
+        <p class="muted small">{% trans "Members" %}:
+          {% for u in g.user_set.all %}<span class="badge">{{ u.username }}</span>{% empty %}<span class="muted">—</span>{% endfor %}
+        </p>
+
+        <h3>{% trans "Permissions" %}</h3>
+        <form method="post" action="{% url 'server:group-permissions-update' g.pk %}">
+          {% csrf_token %}
+          <div class="perm-grid">
+            {% for p in all_permissions %}
+              <label class="perm">
+                <input type="checkbox" name="permissions" value="{{ p.pk }}" {% if p in g.permissions.all %}checked{% endif %}>
+                <code>{{ p.content_type.app_label }}.{{ p.codename }}</code>
+                <span class="muted small">{{ p.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <div class="card-actions"><button type="submit" class="btn btn-primary">{% trans "Save permissions" %}</button></div>
+        </form>
+      </section>
+    {% empty %}<p class="muted">{% trans "No groups yet." %}</p>{% endfor %}
+
+    <section class="card">
+      <h3>{% trans "Create group" %}</h3>
+      <form method="post" action="{% url 'server:group-create' %}" class="stack">
+        {% csrf_token %}<input name="name" placeholder="{% trans 'Group name' %}" required>
+        <button type="submit" class="btn btn-primary">{% trans "Create group" %}</button>
+      </form>
+    </section>
+
+  {% else %}
+    {# ============================ USERS TAB ============================= #}
+    <section class="card">
+      <div class="table-wrap"><table class="table">
+        <thead><tr>
+          <th>{% trans "Username" %}</th><th>{% trans "Email" %}</th>
+          <th>{% trans "Active" %}</th><th>{% trans "Staff" %}</th><th>{% trans "Superuser" %}</th>
+          <th>{% trans "Groups" %}</th><th></th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.username }}{% if u == request.user %} <span class="muted small">({% trans "you" %})</span>{% endif %}</td>
+            <td>{{ u.email }}</td>
+            <td>{% if u.is_active %}✓{% else %}—{% endif %}</td>
+            <td>{% if u.is_staff %}✓{% else %}—{% endif %}</td>
+            <td>{% if u.is_superuser %}✓{% else %}—{% endif %}</td>
+            <td>{% for g in u.groups.all %}<span class="badge">{{ g.name }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td>
+            <td class="row-actions">
+              <details class="inline-edit"><summary class="btn btn-ghost">{% trans "Edit" %}</summary>
+                <form method="post" action="{% url 'server:user-update' u.pk %}" class="stack">{% csrf_token %}
+                  <input name="username" value="{{ u.username }}" required>
+                  <input name="email" type="email" value="{{ u.email }}">
+                  <input name="password" type="password" placeholder="{% trans 'New password (optional)' %}">
+                  <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> {% trans "Active" %}</label>
+                  <label><input type="checkbox" name="is_staff" {% if u.is_staff %}checked{% endif %}> {% trans "Staff" %}</label>
+                  <label><input type="checkbox" name="is_superuser" {% if u.is_superuser %}checked{% endif %}> {% trans "Superuser" %}</label>
+                  <fieldset><legend>{% trans "Groups" %}</legend>
+                    {% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g.pk }}" {% if g in u.groups.all %}checked{% endif %}> {{ g.name }}</label>
+                    {% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}</fieldset>
+                  <button type="submit" class="btn btn-primary">{% trans "Save" %}</button></form></details>
+              <form method="post" action="{% url 'server:user-delete' u.pk %}" class="inline"
+                    onsubmit="return confirm('{% trans "Delete this user?"|escapejs %}');">{% csrf_token %}
+                <button type="submit" class="btn btn-danger">{% trans "Delete" %}</button></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody></table></div>
+
+      <h3>{% trans "Create user" %}</h3>
+      <form method="post" action="{% url 'server:user-create' %}" class="stack">{% csrf_token %}
+        <input name="username" placeholder="{% trans 'Username' %}" required>
+        <input name="email" type="email" placeholder="{% trans 'Email' %}">
+        <input name="password" type="password" placeholder="{% trans 'Password' %}">
+        <label><input type="checkbox" name="is_staff"> {% trans "Staff" %}</label>
+        <label><input type="checkbox" name="is_superuser"> {% trans "Superuser" %}</label>
+        <fieldset><legend>{% trans "Groups" %}</legend>
+          {% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g.pk }}"> {{ g.name }}</label>
+          {% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}</fieldset>
+        <button type="submit" class="btn btn-primary">{% trans "Create user" %}</button></form>
+    </section>
+  {% endif %}
+{% endblock %}

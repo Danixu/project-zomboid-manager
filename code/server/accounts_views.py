@@ -1,0 +1,142 @@
+"""User & group management + roles, without using Django admin.
+
+Roles reuse ``django.contrib.auth.models.Group`` (a group IS a role); the
+"Roles" section manages which ``auth.Permission``s each group grants, which
+Django's permission checks (``has_perm``, ``@permission_required``) honour.
+All state changes are POST-only + CSRF + login + permission protected.
+"""
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.models import Group, Permission
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
+
+User = get_user_model()
+
+
+# ---------------------------------------------------------------- users
+@login_required
+@permission_required('auth.change_user', raise_exception=True)
+def users(request):
+    """List users + groups; create users."""
+    users_qs = User.objects.prefetch_related('groups').order_by('username')
+    groups = Group.objects.prefetch_related('permissions', 'user_set').order_by('name')
+    all_permissions = (
+        Permission.objects.select_related('content_type')
+        .order_by('content_type__app_label', 'content_type__model', 'codename')
+    )
+    return render(request, 'server/users.html', {
+        'users': users_qs,
+        'groups': groups,
+        'all_permissions': all_permissions,
+        'tab': request.GET.get('tab', 'users'),
+    })
+
+
+@login_required
+@permission_required('auth.add_user', raise_exception=True)
+@require_POST
+@transaction.atomic
+def user_create(request):
+    username = (request.POST.get('username') or '').strip()
+    email = (request.POST.get('email') or '').strip()
+    password = request.POST.get('password') or ''
+    if not username:
+        messages.error(request, _('Username is required.'))
+        return redirect(reverse('server:users'))
+    if User.objects.filter(username=username).exists():
+        messages.error(request, _('That username already exists.'))
+        return redirect(reverse('server:users'))
+    user = User(username=username, email=email)
+    user.set_password(password)
+    user.is_active = True
+    user.is_staff = bool(request.POST.get('is_staff'))
+    user.is_superuser = bool(request.POST.get('is_superuser'))
+    user.save()
+    user.groups.set(Group.objects.filter(pk__in=request.POST.getlist('groups')))
+    messages.success(request, _('User created.'))
+    return redirect(reverse('server:users'))
+
+
+@login_required
+@permission_required('auth.change_user', raise_exception=True)
+@require_POST
+@transaction.atomic
+def user_update(request, pk):
+    user = get_object_or_404(User, pk=pk)
+    user.username = (request.POST.get('username') or user.username).strip() or user.username
+    user.email = (request.POST.get('email') or '').strip()
+    user.is_active = bool(request.POST.get('is_active'))
+    user.is_staff = bool(request.POST.get('is_staff'))
+    user.is_superuser = bool(request.POST.get('is_superuser'))
+    user.save()
+    user.groups.set(Group.objects.filter(pk__in=request.POST.getlist('groups')))
+    new_password = request.POST.get('password') or ''
+    if new_password:
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+    messages.success(request, _('User updated.'))
+    return redirect(reverse('server:users'))
+
+
+@login_required
+@permission_required('auth.delete_user', raise_exception=True)
+@require_POST
+@transaction.atomic
+def user_delete(request, pk):
+    user = get_object_or_404(User, pk=pk)
+    if user == request.user:
+        messages.error(request, _('You cannot delete your own account.'))
+        return redirect(reverse('server:users'))
+    if user.is_superuser and not User.objects.filter(is_superuser=True).exclude(pk=user.pk).exists():
+        messages.error(request, _('Cannot delete the last superuser.'))
+        return redirect(reverse('server:users'))
+    user.delete()
+    messages.success(request, _('User deleted.'))
+    return redirect(reverse('server:users'))
+
+
+# --------------------------------------------------------------- groups
+@login_required
+@permission_required('auth.add_group', raise_exception=True)
+@require_POST
+def group_create(request):
+    name = (request.POST.get('name') or '').strip()
+    if not name:
+        messages.error(request, _('Group name is required.'))
+    elif Group.objects.filter(name=name).exists():
+        messages.error(request, _('That group already exists.'))
+    else:
+        Group.objects.create(name=name)
+        messages.success(request, _('Group created.'))
+    return redirect(reverse('server:users') + '?tab=groups')
+
+
+@login_required
+@permission_required('auth.delete_group', raise_exception=True)
+@require_POST
+def group_delete(request, pk):
+    group = get_object_or_404(Group, pk=pk)
+    group.delete()
+    messages.success(request, _('Group deleted.'))
+    return redirect(reverse('server:users') + '?tab=groups')
+
+
+# ------------------------------------------- group permissions (roles=groups)
+@login_required
+@permission_required('auth.change_permission', raise_exception=True)
+@require_POST
+@transaction.atomic
+def group_permissions_update(request, pk):
+    """Assign `auth.Permission`s to a group (role)."""
+    group = get_object_or_404(Group, pk=pk)
+    group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
+    messages.success(request, _('Permissions updated.'))
+    return redirect(reverse('server:users') + '?tab=groups')
+
+

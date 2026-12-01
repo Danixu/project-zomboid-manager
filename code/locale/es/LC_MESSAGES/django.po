@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 23:28+0000\n"
+"POT-Creation-Date: 2026-12-01 07:58+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,70 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? "
 "1 : 2;\n"
+
+#: server/accounts_views.py:41
+msgid "Username is required."
+msgstr "Se requiere el nombre de usuario."
+
+#: server/accounts_views.py:44
+msgid "That username already exists."
+msgstr "El servidor ya se está iniciando."
+
+#: server/accounts_views.py:53
+msgid "User created."
+msgstr "Servidor reiniciado."
+
+#: server/accounts_views.py:74
+msgid "User updated."
+msgstr "Usuario actualizado."
+
+#: server/accounts_views.py:85
+msgid "You cannot delete your own account."
+msgstr "No puedes borrar tu propia cuenta."
+
+#: server/accounts_views.py:88
+msgid "Cannot delete the last superuser."
+msgstr "No se puede borrar el último superusuario."
+
+#: server/accounts_views.py:91
+msgid "User deleted."
+msgstr "Usuario borrado."
+
+#: server/accounts_views.py:102
+msgid "Group name is required."
+msgstr "Se requiere el nombre del grupo."
+
+#: server/accounts_views.py:104
+msgid "That group already exists."
+msgstr "Ese grupo ya existe."
+
+#: server/accounts_views.py:107
+msgid "Group created."
+msgstr "Grupo creado."
+
+#: server/accounts_views.py:117
+msgid "Group deleted."
+msgstr "Grupo borrado."
+
+#: server/accounts_views.py:145
+msgid "Permissions updated."
+msgstr "Permisos actualizados."
+
+#: server/accounts_views.py:155
+msgid "Role name is required."
+msgstr "Se requiere el nombre del rol."
+
+#: server/accounts_views.py:157
+msgid "That role already exists."
+msgstr "El servidor ya se está iniciando."
+
+#: server/accounts_views.py:160
+msgid "Role created."
+msgstr "Servidor reiniciado."
+
+#: server/accounts_views.py:170
+msgid "Role deleted."
+msgstr "Rol borrado."
 
 #: server/templates/server/_language_switch.html:7
 #: server/templates/server/_language_switch.html:9
@@ -31,32 +95,42 @@ msgstr "Ir"
 msgid "Server status"
 msgstr "Estado del servidor"
 
-#: server/templates/server/_server_status.html:5
-#: server/templates/server/_server_status.html:7
+#: server/templates/server/_server_status.html:6
+#: server/templates/server/_server_status.html:8
+#: server/templates/server/_server_status.html:10
 msgid "Status"
 msgstr "Estado"
 
-#: server/templates/server/_server_status.html:5
+#: server/templates/server/_server_status.html:6
+#: server/templates/server/base.html:94
+msgid "Starting"
+msgstr "Iniciando"
+
+#: server/templates/server/_server_status.html:8
+#: server/templates/server/base.html:95
 msgid "Running"
 msgstr "En ejecución"
 
-#: server/templates/server/_server_status.html:7
+#: server/templates/server/_server_status.html:10
+#: server/templates/server/base.html:96
 msgid "Stopped"
 msgstr "Detenido"
 
-#: server/templates/server/_server_status.html:9
+#: server/templates/server/_server_status.html:12
 msgid "Version"
 msgstr "Versión"
 
-#: server/templates/server/_server_status.html:16
+#: server/templates/server/_server_status.html:22
+#: server/templates/server/base.html:98
 msgid "Stop"
 msgstr "Parar"
 
-#: server/templates/server/_server_status.html:18
+#: server/templates/server/_server_status.html:24
+#: server/templates/server/base.html:97
 msgid "Start"
 msgstr "Arrancar"
 
-#: server/templates/server/_server_status.html:24
+#: server/templates/server/_server_status.html:31
 msgid "Restart"
 msgstr "Reiniciar"
 
@@ -64,7 +138,7 @@ msgstr "Reiniciar"
 msgid "Main"
 msgstr "Principal"
 
-#: server/templates/server/base.html:25 server/templates/server/base.html:58
+#: server/templates/server/base.html:25 server/templates/server/base.html:64
 #: server/templates/server/home.html:4 server/templates/server/home.html:5
 msgid "Home"
 msgstr "Inicio"
@@ -75,19 +149,29 @@ msgstr "Inicio"
 msgid "Server Logs"
 msgstr "Registros del servidor"
 
-#: server/templates/server/base.html:32
+#: server/templates/server/base.html:32 server/templates/server/users.html:4
+#: server/templates/server/users.html:5 server/templates/server/users.html:8
+msgid "Users & groups"
+msgstr "Usuarios y grupos"
+
+#: server/templates/server/base.html:35 server/templates/server/roles.html:4
+#: server/templates/server/roles.html:5 server/templates/server/roles.html:8
+msgid "Roles"
+msgstr "Roles"
+
+#: server/templates/server/base.html:38
 msgid "Admin"
 msgstr "Admin"
 
-#: server/templates/server/base.html:42
+#: server/templates/server/base.html:48
 msgid "superuser"
 msgstr "superusuario"
 
-#: server/templates/server/base.html:44
+#: server/templates/server/base.html:50
 msgid "user"
 msgstr "usuario"
 
-#: server/templates/server/base.html:50
+#: server/templates/server/base.html:56
 msgid "Log out"
 msgstr "Cerrar sesión"
 
@@ -113,11 +197,12 @@ msgstr "Iniciar sesión"
 msgid "Use your Django username and password."
 msgstr "Usa tu usuario y contraseña de Django."
 
-#: server/templates/server/login.html:33
+#: server/templates/server/login.html:33 server/templates/server/users.html:16
+#: server/templates/server/users.html:63
 msgid "Username"
 msgstr "Usuario"
 
-#: server/templates/server/login.html:40
+#: server/templates/server/login.html:40 server/templates/server/users.html:65
 msgid "Password"
 msgstr "Contraseña"
 
@@ -138,46 +223,154 @@ msgstr "Salida del subproceso de Project Zomboid, añadida a"
 msgid "Showing the last %(shown)s of %(total)s line(s)."
 msgstr "Mostrando las últimas %(shown)s de %(total)s línea(s)."
 
+#: server/templates/server/logs.html:19
+msgid "Live"
+msgstr "En vivo"
+
 #: server/templates/server/logs.html:25
 msgid "No log output yet."
 msgstr "Aún no hay salida de registro."
 
-#: server/templates/server/logs.html:31
+#: server/templates/server/logs.html:30
 #, python-format
 msgid "Load %(n)s more"
 msgstr "Cargar %(n)s más"
 
-#: server/templates/server/logs.html:34
+#: server/templates/server/logs.html:33
 msgid "Back to start"
 msgstr "Volver al inicio"
 
-#: server/views.py:30
+#: server/templates/server/roles.html:10
+msgid ""
+"Roles reuse Django groups. Tick the permissions each role grants; users "
+"inherit them from their groups."
+msgstr ""
+
+#: server/templates/server/roles.html:18
+msgid "Delete this role?"
+msgstr "¿Borrar este rol?"
+
+#: server/templates/server/roles.html:19 server/templates/server/users.html:51
+#: server/templates/server/users.html:86
+msgid "Delete"
+msgstr "Borrar"
+
+#: server/templates/server/roles.html:33
+msgid "Save permissions"
+msgstr "Guardar permisos"
+
+#: server/templates/server/roles.html:37
+msgid "No roles yet."
+msgstr "Aún no hay roles."
+
+#: server/templates/server/roles.html:41 server/templates/server/roles.html:45
+msgid "Create role"
+msgstr "Crear rol"
+
+#: server/templates/server/roles.html:44
+msgid "Role name"
+msgstr "Nombre del rol"
+
+#: server/templates/server/users.html:12
+msgid "Users"
+msgstr "Usuario"
+
+#: server/templates/server/users.html:16 server/templates/server/users.html:64
+msgid "Email"
+msgstr "Correo"
+
+#: server/templates/server/users.html:17 server/templates/server/users.html:37
+msgid "Active"
+msgstr "Activo"
+
+#: server/templates/server/users.html:17 server/templates/server/users.html:38
+#: server/templates/server/users.html:66
+msgid "Staff"
+msgstr "Staff"
+
+#: server/templates/server/users.html:17 server/templates/server/users.html:39
+#: server/templates/server/users.html:67
+msgid "Superuser"
+msgstr "superusuario"
+
+#: server/templates/server/users.html:18 server/templates/server/users.html:40
+#: server/templates/server/users.html:68 server/templates/server/users.html:79
+msgid "Groups"
+msgstr "Grupos"
+
+#: server/templates/server/users.html:23
+msgid "you"
+msgstr "tú"
+
+#: server/templates/server/users.html:31
+msgid "Edit"
+msgstr "Editar"
+
+#: server/templates/server/users.html:36
+msgid "New password (optional)"
+msgstr "Nueva contraseña (opcional)"
+
+#: server/templates/server/users.html:43 server/templates/server/users.html:71
+#: server/templates/server/users.html:89
+msgid "No groups yet."
+msgstr "Aún no hay salida de registro."
+
+#: server/templates/server/users.html:45
+msgid "Save"
+msgstr "Guardar"
+
+#: server/templates/server/users.html:49
+msgid "Delete this user?"
+msgstr "¿Borrar este usuario?"
+
+#: server/templates/server/users.html:60 server/templates/server/users.html:73
+msgid "Create user"
+msgstr "Crear usuario"
+
+#: server/templates/server/users.html:85
+msgid "Delete this group?"
+msgstr "¿Borrar este grupo?"
+
+#: server/templates/server/users.html:93
+msgid "Group name"
+msgstr "Nombre del grupo"
+
+#: server/templates/server/users.html:94
+msgid "Create group"
+msgstr "Crear grupo"
+
+#: server/views.py:41
 msgid "The server is already running."
 msgstr "El servidor ya está en ejecución."
 
-#: server/views.py:32
-msgid "Server started."
-msgstr "Servidor arrancado."
+#: server/views.py:43
+msgid "The server is already starting."
+msgstr "El servidor ya se está iniciando."
 
-#: server/views.py:34
-msgid "Could not start the server."
-msgstr "No se pudo arrancar el servidor."
+#: server/views.py:47
+msgid "Starting server..."
+msgstr "Iniciando servidor..."
 
-#: server/views.py:42
+#: server/views.py:55
 msgid "Server stopped."
 msgstr "Servidor parado."
 
-#: server/views.py:44
+#: server/views.py:57
 msgid "The server was not running."
 msgstr "El servidor no estaba en ejecución."
 
-#: server/views.py:52
-msgid "Server restarted."
-msgstr "Servidor reiniciado."
+#: server/views.py:67
+msgid "Restarting server..."
+msgstr "Reiniciando servidor..."
 
-#: server/views.py:54
-msgid "Could not restart the server."
-msgstr "No se pudo reiniciar el servidor."
+#~ msgid "Server started."
+#~ msgstr "Servidor arrancado."
+
+#~ msgid "Could not start the server."
+#~ msgstr "No se pudo arrancar el servidor."
+
+#~ msgid "Could not restart the server."
+#~ msgstr "No se pudo reiniciar el servidor."
 
 #~ msgid "Server"
 #~ msgstr "Servidor"
@@ -185,17 +378,8 @@ msgstr "No se pudo reiniciar el servidor."
 #~ msgid "Control the Project Zomboid process."
 #~ msgstr "Control del proceso de Project Zomboid."
 
-msgid "Live"
-msgstr "En vivo"
+msgid "Members"
+msgstr "Miembros"
 
-msgid "Starting"
-msgstr "Iniciando"
-
-msgid "Starting server..."
-msgstr "Iniciando servidor..."
-
-msgid "Restarting server..."
-msgstr "Reiniciando servidor..."
-
-msgid "The server is already starting."
-msgstr "El servidor ya se está iniciando."
+msgid "Permissions"
+msgstr "Permisos"

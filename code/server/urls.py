@@ -2,7 +2,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from . import views
+from . import accounts_views, views
 
 app_name = 'server'
 
@@ -17,6 +17,14 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     # Protected frontend.
     path('', views.home, name='home'),
+    # --- User & group management (no Django admin) ----------------------
+    path('users/', accounts_views.users, name='users'),
+    path('users/create/', accounts_views.user_create, name='user-create'),
+    path('users/<int:pk>/update/', accounts_views.user_update, name='user-update'),
+    path('users/<int:pk>/delete/', accounts_views.user_delete, name='user-delete'),
+    path('users/groups/create/', accounts_views.group_create, name='group-create'),
+    path('users/groups/<int:pk>/delete/', accounts_views.group_delete, name='group-delete'),
+    path('users/groups/<int:pk>/permissions/', accounts_views.group_permissions_update, name='group-permissions-update'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
