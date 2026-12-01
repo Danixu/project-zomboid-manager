@@ -1,3 +1,23 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+
+class UserProfile(models.Model):
+    """Per-user preferences. Auto-created alongside every User."""
+
+    THEME_DARK = 'dark'
+    THEME_LIGHT = 'light'
+    THEME_CHOICES = [
+        (THEME_DARK, 'Dark'),
+        (THEME_LIGHT, 'Light'),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile'
+    )
+    theme = models.CharField(
+        max_length=16, choices=THEME_CHOICES, default=THEME_DARK
+    )
+
+    def __str__(self) -> str:
+        return f'{self.user.username} profile'

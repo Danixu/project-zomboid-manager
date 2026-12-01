@@ -370,3 +370,30 @@ dialog.modal::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(2px);
 dialog.modal h2, dialog.modal h3 { margin-top: 0; }
 dialog.modal .stack { max-width: none; width: 100%; }
 .modal-actions { display: flex; gap: .5rem; justify-content: flex-start; margin: 1.25rem 0 .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+
+/* ============================ LIGHT THEME ============================ */
+/* `<html data-theme="light">`. Dark stays default (data-theme="dark"). */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg:            #f3f3ee;
+  --bg-2:          #e9e9e1;
+  --panel:         #ffffff;
+  --panel-2:       #f1f1ea;
+  --panel-3:       #e7e7dd;
+  --border:        #d8d8cc;
+  --border-strong: #c4c4b4;
+
+  --text:       #1d1e1a;
+  --text-muted: #5a5c52;
+  --text-dim:   #86887c;
+
+  --accent-soft: rgba(143, 181, 55, .18);
+  --danger-soft: rgba(181, 35, 31, .10);
+}
+[data-theme="light"] body { color-scheme: light; }
+[data-theme="light"] .topbar { background: rgba(243, 243, 238, .8); }
+[data-theme="light"] dialog.modal::backdrop { background: rgba(20, 22, 18, .45); }
+
+/* theme toggle sits right of the language selector */
+.theme-toggle-form { margin: 0; display: inline-flex; align-items: center; }

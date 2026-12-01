@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from . import pz_server
+from .models import UserProfile
 
 # Login / logout are handled by django.contrib.auth.views.LoginView /
 # LogoutView (see server/urls.py).
@@ -128,3 +129,15 @@ def pz_server_status(request):
         'pz_starting': pz_server.is_starting(),
         'pz_version': pz_server.get_pz_version(),
     })
+
+
+@login_required
+@require_POST
+def user_theme(request):
+    """Toggle / set the per-user UI theme (persisted on UserProfile)."""
+    theme = request.POST.get('theme')
+    if theme in (UserProfile.THEME_DARK, UserProfile.THEME_LIGHT):
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        profile.theme = theme
+        profile.save(update_fields=['theme'])
+    return _redirect_after(request)

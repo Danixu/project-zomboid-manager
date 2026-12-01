@@ -10,3 +10,6 @@ class ServerConfig(AppConfig):
         from . import pz_server
 
         pz_server.autostart()
+
+        # Register signals (auto-create UserProfile, etc.).
+        from . import signals  # noqa: F401

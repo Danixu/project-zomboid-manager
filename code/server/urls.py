@@ -28,6 +28,8 @@ urlpatterns = [
     path('users/groups/delete-many/', accounts_views.group_delete_many, name='group-delete-many'),
     path('users/groups/<int:pk>/update/', accounts_views.group_update, name='group-update'),
     path('users/groups/<int:pk>/permissions/', accounts_views.group_permissions_update, name='group-permissions-update'),
+    # Per-user UI theme toggle (POST).
+    path('users/theme/', views.user_theme, name='user-theme'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
