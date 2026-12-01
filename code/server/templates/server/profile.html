@@ -1,0 +1,74 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Profile" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Profile" %}{% endblock %}
+
+{% block content %}
+  <h1>{% trans "Profile" %}</h1>
+
+  <section class="card">
+    <form method="post" action="{% url 'server:profile-update' %}" enctype="multipart/form-data" class="stack">{% csrf_token %}
+
+      <h3>{% trans "Account" %}</h3>
+      <label>{% trans "Username" %}<input type="text" name="username" value="{{ request.user.username }}"></label>
+      <label>{% trans "First name" %}<input type="text" name="first_name" value="{{ request.user.first_name }}"></label>
+      <label>{% trans "Last name" %}<input type="text" name="last_name" value="{{ request.user.last_name }}"></label>
+      <label>{% trans "Email" %}<input type="email" name="email" value="{{ request.user.email }}"></label>
+
+      <h3>{% trans "Avatar" %}</h3>
+      <div class="avatar-row">
+        {% if profile.avatar %}
+          <img class="avatar-lg" id="avatar-preview" src="{{ profile.avatar.url }}" alt="{% trans 'Profile picture' %}">
+          <label><input type="checkbox" name="clear_avatar" value="1"> {% trans "Remove picture" %}</label>
+        {% else %}
+          <span class="avatar avatar-lg" id="avatar-preview" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+        {% endif %}
+        <input type="file" name="avatar" id="avatar-file" accept="image/*">
+      </div>
+
+      {# Live preview of the chosen image in the round avatar circle. #}
+      <script>
+        (function () {
+          var input = document.getElementById('avatar-file');
+          var preview = document.getElementById('avatar-preview');
+          if (!input || !preview) return;
+          input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (!file || !/^image\//.test(file.type)) return;
+            var url = URL.createObjectURL(file);
+            if (preview.tagName !== 'IMG') {
+              var img = document.createElement('img');
+              img.className = 'avatar-lg';
+              img.id = 'avatar-preview';
+              img.alt = '';
+              preview.replaceWith(img);
+              preview = img;
+            }
+            preview.src = url;
+          });
+        })();
+      </script>
+
+      <h3>{% trans "Preferences" %}</h3>
+      <label>{% trans "Theme" %}
+        <select name="theme">
+          <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>{% trans "Dark" %}</option>
+          <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>{% trans "Light" %}</option>
+        </select>
+      </label>
+      <label>{% trans "Default language" %}
+        <select name="language">
+          <option value="" {% if not profile.language %}selected{% endif %}>{% trans "Follow browser" %}</option>
+          {% for code, name in available_languages %}
+            <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="modal-actions" style="border-top:0">
+        <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

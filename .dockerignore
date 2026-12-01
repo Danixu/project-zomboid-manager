@@ -50,3 +50,7 @@ staticfiles/
 Dockerfile
 .dockerignore
 docker-compose.yaml
+
+# User-uploaded media
+code/media/
+media/

@@ -39,7 +39,7 @@
 
     <div class="sidebar-footer">
       <div class="user-chip">
-        <span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+        {% if request.user.profile.avatar %}<img class="avatar" src="{{ request.user.profile.avatar.url }}" alt="" aria-hidden="true">{% else %}<span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>{% endif %}
         <span>
           <span class="user-name">{{ request.user.username }}</span>
           {% if request.user.is_superuser %}
@@ -49,6 +49,7 @@
           {% endif %}
         </span>
       </div>
+      <a class="nav-item profile-link" href="{% url 'server:profile' %}"><span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Profile" %}</a>
       <form method="post" action="{% url 'server:logout' %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-danger btn-block">{% trans "Log out" %}</button>

@@ -491,3 +491,54 @@ msgid "Dark"
 msgstr "Oscuro"
 msgid "Light"
 msgstr "Claro"
+
+msgid "Can add user profile"
+msgstr "Puede añadir perfil de usuario"
+msgid "Can change user profile"
+msgstr "Puede cambiar perfil de usuario"
+msgid "Can delete user profile"
+msgstr "Puede borrar perfil de usuario"
+msgid "Can view user profile"
+msgstr "Puede ver perfil de usuario"
+msgid "Can view server status"
+msgstr "Puede ver estado del servidor"
+msgid "Can change server status"
+msgstr "Puede cambiar estado del servidor"
+msgid "Can view server logs"
+msgstr "Puede ver registros del servidor"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Account"
+msgstr "Cuenta"
+
+msgid "First name"
+msgstr "Nombre"
+
+msgid "Last name"
+msgstr "Apellidos"
+
+msgid "Avatar"
+msgstr "Avatar"
+
+msgid "Profile picture"
+msgstr "Foto de perfil"
+
+msgid "Remove picture"
+msgstr "Quitar foto"
+
+msgid "Preferences"
+msgstr "Preferencias"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Default language"
+msgstr "Idioma por defecto"
+
+msgid "Follow browser"
+msgstr "Seguir el navegador"
+
+msgid "Profile updated."
+msgstr "Perfil actualizado."

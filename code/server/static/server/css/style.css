@@ -332,6 +332,8 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 .inline { display: inline; margin: 0; }
 .stack { display: flex; flex-direction: column; gap: .5rem; max-width: 28rem; margin: .5rem 0 1rem; }
 .stack fieldset { border: 1px solid var(--border); border-radius: var(--radius); }
+.stack h3 { margin-top: 1.1rem; margin-bottom: .25rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.stack h3:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
 .inline-edit summary { cursor: pointer; list-style: none; }
 .inline-edit summary::-webkit-details-marker { display: none; }
 .inline-edit[open] summary { margin-bottom: .5rem; }
@@ -397,3 +399,7 @@ dialog.modal .stack { max-width: none; width: 100%; }
 
 /* theme toggle sits right of the language selector */
 .theme-toggle-form { margin: 0; display: inline-flex; align-items: center; }
+
+/* Profile */
+.avatar-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.avatar-lg { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--panel-3); display: grid; place-items: center; font-size: 1.4rem; color: var(--accent-2); }

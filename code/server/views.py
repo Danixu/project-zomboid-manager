@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import JsonResponse
@@ -143,7 +144,63 @@ def user_theme(request):
     """Toggle / set the per-user UI theme (persisted on UserProfile)."""
     theme = request.POST.get('theme')
     if theme in (UserProfile.THEME_DARK, UserProfile.THEME_LIGHT):
-        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        profile, _created = UserProfile.objects.get_or_create(user=request.user)
         profile.theme = theme
         profile.save(update_fields=['theme'])
     return _redirect_after(request)
+
+
+@login_required
+def profile(request):
+    """Current user's profile page."""
+    profile, _created = UserProfile.objects.get_or_create(user=request.user)
+    return render(request, 'server/profile.html', {
+        'profile': profile,
+        'available_languages': settings.LANGUAGES,
+    })
+
+
+@login_required
+@require_POST
+def profile_update(request):
+    """Update own profile: name/email/username, avatar, theme, language."""
+    user = request.user
+    profile, _created = UserProfile.objects.get_or_create(user=user)
+
+    # account basics
+    user.first_name = (request.POST.get('first_name') or '').strip()
+    user.last_name = (request.POST.get('last_name') or '').strip()
+    email = (request.POST.get('email') or '').strip()
+    user.email = email
+    username = (request.POST.get('username') or '').strip()
+    if username:
+        user.username = username
+    user.save()
+
+    # avatar
+    if request.POST.get('clear_avatar') and profile.avatar:
+        profile.avatar.delete(save=False)
+        profile.avatar = None
+    if request.FILES.get('avatar'):
+        profile.avatar = request.FILES['avatar']
+
+    # theme
+    theme = request.POST.get('theme')
+    if theme in (UserProfile.THEME_DARK, UserProfile.THEME_LIGHT):
+        profile.theme = theme
+
+    # default language ('' = follow browser); persist + mirror to cookie
+    language = request.POST.get('language', '')
+    valid_codes = {code for code, _name in settings.LANGUAGES}
+    if language == '' or language in valid_codes:
+        profile.language = language
+
+    profile.save()
+    messages.success(request, _('Profile updated.'))
+
+    response = redirect(reverse('server:profile'))
+    if profile.language:
+        response.set_cookie('django_language', profile.language, max_age=365 * 24 * 3600, samesite='Lax')
+    else:
+        response.delete_cookie('django_language')
+    return response
