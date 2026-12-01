@@ -344,6 +344,8 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
         logger.error('Could not open PZ log file %s: %s', log_path, exc)
         return None
 
+    _ensure_server_ini()
+
     # --- retry loop ----------------------------------------------------
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
@@ -662,6 +664,18 @@ def _config_args() -> list[str]:
         return pz_config.cli_args()
     except Exception:
         return []
+
+
+def _ensure_server_ini() -> None:
+    """Create `<cache>/Server/<name>.ini` (if missing) + apply INI keys BEFORE
+    launching PZ, so PZ starts ready without needing a second restart."""
+    try:
+        from . import pz_config
+        data = pz_config.load()
+        ini_source = {k: v for k, v in data.items() if k in pz_config.INI_KEYS}
+        pz_config.write_server_ini(ini_source)
+    except Exception as exc:
+        logger.warning('Could not prepare PZ server INI: %s', exc)
 
 
 def _config_env() -> dict[str, str]:

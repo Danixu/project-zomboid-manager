@@ -67,7 +67,7 @@ SECTIONS: list[tuple[str, list[dict]]] = [
 DEFAULTS: dict[str, str] = {
     # Server & network
     'SERVERNAME': 'servertest',
-    'DISPLAYNAME': '',
+    'DISPLAYNAME': 'My PZ Server',
     'IP': '',
     'PORT': '16261',
     'UDPPORT': '16262',
@@ -99,6 +99,19 @@ DEFAULTS: dict[str, str] = {
     'FORCEUPDATE': '0',
     'FORCESTEAMCLIENTSOUPDATE': '0',
     'SOFTRESET': '0',
+}
+
+# INI-only defaults aligned to a stock PZ `server.ini.example` (servertest.ini).
+INI_DEFAULTS: dict[str, str] = {
+    'PublicName': 'My PZ Server',
+    'DefaultPort': '16261',
+    'UDPPort': '16262',
+    'Password': '',
+    'RCONPassword': '',
+    'Public': 'false',
+    'SteamVAC': 'true',
+    'Mods': '',
+    'WorkshopItems': '',
 }
 
 
@@ -147,6 +160,7 @@ def load() -> dict[str, str]:
     """Defaults <- env <- saved JSON (saved wins)."""
     merged = defaults()
     merged.update(_from_env())
+    merged.update(_from_ini())  # prefill from an existing PZ server INI
     merged.update({k: _norm_bool(v) if _is_bool_field(k) else v for k, v in merged.items()})
     try:
         data = json.loads(_path().read_text(encoding='utf-8'))
@@ -171,6 +185,12 @@ def save(post) -> dict[str, str]:
                     out[name] = val
     path = _path()
     path.write_text(json.dumps(out, indent=2, sort_keys=True), encoding='utf-8')
+    # Also persist INI-related keys to the PZ server INI (create it if missing).
+    try:
+        ini_source = {k: v for k, v in out.items() if k in INI_KEYS}
+        write_server_ini(ini_source)
+    except OSError:
+        pass
     return out
 
 
@@ -226,3 +246,158 @@ def cli_args() -> list[str]:
     elif xms:
         args.append(f'-Xms{xms}')
     return args
+
+
+# ---------------------------------------------------------------------------
+# PZ server INI (e.g. <cache>/Server/<SERVERNAME>.ini)
+# ---------------------------------------------------------------------------
+
+# Our exposed field -> PZ INI key (only keys that live in the INI file).
+INI_KEYS = {
+    # Only keys that actually exist in a PZ server INI (see server.ini.example).
+    'DISPLAYNAME': 'PublicName',
+    'PORT': 'DefaultPort',
+    'UDPPORT': 'UDPPort',
+    'PASSWORD': 'Password',
+    'RCONPASSWORD': 'RCONPassword',
+    'PUBLIC': 'Public',
+    'STEAMVAC': 'SteamVAC',
+    'MOD_IDS': 'Mods',
+    'WORKSHOP_IDS': 'WorkshopItems',
+}
+# PZ boolean INI keys are lowercase true/false
+_INI_BOOL_KEYS = {'Public', 'SteamVAC'}
+_INI_TO_FIELD = {v: k for k, v in INI_KEYS.items()}
+
+# NOT in the PZ server INI; these are passed as CLI args / env instead:
+#   SERVERNAME(-servername), STEAMVAC(-steamvac), COOP(-coop),
+#   MODFOLDERS(-modfolders), NOSTEAM(-nosteam), SOFTRESET(-Dsoftreset)
+
+
+def _from_ini() -> dict[str, str]:
+    """Read existing PZ server INI -> our field names (for prefilling)."""
+    ini = read_server_ini()
+    out: dict[str, str] = {}
+    for key, value in ini.items():
+        field = _INI_TO_FIELD.get(key)
+        if not field:
+            continue
+        if key in _INI_BOOL_KEYS:
+            out[field] = '1' if value.strip().lower() == 'true' else '0'
+        else:
+            out[field] = value
+    return out
+
+
+def _cache_dir() -> Path:
+    cache = os.environ.get('CACHEDIR') or _saved().get('CACHEDIR') or ''
+    if cache:
+        return Path(cache).expanduser()
+    home = os.environ.get('HOMEDIR') or os.environ.get('HOME') or str(Path.home())
+    return Path(home) / 'Zomboid'
+
+
+def _saved() -> dict[str, str]:
+    try:
+        return {k: str(v) for k, v in json.loads(_path().read_text(encoding='utf-8')).items() if k in _ENV_NAMES}
+    except (OSError, ValueError):
+        return {}
+
+
+def server_ini_path(servername: str | None = None) -> Path:
+    name = (servername or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest')
+    return _cache_dir() / 'Server' / f'{name}.ini'
+
+
+def read_server_ini(servername: str | None = None) -> dict[str, str]:
+    """Parse `key=value` lines from the PZ server INI (if it exists)."""
+    path = server_ini_path(servername)
+    data: dict[str, str] = {}
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return _factory_ini_example()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(('#', ';')) or '=' not in line:
+            continue
+        key, _, value = line.partition('=')
+        data[key.strip()] = value.strip()
+    return data
+
+
+def _ini_bool(field: str, value: str) -> str:
+    return 'true' if str(value).strip().lower() in ('1', 'true', 'yes', 'on') else 'false'
+
+
+def write_server_ini(values: dict[str, str], servername: str | None = None) -> Path:
+    """Create `<cache>/Server/<name>.ini` if needed + write our keys.
+
+    Preserves unknown lines; updates known keys; appends missing ones.
+    Empty string value -> key removed (PZ then uses its own default).
+    """
+    name = servername or values.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
+    path = server_ini_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    existing = read_server_ini(name)
+    # map field -> ini key
+    updates: dict[str, str] = {}
+    for field, key in INI_KEYS.items():
+        if field not in values:
+            continue
+        raw = (values.get(field) or '').strip()
+        if raw == '':
+            updates[key] = None  # remove key -> PZ default
+            continue
+        updates[key] = _ini_bool(field, raw) if key in _INI_BOOL_KEYS else raw
+
+    # rewrite preserving order; remove keys marked None
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.exists() else []
+    out = []
+    seen = set()
+    for line in lines:
+        s = line.strip()
+        if s and not s.startswith(('#', ';')) and '=' in s:
+            k = s.partition('=')[0].strip()
+            if k in updates:
+                seen.add(k)
+                if updates[k] is None:
+                    continue
+                out.append(f'{k}={updates[k]}')
+                continue
+        out.append(line)
+    for k, v in updates.items():
+        if k not in seen and v is not None:
+            out.append(f'{k}={v}')
+
+    if not path.exists() and not lines:
+        header = '# Project Zomboid server config (created by Project Zomboid Manager)\n'
+    else:
+        header = ''
+    path.write_text(header + '\n'.join(out).rstrip('\n') + '\n', encoding='utf-8')
+    return path
+
+
+def _factory_ini_example() -> dict[str, str]:
+    """Bundled `server.ini.example` (project root) as INI-default source."""
+    from django.conf import settings as _s
+    candidates = [
+        Path(_s.BASE_DIR).parent / 'server.ini.example',
+        Path(_s.BASE_DIR) / 'server.ini.example',
+    ]
+    for path in candidates:
+        try:
+            text = path.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        data: dict[str, str] = {}
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith(('#', ';')) or '=' not in line:
+                continue
+            k, _, v = line.partition('=')
+            data[k.strip()] = v.strip()
+        if data:
+            return data
+    return {}
