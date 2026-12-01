@@ -3,24 +3,27 @@ services:
     build: .
     # Bind to 0.0.0.0 INSIDE the container (not just localhost) ...
     command: python manage.py runserver 0.0.0.0:8000
+    restart: unless-stopped
+    # On SIGTERM the entrypoint sends `quit` to the server console and waits for the world
+    # to be saved. Docker's default grace period is 10s, which is not enough for a large
+    # world and would SIGKILL the server mid-save.
+    stop_grace_period: 120s
     volumes:
       - ./code:/app
+      # Server data
+      - ${PROJECT_ZOMBOID_DATA:-./data}:/home/steam/Zomboid
+      # Workshop mods folder
+      - ${PROJECT_ZOMBOID_WORKSHOP_MODS:-./workshop-mods}:/home/steam/pz-dedicated/steamapps/workshop
     ports:
       # ... and publish it on all host interfaces so it is reachable from
       # outside, not only from localhost. host:8000 -> container:8000.
       - "0.0.0.0:8000:8000"
-    environment:
-      # Development: run a fake, never-ending PZ process instead of needing a
-      # real Project Zomboid install inside the container. Override
-      # PZ_SERVER_BINARY with the real binary (e.g. /opt/pzserver/ProjectZomboidServer)
-      # or set PZ_AUTOSTART=0 to disable launching PZ entirely.
-      PZ_SERVER_BINARY: ${PZ_SERVER_BINARY:-/app/scripts/fake-pz-server.sh}
-      PZ_AUTOSTART: ${PZ_AUTOSTART:-1}
-      # Retry-on-startup knobs (see pz_server.start_server):
-      PZ_START_RETRIES: ${PZ_START_RETRIES:-5}
-      PZ_RETRY_DELAY: ${PZ_RETRY_DELAY:-5}
-      # Simulated-failure knobs for the fake PZ test script (no-op for real PZ):
-      PZ_FAKE_VERSION: ${PZ_FAKE_VERSION:-42.22.1}
-      PZ_FAKE_ALWAYS_FAIL: ${PZ_FAKE_ALWAYS_FAIL:-0}
-      PZ_FAKE_FAIL_RATE: ${PZ_FAKE_FAIL_RATE:-0.5}
-      PZ_FAKE_FAIL_EXIT_CODE: ${PZ_FAKE_FAIL_EXIT_CODE:-1}
+      # Follow the PORT and UDPPORT variables from the .env file. With the ports hardcoded,
+      # changing them left the server listening on a port that was never published, so it
+      # was unreachable from outside the container.
+      - "${PORT:-16261}:${PORT:-16261}/udp"
+      - "${UDPPORT:-16262}:${UDPPORT:-16262}/udp"
+      - "27015:27015/tcp"
+    env_file:
+      - .env
+      
