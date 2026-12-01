@@ -21,15 +21,21 @@ SECTIONS: list[tuple[str, list[dict]]] = [
     ('Server & network', [
         {'name': 'SERVERNAME', 'label': 'Server name', 'kind': 'text',
          'help': 'Multiple instances; NOT for display. No spaces/special chars; admin may fail.'},
-        {'name': 'DISPLAYNAME', 'label': 'Display name', 'kind': 'text',
-         'help': 'Name shown in the server browser.'},
-        {'name': 'IP', 'label': 'Listen IP', 'kind': 'text', 'help': 'Interface IP; empty = all.'},
-        {'name': 'PORT', 'label': 'Game port', 'kind': 'number', 'help': 'DefaultPort UDP; default 16261.'},
-        {'name': 'UDPPORT', 'label': 'UDP port 2', 'kind': 'number', 'help': 'Direct-connection UDPPort; default 16262 (INI).'},
-        {'name': 'STEAMPORT1', 'label': 'Steam port 1', 'kind': 'number'},
-        {'name': 'STEAMPORT2', 'label': 'Steam port 2', 'kind': 'number'},
-        {'name': 'PUBLIC', 'label': 'Public listing', 'kind': 'bool', 'help': 'Show on in-game browser.'},
-        {'name': 'STEAMVAC', 'label': 'Steam VAC', 'kind': 'bool'},
+        {'name': 'PUBLIC', 'label': 'Public server', 'kind': 'bool', 'help': 'Publish this server in the public in-game server list.'},
+        {'name': 'DISPLAYNAME', 'label': 'Public name', 'kind': 'text',
+         'help': 'Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name.'},
+        {'name': 'PUBLICDESCRIPTION', 'label': 'Public description', 'kind': 'text',
+         'help': 'Description shown publicly in the in-game server list (PublicDescription in server.ini).'},
+        {'name': 'IP', 'label': 'Listen interface', 'kind': 'ip', 'help': 'Network interface to listen on; "all interfaces" listens on every address.'},
+        {'name': 'PORT', 'label': 'Game port', 'kind': 'number',
+         'help': 'Main UDP port players connect to (DefaultPort in server.ini). Default 16261.'},
+        {'name': 'UDPPORT', 'label': 'UDP port', 'kind': 'number',
+         'help': 'Second UDP port (UDPPort in server.ini). Default 16262.'},
+        {'name': 'STEAMPORT1', 'label': 'Steam port 1', 'kind': 'number',
+         'help': 'First Steam port (SteamPort1 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
+        {'name': 'STEAMPORT2', 'label': 'Steam port 2', 'kind': 'number',
+         'help': 'Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
+        {'name': 'STEAMVAC', 'label': 'Steam VAC', 'kind': 'bool', 'help': 'Enable Steam VAC anti-cheat (SteamVAC in server.ini).'},
         {'name': 'NOSTEAM', 'label': 'No Steam', 'kind': 'bool', 'help': 'Allow non-Steam clients.'},
         {'name': 'COOP', 'label': 'Coop', 'kind': 'bool', 'help': 'Coop instead of dedicated.'},
     ]),
@@ -68,6 +74,7 @@ DEFAULTS: dict[str, str] = {
     # Server & network
     'SERVERNAME': 'servertest',
     'DISPLAYNAME': 'My PZ Server',
+    'PUBLICDESCRIPTION': '',
     'IP': '',
     'PORT': '16261',
     'UDPPORT': '16262',
@@ -266,6 +273,7 @@ INI_KEYS = {
     'PASSWORD': 'Password',
     'RCONPASSWORD': 'RCONPassword',
     'PUBLIC': 'Public',
+    'PUBLICDESCRIPTION': 'PublicDescription',
     'STEAMVAC': 'SteamVAC',
     'MOD_IDS': 'Mods',
     'WORKSHOP_IDS': 'WorkshopItems',
@@ -289,6 +297,8 @@ def _from_ini() -> dict[str, str]:
             continue
         if key in _INI_BOOL_KEYS:
             out[field] = '1' if value.strip().lower() == 'true' else '0'
+        elif field == 'PUBLICDESCRIPTION':
+            out[field] = value.replace('\\n', '\n')  # PZ `\n` -> show as multi-line in UI
         else:
             out[field] = value
     return out
@@ -363,6 +373,10 @@ def write_server_ini(values: dict[str, str], servername: str | None = None) -> P
         if raw == '':
             updates[key] = None  # remove key -> PZ default
             continue
+        # INI is line-based: a literal newline would break it. PZ's
+        # PublicDescription uses the two-character escape `\n` for line breaks
+        # (ServerWelcomeMessage instead uses `<LINE>`); normalize newlines.
+        raw = raw.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\\n')
         updates[key] = _ini_bool(field, raw) if key in _INI_BOOL_KEYS else raw
 
     # rewrite preserving order; remove keys marked None
@@ -440,3 +454,33 @@ def select_server(name: str) -> None:
         _path().write_text(json.dumps(saved, indent=2, sort_keys=True), encoding='utf-8')
     except OSError:
         pass
+
+
+def list_network_ips() -> list[str]:
+    """Best-effort list of local IPv4 addresses for the listen-IP combobox.
+
+    Always includes `0.0.0.0` (all interfaces) + `127.0.0.1` (localhost).
+    """
+    import socket
+    ips: set[str] = set()
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET, socket.SOCK_STREAM):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    # also pull from interface names where supported (no external deps)
+    try:
+        for _idx, name in socket.if_nameindex():
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                import fcntl, struct
+                packed = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack('256s', name[:15].encode()))
+                ips.add(socket.inet_ntoa(packed[20:24]))
+                sock.close()
+            except OSError:
+                continue
+    except (OSError, AttributeError):
+        pass
+    result = sorted(ip for ip in ips if not ip.startswith('127.'))
+    return ['127.0.0.1', *result]

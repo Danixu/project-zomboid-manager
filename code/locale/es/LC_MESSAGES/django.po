@@ -681,3 +681,54 @@ msgstr "Nombre del nuevo servidor"
 
 msgid "Server profile created."
 msgstr "Perfil de servidor creado."
+
+msgid "Public name"
+msgstr "Nombre público"
+
+msgid "Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name."
+msgstr "Nombre mostrado públicamente en la lista de servidores del juego (PublicName en server.ini). No es el nombre del perfil del servidor."
+
+msgid "Public description"
+msgstr "Descripción pública"
+
+msgid "Description shown publicly in the in-game server list (PublicDescription in server.ini)."
+msgstr "Descripción mostrada públicamente en la lista de servidores del juego (PublicDescription en server.ini)."
+
+msgid "All interfaces"
+msgstr "Todas las interfaces"
+
+msgid "Listen interface"
+msgstr "Interfaz de escucha"
+
+msgid "Network interface to listen on; choosing all interfaces listens on every address."
+msgstr "Interfaz de red en la que escuchar; elegir todas las interfaces escucha en todas las direcciones."
+
+msgid "UDP port"
+msgstr "Puerto UDP"
+
+msgid "Main game port (DefaultPort in server.ini). UDP, and one of two UDP ports used; players connect here. Default 16261."
+msgstr "Puerto principal del juego (DefaultPort en server.ini). UDP; uno de los dos puertos UDP; los jugadores se conectan aquí. Por defecto 16261."
+
+msgid "Second UDP port for direct connections (UDPPort in server.ini). No command-line flag; written to the INI. Default 16262."
+msgstr "Segundo puerto UDP para conexiones directas (UDPPort en server.ini). Sin flag de línea de comandos; se escribe en el INI. Por defecto 16262."
+
+msgid "Main UDP port players connect to (DefaultPort in server.ini). Default 16261."
+msgstr "Puerto UDP principal al que se conectan los jugadores (DefaultPort en server.ini). Por defecto 16261."
+
+msgid "Second UDP port (UDPPort in server.ini). Default 16262."
+msgstr "Segundo puerto UDP (UDPPort en server.ini). Por defecto 16262."
+
+msgid "First Steam port (SteamPort1 in server.ini); UDP/TCP. Used by Steam networking. Empty = default."
+msgstr "Primer puerto Steam (SteamPort1 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
+
+msgid "Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default."
+msgstr "Segundo puerto Steam (SteamPort2 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
+
+msgid "Public server"
+msgstr "Servidor público"
+
+msgid "Publish this server in the public in-game server list."
+msgstr "Publicar este servidor en la lista pública de servidores del juego."
+
+msgid "Enable Steam VAC anti-cheat (SteamVAC in server.ini)."
+msgstr "Activar antitrampas Steam VAC (SteamVAC en server.ini)."

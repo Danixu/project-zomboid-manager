@@ -27,10 +27,9 @@
       <fieldset class="cfg-section">
         <legend>{% trans section_title %}</legend>
         {% for f in fields %}
-          <label class="cfg-field">
+          <label class="cfg-field{% if f.kind == 'bool' %} cfg-bool{% endif %}">
             {% if f.kind == 'bool' %}
-              <input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}>
-              {% trans f.label %}
+              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
             {% else %}
               {% trans f.label %}
               {% if f.name == 'SERVERNAME' %}
@@ -49,7 +48,22 @@
                   </button>
                 </span>
               {% else %}
-                <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+                {% if f.name == 'PUBLICDESCRIPTION' %}
+                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="3">{{ cfg|get_item:f.name }}</textarea>
+                {% elif f.name == 'IP' %}
+                  {# combobox: choose a network interface; '' / all interfaces = listen on all #}
+                  <select name="IP" id="listen-ip-combo">
+                    <option value="" {% if not cfg|get_item:'IP' or cfg|get_item:'IP' == '0.0.0.0' %}selected{% endif %}>{% trans 'All interfaces' %}</option>
+                    {% for ip in available_ips %}
+                      <option value="{{ ip }}" {% if cfg|get_item:'IP' == ip %}selected{% endif %}>{{ ip }}</option>
+                    {% endfor %}
+                    {% if cfg|get_item:'IP' and cfg|get_item:'IP' != '0.0.0.0' %}
+                      {% with cur=cfg|get_item:'IP' %}{% if cur not in available_ips %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endwith %}
+                    {% endif %}
+                  </select>
+                {% else %}
+                  <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+                {% endif %}
               {% endif %}
             {% endif %}
             {% if f.help %}<span class="muted small cfg-help">{% trans f.help %}</span>{% endif %}

@@ -223,6 +223,7 @@ def server_config(request):
         'cfg': pz_config.load(),
         'sections': pz_config.SECTIONS,
         'available_inis': pz_config.list_server_inis(),
+        'available_ips': pz_config.list_network_ips(),
         'restart_needed': True,
     })
 
