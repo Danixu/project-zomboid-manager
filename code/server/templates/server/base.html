@@ -26,6 +26,11 @@
          href="{% url 'server:home' %}">
         <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
       </a>
+      {% if perms.server.change_server_config %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'server-config' %}is-active{% endif %}" href="{% url 'server:server-config' %}">
+        <span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Server settings" %}
+      </a>
+      {% endif %}
       {% if perms.server.view_server_logs %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
          href="{% url 'server:pz-logs' %}">

@@ -204,3 +204,29 @@ def profile_update(request):
     else:
         response.delete_cookie('django_language')
     return response
+
+
+# --- PZ server configuration -------------------------------------------
+# Settings here are persisted (server.pzconfig) and applied to the PZ
+# subprocess. These map to the base-image env / start-server.sh args; we do
+# NOT reimplement PZ's own INI. Restart PZ to apply.
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def server_config(request):
+    from . import pz_config
+    return render(request, 'server/server_config.html', {
+        'cfg': pz_config.load(),
+        'sections': pz_config.SECTIONS,
+        'restart_needed': True,
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def server_config_update(request):
+    from . import pz_config
+    pz_config.save(request.POST)
+    messages.success(request, _('Server settings saved. Restart the server to apply.'))
+    return redirect(reverse('server:server-config'))

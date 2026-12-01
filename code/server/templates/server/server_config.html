@@ -1,0 +1,33 @@
+{% extends "server/base.html" %}
+{% load i18n pz_filters %}
+
+{% block title %}{% trans "Server settings" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Server settings" %}{% endblock %}
+
+{% block content %}
+  <h1>{% trans "Server settings" %}</h1>
+  <p class="muted small">
+    {% blocktrans %}Project Zomboid server configuration. Saved here and applied to the PZ process environment on (re)start. This does not rewrite PZ's own <code>*.ini</code>. Restart the server to apply.{% endblocktrans %}
+  </p>
+
+  <form method="post" action="{% url 'server:server-config-update' %}" class="stack">{% csrf_token %}
+    {% for section_title, fields in sections %}
+      <fieldset class="cfg-section">
+        <legend>{% trans section_title %}</legend>
+        {% for f in fields %}
+          <label class="cfg-field">
+            {% if f.kind == 'bool' %}
+              <input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}>
+              {% trans f.label %}
+            {% else %}
+              {% trans f.label %}
+              <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+            {% endif %}
+            {% if f.help %}<span class="muted small cfg-help">{% trans f.help %}</span>{% endif %}
+          </label>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+    <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
+  </form>
+{% endblock %}

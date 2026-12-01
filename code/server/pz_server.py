@@ -325,8 +325,10 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     attempts = max_retries + 1
 
     args = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
+    args = args + _config_args()           # structured config -> CLI args
     cwd = binary.parent
     env = os.environ.copy()
+    env.update(_config_env())              # structured config -> env (wins)
     if os.name != 'nt':
         # PZ ships native libraries next to the binary; help the loader find them.
         libdir = str(cwd)
@@ -651,3 +653,21 @@ def autostart() -> None:
     if not autostart_enabled():
         return
     start_server()
+
+
+def _config_args() -> list[str]:
+    """Extra CLI args from server.pz_config (applied on top of PZ_SERVER_ARGS)."""
+    try:
+        from . import pz_config
+        return pz_config.cli_args()
+    except Exception:
+        return []
+
+
+def _config_env() -> dict[str, str]:
+    """Env overrides from server.pz_config for the PZ subprocess."""
+    try:
+        from . import pz_config
+        return pz_config.env()
+    except Exception:
+        return {}

@@ -33,6 +33,9 @@ urlpatterns = [
     path('profile/update/', views.profile_update, name='profile-update'),
     # Per-user UI theme toggle (POST).
     path('users/theme/', views.user_theme, name='user-theme'),
+    # PZ server configuration.
+    path('server-config/', views.server_config, name='server-config'),
+    path('server-config/update/', views.server_config_update, name='server-config-update'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
