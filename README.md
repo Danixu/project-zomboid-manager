@@ -2,7 +2,7 @@
 
 **Creado por [Danixu](https://github.com/Danixu).** © 2026 Danixu.
 
-A small **Django 5.2** web app to manage a **Project Zomboid dedicated server**:
+A small **Django 6.1** web app to manage a **Project Zomboid dedicated server**:
 launch/stop/restart the PZ process, watch its **real-time logs**, see its
 **status + version**, and manage **users / groups / permissions** — without
 going through Django admin. Optional PZ admin via the base image, multi-language
@@ -77,7 +77,7 @@ going through Django admin. Optional PZ admin via the base image, multi-language
 
 ## Stack
 
-- **Python 3.13+**, **Django 5.2.7**, **SQLite** (`code/db.sqlite3`).
+- **Python 3.13+**, **Django 6.1.3**, **SQLite** (`code/db.sqlite3`).
 - **Pillow** (avatars), `django-crontab`, `asgiref`, `sqlparse`.
 - Base app `server`, project `ProjectZomboidManager`. Custom app
   `server.middleware.UserLocaleMiddleware`. `UserProfile`.
