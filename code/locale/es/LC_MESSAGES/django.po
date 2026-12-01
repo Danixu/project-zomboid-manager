@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 23:05+0000\n"
+"POT-Creation-Date: 2026-11-30 23:28+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,6 +27,39 @@ msgstr "Idioma"
 msgid "Go"
 msgstr "Ir"
 
+#: server/templates/server/_server_status.html:3
+msgid "Server status"
+msgstr "Estado del servidor"
+
+#: server/templates/server/_server_status.html:5
+#: server/templates/server/_server_status.html:7
+msgid "Status"
+msgstr "Estado"
+
+#: server/templates/server/_server_status.html:5
+msgid "Running"
+msgstr "En ejecución"
+
+#: server/templates/server/_server_status.html:7
+msgid "Stopped"
+msgstr "Detenido"
+
+#: server/templates/server/_server_status.html:9
+msgid "Version"
+msgstr "Versión"
+
+#: server/templates/server/_server_status.html:16
+msgid "Stop"
+msgstr "Parar"
+
+#: server/templates/server/_server_status.html:18
+msgid "Start"
+msgstr "Arrancar"
+
+#: server/templates/server/_server_status.html:24
+msgid "Restart"
+msgstr "Reiniciar"
+
 #: server/templates/server/base.html:22
 msgid "Main"
 msgstr "Principal"
@@ -36,9 +69,9 @@ msgstr "Principal"
 msgid "Home"
 msgstr "Inicio"
 
-#: server/templates/server/base.html:29 server/templates/server/logs.html:4
-#: server/templates/server/logs.html:5 server/templates/server/logs.html:12
-#: server/templates/server/logs.html:20
+#: server/templates/server/base.html:29 server/templates/server/logs.html:6
+#: server/templates/server/logs.html:7 server/templates/server/logs.html:14
+#: server/templates/server/logs.html:22
 msgid "Server Logs"
 msgstr "Registros del servidor"
 
@@ -67,41 +100,9 @@ msgstr ""
 "Panel de gestión del servidor dedicado de Project Zomboid. Sesión iniciada "
 "como <strong>%(username)s</strong>."
 
-#: server/templates/server/home.html:17
-msgid "Server"
-msgstr "Servidor"
-
-#: server/templates/server/home.html:18
-msgid "Control the Project Zomboid process."
-msgstr "Control del proceso de Project Zomboid."
-
-#: server/templates/server/home.html:21
-msgid "Status"
-msgstr "Estado"
-
-#: server/templates/server/home.html:23
-msgid "Running"
-msgstr "En ejecución"
-
-#: server/templates/server/home.html:25
-msgid "Stopped"
-msgstr "Detenido"
-
-#: server/templates/server/home.html:30
-msgid "Version"
-msgstr "Versión"
-
-#: server/templates/server/home.html:40
-msgid "Stop"
-msgstr "Parar"
-
-#: server/templates/server/home.html:42
-msgid "Start"
-msgstr "Arrancar"
-
-#: server/templates/server/home.html:48
-msgid "Restart"
-msgstr "Reiniciar"
+#: server/templates/server/home.html:12
+msgid "Server status and controls are in the header."
+msgstr "El estado y los controles del servidor están en la cabecera."
 
 #: server/templates/server/login.html:8 server/templates/server/login.html:22
 #: server/templates/server/login.html:48
@@ -124,56 +125,62 @@ msgstr "Contraseña"
 msgid "Trouble logging in? Contact an administrator."
 msgstr "¿Problemas para entrar? Contacta con un administrador."
 
-#: server/templates/server/logs.html:8
+#: server/templates/server/logs.html:10
 msgid "Refresh"
 msgstr "Actualizar"
 
-#: server/templates/server/logs.html:14
+#: server/templates/server/logs.html:16
 msgid "Project Zomboid subprocess output, appended to"
 msgstr "Salida del subproceso de Project Zomboid, añadida a"
 
-#: server/templates/server/logs.html:16
+#: server/templates/server/logs.html:18
 #, python-format
 msgid "Showing the last %(shown)s of %(total)s line(s)."
 msgstr "Mostrando las últimas %(shown)s de %(total)s línea(s)."
 
-#: server/templates/server/logs.html:23
+#: server/templates/server/logs.html:25
 msgid "No log output yet."
 msgstr "Aún no hay salida de registro."
 
-#: server/templates/server/logs.html:29
+#: server/templates/server/logs.html:31
 #, python-format
 msgid "Load %(n)s more"
 msgstr "Cargar %(n)s más"
 
-#: server/templates/server/logs.html:32
+#: server/templates/server/logs.html:34
 msgid "Back to start"
 msgstr "Volver al inicio"
 
-#: server/views.py:31
+#: server/views.py:30
 msgid "The server is already running."
 msgstr "El servidor ya está en ejecución."
 
-#: server/views.py:33
+#: server/views.py:32
 msgid "Server started."
 msgstr "Servidor arrancado."
 
-#: server/views.py:35
+#: server/views.py:34
 msgid "Could not start the server."
 msgstr "No se pudo arrancar el servidor."
 
-#: server/views.py:43
+#: server/views.py:42
 msgid "Server stopped."
 msgstr "Servidor parado."
 
-#: server/views.py:45
+#: server/views.py:44
 msgid "The server was not running."
 msgstr "El servidor no estaba en ejecución."
 
-#: server/views.py:53
+#: server/views.py:52
 msgid "Server restarted."
 msgstr "Servidor reiniciado."
 
-#: server/views.py:55
+#: server/views.py:54
 msgid "Could not restart the server."
 msgstr "No se pudo reiniciar el servidor."
+
+#~ msgid "Server"
+#~ msgstr "Servidor"
+
+#~ msgid "Control the Project Zomboid process."
+#~ msgstr "Control del proceso de Project Zomboid."

@@ -1,0 +1,28 @@
+{% load i18n %}
+{# Compact server status + controls, shown in the topbar on every page. #}
+<div class="server-status" aria-label="{% trans 'Server status' %}">
+  {% if pz_running %}
+    <span class="badge ok" title="{% trans 'Status' %}"><span class="dot"></span>{% trans "Running" %}</span>
+  {% else %}
+    <span class="badge danger" title="{% trans 'Status' %}"><span class="dot"></span>{% trans "Stopped" %}</span>
+  {% endif %}
+  <span class="badge server-version" title="{% trans 'Version' %}">{{ pz_version }}</span>
+
+  {# Single toggle: same button; value + style + action depend on state. #}
+  <form method="post"
+        action="{% if pz_running %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if pz_running %}
+      <button type="submit" class="btn btn-danger">{% trans "Stop" %}</button>
+    {% else %}
+      <button type="submit" class="btn btn-primary">{% trans "Start" %}</button>
+    {% endif %}
+  </form>
+
+  <form method="post" action="{% url 'server:pz-restart' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button type="submit" class="btn btn-ghost">{% trans "Restart" %}</button>
+  </form>
+</div>

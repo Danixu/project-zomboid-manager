@@ -57,6 +57,7 @@
     <header class="topbar">
       <span class="topbar-title">{% block topbar_title %}{% trans "Home" %}{% endblock %}</span>
       <span class="topbar-spacer"></span>
+      {% if request.user.is_authenticated %}{% include "server/_server_status.html" %}{% endif %}
       {% include "server/_language_switch.html" %}
       {% block topbar_extra %}{% endblock %}
     </header>

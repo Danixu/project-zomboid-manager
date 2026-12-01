@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
@@ -13,16 +14,24 @@ from . import pz_server
 
 @login_required
 def home(request):
-    """Simple frontend landing page. Requires an authenticated Django user."""
-    context = {
-        'pz_running': pz_server.is_running(),
-        'pz_version': pz_server.get_pz_version(),
-    }
-    return render(request, 'server/home.html', context)
+    """Simple frontend landing page. Requires an authenticated Django user.
+
+    PZ status for the header comes from the `pz_status` context processor.
+    """
+    return render(request, 'server/home.html')
 
 
 # --- Project Zomboid process control -----------------------------------
 # All state-changing actions are POST-only, CSRF-protected, login-required.
+
+def _redirect_after(request):
+    """Return to a safe `next` (same-host) page, else the home page."""
+    next_url = request.POST.get('next') or ''
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+    return redirect(reverse('server:home'))
 
 @login_required
 @require_POST
@@ -33,7 +42,7 @@ def pz_start(request):
         messages.success(request, _('Server started.'))
     else:
         messages.error(request, _('Could not start the server.'))
-    return redirect(reverse('server:home'))
+    return _redirect_after(request)
 
 
 @login_required
@@ -43,7 +52,7 @@ def pz_stop(request):
         messages.success(request, _('Server stopped.'))
     else:
         messages.info(request, _('The server was not running.'))
-    return redirect(reverse('server:home'))
+    return _redirect_after(request)
 
 
 @login_required
@@ -53,7 +62,7 @@ def pz_restart(request):
         messages.success(request, _('Server restarted.'))
     else:
         messages.error(request, _('Could not restart the server.'))
-    return redirect(reverse('server:home'))
+    return _redirect_after(request)
 
 
 @login_required
