@@ -19,7 +19,9 @@
       </span>
     </a>
 
-    <nav class="nav" aria-label="{% trans 'Main' %}">
+    {# PRIMARY section: everything Project Zomboid server related. #}
+    <nav class="nav nav-section" aria-label="{% trans 'Project Zomboid Server' %}">
+      <span class="nav-heading">{% trans "Project Zomboid Server" %}</span>
       <a class="nav-item {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}"
          href="{% url 'server:home' %}">
         <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
@@ -30,12 +32,17 @@
         <span class="nav-ico" aria-hidden="true">≣</span> {% trans "Server Logs" %}
       </a>
       {% endif %}
-      {% if perms.auth.change_user %}
+    </nav>
+
+    {# SECONDARY section: Django app administration (NOT PZ server users). #}
+    {% if perms.auth.change_user %}
+    <nav class="nav nav-section nav-section-app" aria-label="{% trans 'Application' %}">
+      <span class="nav-heading">{% trans "Application" %}</span>
       <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
         <span class="nav-ico" aria-hidden="true">👤</span> {% trans "Users & groups" %}
       </a>
-      {% endif %}
     </nav>
+    {% endif %}
 
     <div class="sidebar-footer">
       <div class="user-chip">

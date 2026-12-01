@@ -403,3 +403,8 @@ dialog.modal .stack { max-width: none; width: 100%; }
 /* Profile */
 .avatar-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .avatar-lg { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--panel-3); display: grid; place-items: center; font-size: 1.4rem; color: var(--accent-2); }
+
+/* Nav sections (Server / Application) */
+.nav-section { margin-bottom: .5rem; }
+.nav-heading { display: block; padding: .5rem .7rem .25rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); font-weight: 700; }
+.nav-section-app { border-top: 1px solid var(--border); padding-top: .4rem; margin-top: .4rem; }

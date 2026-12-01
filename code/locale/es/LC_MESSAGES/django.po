@@ -372,8 +372,6 @@ msgstr "Reiniciando servidor..."
 #~ msgid "Could not restart the server."
 #~ msgstr "No se pudo reiniciar el servidor."
 
-#~ msgid "Server"
-#~ msgstr "Servidor"
 
 #~ msgid "Control the Project Zomboid process."
 #~ msgstr "Control del proceso de Project Zomboid."
@@ -542,3 +540,12 @@ msgstr "Seguir el navegador"
 
 msgid "Profile updated."
 msgstr "Perfil actualizado."
+
+msgid "Application"
+msgstr "Aplicación"
+
+msgid "Server"
+msgstr "Servidor"
+
+msgid "Project Zomboid Server"
+msgstr "Servidor Project Zomboid"
