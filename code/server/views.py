@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -36,6 +36,7 @@ def _redirect_after(request):
     return redirect(reverse('server:home'))
 
 @login_required
+@permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_start(request):
     if pz_server.is_running():
@@ -50,6 +51,7 @@ def pz_start(request):
 
 
 @login_required
+@permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_stop(request):
     if pz_server.stop_server():
@@ -60,6 +62,7 @@ def pz_stop(request):
 
 
 @login_required
+@permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_restart(request):
     # Stop synchronously, then start non-blocking in the background.
@@ -70,6 +73,7 @@ def pz_restart(request):
 
 
 @login_required
+@permission_required('server.view_server_logs', raise_exception=False)
 def pz_logs(request):
     """Show the tail of the PZ subprocess log (run/pz-server.log).
 
@@ -97,6 +101,7 @@ def pz_logs(request):
 
 
 @login_required
+@permission_required('server.view_server_logs', raise_exception=False)
 def pz_logs_feed(request):
     """JSON feed of the current PZ log tail for real-time updates.
 
@@ -122,6 +127,7 @@ def pz_logs_feed(request):
 
 
 @login_required
+@permission_required('server.view_server_status', raise_exception=True)
 def pz_server_status(request):
     """Real-time server status for the header (JSON, GET, login-required)."""
     return JsonResponse({

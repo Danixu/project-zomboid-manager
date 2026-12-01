@@ -21,7 +21,7 @@ User = get_user_model()
 
 # ---------------------------------------------------------------- users
 @login_required
-@permission_required('auth.change_user', raise_exception=True)
+@permission_required('auth.change_user', raise_exception=False)
 def users(request):
     """List users + groups; create users."""
     users_qs = User.objects.prefetch_related('groups').order_by('username')

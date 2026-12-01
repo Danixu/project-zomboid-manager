@@ -21,3 +21,10 @@ class UserProfile(models.Model):
 
     def __str__(self) -> str:
         return f'{self.user.username} profile'
+
+    class Meta:
+        permissions = [
+            ('view_server_status', 'Can view server status'),
+            ('change_server_status', 'Can change server status'),
+            ('view_server_logs', 'Can view server logs'),
+        ]

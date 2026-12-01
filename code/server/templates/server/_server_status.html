@@ -1,5 +1,6 @@
 {% load i18n %}
 {# Compact server status + controls, shown in the topbar on every page. #}
+{% if perms.server.view_server_status %}
 <div class="server-status" id="server-status" aria-label="{% trans 'Server status' %}">
   {# tri-state: pz_starting -> warn "Starting"; pz_running -> ok "Running"; else danger "Stopped" #}
   {% if pz_starting %}
@@ -13,6 +14,7 @@
 
   {% comment %}Single toggle. While starting, show it as already started (Stop)
      and allow CANCELLING the in-progress start + retries -> pz-stop.{% endcomment %}
+  {% if perms.server.change_server_status %}
   <form id="pz-toggle-form" method="post"
         action="{% if pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
     {% csrf_token %}
@@ -29,4 +31,6 @@
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button type="submit" class="btn btn-ghost" id="pz-restart-btn">{% trans "Restart" %}</button>
   </form>
+  {% endif %}
 </div>
+{% endif %}

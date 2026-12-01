@@ -24,13 +24,17 @@
          href="{% url 'server:home' %}">
         <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
       </a>
+      {% if perms.server.view_server_logs %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
          href="{% url 'server:pz-logs' %}">
         <span class="nav-ico" aria-hidden="true">≣</span> {% trans "Server Logs" %}
       </a>
+      {% endif %}
+      {% if perms.auth.change_user %}
       <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
         <span class="nav-ico" aria-hidden="true">👤</span> {% trans "Users & groups" %}
       </a>
+      {% endif %}
     </nav>
 
     <div class="sidebar-footer">
