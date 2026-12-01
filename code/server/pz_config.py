@@ -62,6 +62,46 @@ SECTIONS: list[tuple[str, list[dict]]] = [
     ]),
 ]
 
+# Factory defaults (used when neither saved JSON nor environment set a key).
+# Mirrors the danixu86 .env.template / `entry.sh` defaults for our exposed keys.
+DEFAULTS: dict[str, str] = {
+    # Server & network
+    'SERVERNAME': 'servertest',
+    'DISPLAYNAME': '',
+    'IP': '',
+    'PORT': '16261',
+    'UDPPORT': '16262',
+    'STEAMPORT1': '',
+    'STEAMPORT2': '',
+    'PUBLIC': '0',
+    'STEAMVAC': '1',
+    'NOSTEAM': '0',
+    'COOP': '0',
+    # Admin & access
+    'ADMINUSERNAME': 'admin',
+    'ADMINPASSWORD': '',
+    'PASSWORD': '',
+    'RCONPASSWORD': '',
+    # Memory
+    'MIN_MEMORY': '2048m',
+    'MAX_MEMORY': '2048m',
+    # Preset & mods
+    'SERVERPRESET': '',
+    'SERVERPRESETREPLACE': '0',
+    'MODFOLDERS': 'workshop,steam,mods',
+    'WORKSHOP_IDS': '',
+    'MOD_IDS': '',
+    'SELF_MANAGED_MODS': '0',
+    # Data & misc
+    'CACHEDIR': '',
+    'LANG': 'en_US.UTF-8',
+    'DEBUG': '0',
+    'FORCEUPDATE': '0',
+    'FORCESTEAMCLIENTSOUPDATE': '0',
+    'SOFTRESET': '0',
+}
+
+
 # Env names consumed by danixu86 `entry.sh` (subset that we expose + relevant).
 _ENV_NAMES = {f['name'] for _sec, fields in SECTIONS for f in fields}
 
@@ -72,12 +112,48 @@ def _path() -> Path:
     return base / CONFIG_PATH
 
 
+def defaults() -> dict[str, str]:
+    """Factory defaults so the page shows sensible values, not empty boxes.
+
+    Priority in `load`: saved JSON > environment (.env / `os.environ`,
+    e.g. danixu86 `PORT`/`MEMORY`/`SERVERNAME`...) > these defaults.
+    """
+    return dict(DEFAULTS)
+
+
+def _is_bool_field(name: str) -> bool:
+    for _sec, fields in SECTIONS:
+        for f in fields:
+            if f['name'] == name:
+                return f['kind'] == 'bool'
+    return False
+
+
+def _norm_bool(v: str) -> str:
+    """Normalize truthy/falsy env strings to '1'/'0' for checkboxes."""
+    return '1' if str(v).strip().lower() in ('1', 'true', 'yes', 'on') else '0'
+
+
+def _from_env() -> dict[str, str]:
+    out = {}
+    for name in _ENV_NAMES:
+        val = os.environ.get(name)
+        if val is not None and val != '':
+            out[name] = val
+    return out
+
+
 def load() -> dict[str, str]:
+    """Defaults <- env <- saved JSON (saved wins)."""
+    merged = defaults()
+    merged.update(_from_env())
+    merged.update({k: _norm_bool(v) if _is_bool_field(k) else v for k, v in merged.items()})
     try:
         data = json.loads(_path().read_text(encoding='utf-8'))
+        merged.update({k: str(v) for k, v in data.items() if k in _ENV_NAMES})
     except (OSError, ValueError):
-        return {}
-    return {k: str(v) for k, v in data.items() if k in _ENV_NAMES}
+        pass
+    return merged
 
 
 def save(post) -> dict[str, str]:
