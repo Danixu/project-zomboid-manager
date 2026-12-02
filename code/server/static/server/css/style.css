@@ -416,8 +416,6 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-field input[type="checkbox"] { align-self: flex-start; }
 .cfg-row { display: flex; align-items: center; gap: .5rem; }
 .cfg-row .cfg-label { font-weight: 600; }
-.cfg-bool .cfg-help { margin-left: calc(1rem + .5rem); }
-.cfg-help { color: var(--text-dim); }
 .cfg-textarea { width: 100%; min-height: 4.5rem; resize: vertical; font: inherit; }
 
 /* Server-name combobox + create button: aligned heights, square + */
