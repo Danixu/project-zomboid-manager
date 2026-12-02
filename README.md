@@ -47,6 +47,13 @@ going through Django admin. Optional PZ admin via the base image, multi-language
 - **Live Server Logs.** `pz-server.log` = PZ subprocess **stdout+stderr**,
   **truncated on each start**; page `/logs/`, **real-time** (`/logs/feed/` +
   `setInterval`), last **50** + **load more**, permission-gated.
+- **System performance card** (home page, `server.view_server_status`):
+  **CPU / RAM / disk / network** with **last-hour sparklines**; live updates.
+  **Works inside a container AND natively on Linux** — in containers it reads
+  **cgroup v1/v2** (container-scoped CPU time + memory vs the container's own
+  limits, quota/cpuset-aware) and the container network namespace, falling
+  back to host `/proc`; natively it reads whole-system `/proc`. Stdlib only.
+  See `server/metrics.py`, `server/metrics_sampler.py`, `server/templates/server/_system_metrics.html`.
 - **Server status in the header** on every screen: tri-state
   (**Starting / Running / Stopped**), **version**, toggle **Start/Stop** +
   **Restart**, **real-time**, permission-gated.
@@ -195,6 +202,38 @@ exit (`SETTLE_TIME=0.5`); `_terminate_quietly`; `_clear_pidfile`;
 `java.version`,`java.specification.version`,`java.vm.version`,`java.runtime.
 version`,`java.vendor.version`,`os.version`,`OS: … version: …`, `fmod`,
 `version=7`. No `--version` on real PZ. 
+
+---
+
+## System performance (CPU / RAM / disk / network)
+
+Home-page card `_system_metrics.html` + `system_metrics.js` (no JS framework,
+inline SVG sparklines). JSON API (`@login_required` + `server.view_server_status`):
+
+- `GET /server-metrics/` — current snapshot: `cpu.percent` (+`count`/`effective`
+  /`load_average`), `memory` (`percent`,`used`,`total`,`available`,`source`),
+  `disk` (`percent`,`used`,`total`,`free`,`path`), `network`
+  (`rx_bytes_per_sec`,`tx_bytes_per_sec`, totals), `container` flag,
+  `sample_interval_seconds`.
+- `GET /server-metrics/history/?minutes=60` — last-hour series
+  `[{t,cpu,mem,disk,rx,tx}]`, oldest→newest (`minutes` clamped 1..1440).
+
+A **background daemon thread** (`server.metrics_sampler`, started in
+`ServerConfig.ready`; one process samples via a `run/metrics-sampler.lock`
+flock; skipped for `migrate`/`test`/etc. + reloader parent + `PZ_METRICS_ENABLED=0`)
+samples every **`PZ_METRICS_SAMPLE_INTERVAL`** s (default **10**), stores
+`SystemMetricSample` rows, prunes beyond **`PZ_METRICS_RETENTION`** s (default
+**7200**); never crashes the app; table missing → empty. Nothing external:
+pure stdlib `/proc` + cgroup + `statvfs`, no `psutil`.
+
+**Container vs native** (`metrics.in_container()`): Docker/`/run/.containerenv`/
+`$container`/cgroup markers/overlay-root. Inside a container, CPU% = container
+cgroup usage vs `cpu.max`/cfs-quota/cpuset-limited CPU count; memory = cgroup
+usage vs cgroup limit (`memory.current` − `inactive_file`, v1 `memory.*`),
+host `/proc` fallback; network = container netns. Native = whole-system
+`/proc/stat`, `/proc/meminfo` (`MemAvailable`), `/proc/net/dev` (non-loopback
+sum), `statvfs`, `os.getloadavg`. Disk path `/`, `PZ_METRICS_DISK_PATH`.
+CPU%/network rates need two samples; first sample after start is 0.
 
 ---
 

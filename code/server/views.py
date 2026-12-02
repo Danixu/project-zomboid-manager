@@ -286,3 +286,122 @@ def app_settings_update(request):
                 pz_config.set_app_setting(name, (request.POST.get(name) or '').strip())
     messages.success(request, _('Application settings saved.'))
     return redirect(reverse('server:app-settings'))
+
+
+# --- System performance metrics (home-page card) -----------------------
+# Source: server.metrics + background sampler server.metrics_sampler.
+
+def _metric_row_to_dict(row) -> dict:
+    """DB `SystemMetricSample` -> same shape as `metrics.sample_to_dict`."""
+    return {
+        'timestamp': row.timestamp.timestamp(),
+        'container': row.container,
+        'cpu': {
+            'percent': row.cpu_percent,
+            'count': row.cpu_count,
+            'effective': row.cpu_effective,
+            'load_average': None,
+        },
+        'memory': {
+            'percent': row.mem_percent,
+            'used_bytes': row.mem_used_bytes,
+            'total_bytes': row.mem_total_bytes,
+            'available_bytes': row.mem_available_bytes,
+            'source': row.mem_source,
+        },
+        'disk': {
+            'percent': row.disk_percent,
+            'used_bytes': row.disk_used_bytes,
+            'total_bytes': row.disk_total_bytes,
+            'free_bytes': row.disk_free_bytes,
+            'path': row.disk_path,
+        },
+        'network': {
+            'rx_bytes_per_sec': row.net_rx_bytes_per_sec,
+            'tx_bytes_per_sec': row.net_tx_bytes_per_sec,
+            'rx_total_bytes': row.net_rx_total_bytes,
+            'tx_total_bytes': row.net_tx_total_bytes,
+        },
+    }
+
+
+@login_required
+@permission_required('server.view_server_status', raise_exception=True)
+def system_metrics(request):
+    """Current system performance snapshot (CPU / RAM / disk / network), JSON.
+
+    GET + login + `server.view_server_status`. Returns the latest stored
+    sample (kept fresh by the background sampler); if none is fresh enough,
+    collects one on the fly. `sample_interval_seconds` tells the UI polling
+    cadence; `container` says whether numbers are container-scoped (cgroup).
+    """
+    from django.utils import timezone
+
+    from . import metrics, metrics_sampler
+    from .models import SystemMetricSample
+
+    interval = metrics_sampler.sample_interval()
+    now = timezone.now()
+    latest = None
+    try:
+        latest = SystemMetricSample.objects.order_by('-timestamp').first()
+    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+        latest = None
+    fresh = latest is not None and (now - latest.timestamp).total_seconds() <= max(2 * interval + 5, 15)
+
+    if latest is not None and fresh:
+        payload = _metric_row_to_dict(latest)
+    else:
+        payload = metrics.sample_to_dict(metrics_sampler.live_collector.collect())
+
+    # Load average isn't persisted; attach a fresh reading (native only;
+    # inside containers /proc/loadavg reflects the host -> null).
+    load = metrics.load_average()
+    payload.setdefault('cpu', {})['load_average'] = list(load) if load else None
+    payload['sample_interval_seconds'] = interval
+    return JsonResponse(payload)
+
+
+@login_required
+@permission_required('server.view_server_status', raise_exception=True)
+def system_metrics_history(request):
+    """Time series for graphs. `?minutes=60` (default 60, clamped 1..1440).
+
+    Returns `series`: [{t, cpu, mem, disk, rx, tx}, ...] ordered oldest→newest.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from . import metrics, metrics_sampler
+    from .models import SystemMetricSample
+
+    try:
+        minutes = int(request.GET.get('minutes', 60))
+    except (TypeError, ValueError):
+        minutes = 60
+    minutes = max(1, min(minutes, 1440))
+
+    since = timezone.now() - timedelta(minutes=minutes)
+    series = []
+    try:
+        qs = SystemMetricSample.objects.filter(timestamp__gte=since).order_by('timestamp')
+        series = [
+            {
+                't': row.timestamp.timestamp(),
+                'cpu': row.cpu_percent,
+                'mem': row.mem_percent,
+                'disk': row.disk_percent,
+                'rx': row.net_rx_bytes_per_sec,
+                'tx': row.net_tx_bytes_per_sec,
+            }
+            for row in qs.iterator()
+        ]
+    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+        series = []
+    return JsonResponse({
+        'minutes': minutes,
+        'interval_seconds': metrics_sampler.sample_interval(),
+        'container': metrics.in_container(),
+        'series': series,
+    })

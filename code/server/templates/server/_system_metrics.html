@@ -1,0 +1,83 @@
+{% load i18n %}
+{% comment %}
+Home-page system-performance card. Data comes from:
+  GET server:system-metrics          (current snapshot JSON)
+  GET server:system-metrics-history  (last-hour time series JSON)
+JS: server/static/server/js/system_metrics.js (vanilla, no framework, SVG sparklines).
+Only rendered for users with `server.view_server_status`.
+{% endcomment %}
+<section class="card system-metrics" id="system-metrics"
+  aria-labelledby="system-metrics-title"
+  data-current-url="{% url 'server:system-metrics' %}"
+  data-history-url="{% url 'server:system-metrics-history' %}"
+  data-i18n-container="{% trans 'container'|escapejs %}"
+  data-i18n-native="{% trans 'native'|escapejs %}"
+  data-i18n-last-hour="{% trans 'last hour'|escapejs %}"
+  data-i18n-updated="{% trans 'updated'|escapejs %}"
+  data-i18n-collecting="{% trans 'Collecting data…'|escapejs %}"
+  data-i18n-no-data="{% trans 'No samples yet.'|escapejs %}"
+  data-i18n-error="{% trans 'Could not load metrics.'|escapejs %}"
+  data-i18n-received="{% trans 'received'|escapejs %}"
+  data-i18n-sent="{% trans 'sent'|escapejs %}"
+  data-i18n-free="{% trans 'free'|escapejs %}"
+  data-i18n-used="{% trans 'used'|escapejs %}"
+  data-i18n-of="{% trans 'of'|escapejs %}"
+  data-i18n-cores="{% trans 'cores'|escapejs %}">
+  <header class="card-head metrics-head">
+    <h2 class="card-title" id="system-metrics-title">📊 {% trans "Server performance" %}</h2>
+    <div class="metrics-head-meta">
+      <span class="badge" id="metrics-scope"><span class="dot" aria-hidden="true"></span><span id="metrics-scope-label">…</span></span>
+      <span class="metrics-window" id="metrics-window">{% trans "last hour" %}</span>
+    </div>
+  </header>
+
+  <div class="metrics-grid" id="metrics-grid">
+    {# CPU #}
+    <article class="metric-tile metric-cpu" data-metric="cpu">
+      <div class="metric-name">{% trans "CPU" %}</div>
+      <div class="metric-value-row">
+        <span class="metric-value" id="metric-cpu-value">—</span>
+        <span class="metric-unit">%</span>
+      </div>
+      <div class="metric-sub" id="metric-cpu-sub"></div>
+      <svg class="metric-spark" id="metric-cpu-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'CPU usage, last hour' %}"></svg>
+    </article>
+
+    {# RAM #}
+    <article class="metric-tile metric-mem" data-metric="mem">
+      <div class="metric-name">{% trans "RAM" %}</div>
+      <div class="metric-value-row">
+        <span class="metric-value" id="metric-mem-value">—</span>
+        <span class="metric-unit">%</span>
+      </div>
+      <div class="metric-sub" id="metric-mem-sub"></div>
+      <svg class="metric-spark" id="metric-mem-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'RAM usage, last hour' %}"></svg>
+    </article>
+
+    {# Disk #}
+    <article class="metric-tile metric-disk" data-metric="disk">
+      <div class="metric-name">{% trans "Disk" %}</div>
+      <div class="metric-value-row">
+        <span class="metric-value" id="metric-disk-value">—</span>
+        <span class="metric-unit">%</span>
+      </div>
+      <div class="metric-sub" id="metric-disk-sub"></div>
+      <svg class="metric-spark" id="metric-disk-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Disk usage, last hour' %}"></svg>
+    </article>
+
+    {# Network #}
+    <article class="metric-tile metric-net" data-metric="net">
+      <div class="metric-name">{% trans "Network" %}</div>
+      <div class="metric-value-row metric-net-row">
+        <span class="metric-value" id="metric-net-rx">—</span>
+        <span class="metric-net-sep" aria-hidden="true">↓</span>
+        <span class="metric-value" id="metric-net-tx">—</span>
+        <span class="metric-net-sep" aria-hidden="true">↑</span>
+      </div>
+      <div class="metric-sub" id="metric-net-sub"></div>
+      <svg class="metric-spark" id="metric-net-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Network throughput, last hour' %}"></svg>
+    </article>
+  </div>
+
+  <p class="muted small metrics-foot" id="metrics-foot"></p>
+</section>

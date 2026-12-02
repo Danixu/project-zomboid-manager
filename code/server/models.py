@@ -62,3 +62,43 @@ class AppSetting(models.Model):
 
     def __str__(self) -> str:
         return self.key
+
+
+class SystemMetricSample(models.Model):
+    """One system-performance sample (CPU / RAM / disk / network).
+
+    Written periodically by the in-process metrics sampler
+    (``server.metrics_sampler``); read by the home-page performance card to
+    render current values + last-hour graphs. Old rows are pruned by the
+    sampler (retention window), so the table stays small.
+    """
+
+    timestamp = models.DateTimeField(db_index=True)          # wall-clock UTC
+    container = models.BooleanField(default=False)           # running inside a container?
+
+    cpu_percent = models.FloatField(default=0.0)
+    cpu_count = models.IntegerField(default=0)
+    cpu_effective = models.FloatField(default=0.0)
+
+    mem_percent = models.FloatField(default=0.0)
+    mem_used_bytes = models.BigIntegerField(default=0)
+    mem_total_bytes = models.BigIntegerField(default=0)
+    mem_available_bytes = models.BigIntegerField(default=0)
+    mem_source = models.CharField(max_length=16, blank=True, default='')  # 'cgroup' | 'host'
+
+    disk_percent = models.FloatField(default=0.0)
+    disk_used_bytes = models.BigIntegerField(default=0)
+    disk_total_bytes = models.BigIntegerField(default=0)
+    disk_free_bytes = models.BigIntegerField(default=0)
+    disk_path = models.CharField(max_length=255, blank=True, default='')
+
+    net_rx_bytes_per_sec = models.FloatField(default=0.0)
+    net_tx_bytes_per_sec = models.FloatField(default=0.0)
+    net_rx_total_bytes = models.BigIntegerField(default=0)
+    net_tx_total_bytes = models.BigIntegerField(default=0)
+
+    class Meta:
+        ordering = ['timestamp']
+
+    def __str__(self) -> str:
+        return f'metrics @ {self.timestamp.isoformat()}'

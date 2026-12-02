@@ -446,3 +446,72 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .combo-menu { display: none; position: absolute; top: 100%; left: 0; right: 0; margin-top: .2rem; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius); max-height: 12rem; overflow-y: auto; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .combo-opt { padding: .45rem .7rem; cursor: pointer; font-size: .88rem; }
 .combo-opt:hover { background: var(--panel-3); }
+
+/* ===================== System performance card ======================= */
+.system-metrics { margin-top: 1.4rem; }
+.metrics-head { align-items: flex-start; }
+.metrics-head .card-title { margin: 0; }
+.metrics-head-meta { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.metrics-window {
+  font-size: .74rem; color: var(--text-muted);
+  border: 1px solid var(--border-strong); border-radius: 999px; padding: .2rem .55rem;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.metric-tile {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .85rem .9rem .6rem;
+  min-width: 0;
+}
+
+.metric-name {
+  font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: .3rem;
+}
+
+.metric-value-row { display: flex; align-items: baseline; gap: .3rem; }
+.metric-value { font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.metric-unit { color: var(--text-muted); font-size: .9rem; }
+.metric-net-row { gap: .45rem; flex-wrap: wrap; }
+.metric-net-row .metric-value { font-size: 1.05rem; }
+.metric-net-sep { color: var(--text-dim); font-weight: 700; }
+
+.metric-sub {
+  min-height: 1.1em; margin: .25rem 0 .4rem;
+  font-size: .78rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* per-metric accent colour */
+.metric-cpu  { --metric-color: var(--accent-2); }
+.metric-mem  { --metric-color: var(--info); }
+.metric-disk { --metric-color: var(--warn); }
+.metric-net  { --metric-color: var(--ok); }
+.metric-cpu .metric-value, .metric-mem .metric-value,
+.metric-disk .metric-value, .metric-net .metric-value { color: var(--metric-color); }
+
+/* sparkline */
+.metric-spark {
+  display: block; width: 100%; height: 44px;
+  color: var(--metric-color, var(--accent-2));
+  border-top: 1px solid var(--border);
+  padding-top: .25rem; margin-top: .15rem;
+  overflow: visible;
+}
+.spark-line { stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.spark-area { fill: currentColor; }
+.spark-dot  { fill: currentColor; }
+.spark-rx { color: var(--ok); stroke: var(--ok); }
+.spark-tx { color: var(--warn); stroke: var(--warn); }
+.spark-rx.spark-dot { fill: var(--ok); }
+.spark-tx.spark-dot { fill: var(--warn); }
+
+.metrics-foot { margin: 1rem 0 0; }

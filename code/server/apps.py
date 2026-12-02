@@ -13,3 +13,13 @@ class ServerConfig(AppConfig):
 
         # Register signals (auto-create UserProfile, etc.).
         from . import signals  # noqa: F401
+
+        # Start the system-metrics sampler (CPU/RAM/disk/network history).
+        from . import metrics_sampler
+
+        try:
+            metrics_sampler.start()
+        except Exception:  # noqa: BLE001 - metrics must never block startup
+            import logging
+
+            logging.getLogger(__name__).exception('metrics sampler failed to start')

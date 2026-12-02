@@ -1,5 +1,6 @@
 {% extends "server/base.html" %}
 {% load i18n %}
+{% load static %}
 
 {% block title %}{% trans "Home" %} · Project Zomboid Manager{% endblock %}
 {% block topbar_title %}{% trans "Home" %}{% endblock %}
@@ -10,4 +11,14 @@
     {% blocktrans with username=request.user.username %}Dedicated-server management panel for Project Zomboid. Logged in as <strong>{{ username }}</strong>.{% endblocktrans %}
   </p>
   <p class="muted small">{% trans "Server status and controls are in the header." %}</p>
+
+  {% if perms.server.view_server_status %}
+    {% include "server/_system_metrics.html" %}
+  {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {% if perms.server.view_server_status %}
+    <script src="{% static 'server/js/system_metrics.js' %}"></script>
+  {% endif %}
 {% endblock %}

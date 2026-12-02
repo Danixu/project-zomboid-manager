@@ -43,6 +43,9 @@ urlpatterns = [
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
     path('server-status/', views.pz_server_status, name='pz-server-status'),
+    # System performance metrics (CPU/RAM/disk/network; JSON).
+    path('server-metrics/', views.system_metrics, name='system-metrics'),
+    path('server-metrics/history/', views.system_metrics_history, name='system-metrics-history'),
     # Project Zomboid process control (POST-only, CSRF, login-required).
     path('server/start/', views.pz_start, name='pz-start'),
     path('server/stop/', views.pz_stop, name='pz-stop'),

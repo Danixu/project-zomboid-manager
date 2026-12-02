@@ -825,3 +825,70 @@ msgstr "Retardo entre reintentos"
 
 msgid "Seconds between start attempts. Default: 5."
 msgstr "Segundos entre intentos de arranque. Por defecto: 5."
+
+# --- System performance card (server/_system_metrics.html) ---
+msgid "Server performance"
+msgstr "Rendimiento del servidor"
+
+msgid "container"
+msgstr "contenedor"
+
+msgid "native"
+msgstr "nativo"
+
+msgid "last hour"
+msgstr "última hora"
+
+msgid "updated"
+msgstr "actualizado"
+
+msgid "Collecting data…"
+msgstr "Recopilando datos…"
+
+msgid "No samples yet."
+msgstr "Aún no hay muestras."
+
+msgid "Could not load metrics."
+msgstr "No se pudieron cargar las métricas."
+
+msgid "received"
+msgstr "recibido"
+
+msgid "sent"
+msgstr "enviado"
+
+msgid "free"
+msgstr "libre"
+
+msgid "used"
+msgstr "usado"
+
+msgid "of"
+msgstr "de"
+
+msgid "cores"
+msgstr "núcleos"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU usage, last hour"
+msgstr "Uso de CPU, última hora"
+
+msgid "RAM"
+msgstr "RAM"
+
+msgid "RAM usage, last hour"
+msgstr "Uso de RAM, última hora"
+
+msgid "Disk"
+msgstr "Disco"
+
+msgid "Disk usage, last hour"
+msgstr "Uso de disco, última hora"
+
+msgid "Network"
+msgstr "Red"
+
+msgid "Network throughput, last hour"
+msgstr "Tráfico de red, última hora"
