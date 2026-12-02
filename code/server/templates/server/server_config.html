@@ -85,6 +85,18 @@
                         {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
                       </select>
                     </span>
+                  {% elif f.name == 'STEAMAPPBRANCH' %}
+                    {# editable combobox: update branch (Public / Beta / custom) #}
+                    {% with branch_val=cfg|get_item:f.name %}
+                    <span class="combo" style="position: relative;">
+                      <input type="text" name="{{ f.name }}" id="branch-combo" value="{% if branch_val|lower == 'public' %}public{% elif branch_val|lower == 'pre-release' or branch_val|lower == 'beta' %}pre-release{% else %}{{ branch_val }}{% endif %}" placeholder="public" title="{% trans f.help %}">
+                      <div id="branch-combo-menu" class="combo-menu">
+                        <div class="combo-opt" data-value="public">public</div>
+                        {% if branch_val and branch_val|lower != 'public' and branch_val|lower != 'pre-release' and branch_val|lower != 'beta' %}<div class="combo-opt" data-value="{{ branch_val }}">{{ branch_val }}</div>{% endif %}
+                        <div class="combo-opt" data-value="pre-release">pre-release</div>
+                      </div>
+                    </span>
+                    {% endwith %}
                   {% else %}
                     <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
                   {% endif %}
@@ -95,6 +107,13 @@
         {% endfor %}
       </fieldset>
     {% endfor %}
+    <fieldset class="cfg-section" id="app-settings">
+      <legend>{% trans "Application" %}</legend>
+      {# app-level, NOT per-server-profile; independent of server name selection #}
+      <label class="cfg-field cfg-bool" title="{% trans 'Automatically start the Project Zomboid server when the application starts.' %}">
+        <span class="cfg-row"><input type="checkbox" name="PZ_AUTOSTART" value="1" {% if autostart %}checked{% endif %} title="{% trans 'Automatically start the Project Zomboid server when the application starts.' %}"><span class="cfg-label">{% trans 'Autostart server at startup' %}</span></span>
+      </label>
+    </fieldset>
     <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
   </form>
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
@@ -102,5 +121,20 @@
     (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
       b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
         document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
+
+    (function(){var inp=document.getElementById('branch-combo'); if(!inp) return;
+      var menu=document.getElementById('branch-combo-menu'); if(!menu) return;
+      var opts=[].slice.call(menu.querySelectorAll('.combo-opt'));
+      function open(){ menu.style.display='block'; }
+      function close(){ menu.style.display='none'; }
+      inp.addEventListener('focus',open);
+      inp.addEventListener('input',open);
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='ArrowDown'){ var first=menu.querySelector('.combo-opt'); if(first){ inp.value=first.getAttribute('data-value'); } }
+        if(e.key==='ArrowUp'){ var items2=menu.querySelectorAll('.combo-opt'); if(items2.length){ inp.value=items2[items2.length-1].getAttribute('data-value'); } }
+      });
+      opts.forEach(function(it){ it.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); inp.value=it.getAttribute('data-value'); close(); }); });
+      document.addEventListener('click',function(ev){ if(!inp.contains(ev.target)) close(); });
+    })();
   </script>
 {% endblock %}

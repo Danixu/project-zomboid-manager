@@ -116,7 +116,17 @@ NON_SERVER_COMMANDS = frozenset({
 
 def autostart_enabled() -> bool:
     """Whether PZ should be launched automatically when Django starts."""
-    if str(_setting('PZ_AUTOSTART', '1')).strip().lower() in _FALSY:
+    # App-level DB setting (server-config UI) wins; env PZ_AUTOSTART fallback;
+    # default on. Independent of the selected server profile.
+    try:
+        from . import pz_config
+        if pz_config.app_flag_set('PZ_AUTOSTART'):
+            enabled = pz_config.app_flag('PZ_AUTOSTART', default=True)
+        else:
+            enabled = str(_setting('PZ_AUTOSTART', '1')).strip().lower() not in _FALSY
+    except Exception:  # noqa: BLE001 - startup must not crash if DB not ready
+        enabled = str(_setting('PZ_AUTOSTART', '1')).strip().lower() not in _FALSY
+    if not enabled:
         return False
     argv = sys.argv or []
     # Never launch during the test suite.
@@ -315,6 +325,52 @@ def start_server(
         _starting = False
 
 
+def _apply_pre_start_actions() -> None:
+    """Apply persisted pre-start actions before launching the PZ server.
+
+    - ``FORCESTEAMCLIENTSOUPDATE``: swap the bundled ``steamclient.so`` from
+      SteamCMD into the PZ server dir (mirrors the base image bash logic).
+    - ``FORCEUPDATE``: run a forced SteamCMD ``validate`` + ``app_update``.
+    - ``STEAMAPPBRANCH``: update branch for the forced update (``public``/empty
+      = default public branch, ``pre-release`` = pre-release).
+    """
+    try:
+        from . import pz_config
+        data = pz_config.load()
+        # two checkboxes; pz_config.load() already normalizes bools to '1'/'0'
+        force_steamclient = data.get('FORCESTEAMCLIENTSOUPDATE') == '1'
+        force_update = data.get('FORCEUPDATE') == '1'
+        branch = str(data.get('STEAMAPPBRANCH') or '').strip()
+        steamapp = os.environ.get('STEAMAPPDIR') or ''
+        steamcmd = os.environ.get('STEAMCMDDIR') or ''
+        steamappid = os.environ.get('STEAMAPPID') or ''
+        if force_steamclient and steamcmd:
+            for src_rel, dst_rel in (
+                ('linux64/steamclient.so', 'linux64/steamclient.so'),
+                ('linux32/steamclient.so', 'steamclient.so'),
+            ):
+                src = Path(steamcmd) / src_rel
+                dst = Path(steamapp) / dst_rel
+                if src.is_file():
+                    shutil.copy(str(src), str(dst))
+                    logger.info('Steamclient update: copied %s -> %s', src, dst)
+        if force_update and steamcmd:
+            branch_args: list[str] = []
+            # pasted-bash condition: no -z && != public -> no -beta
+            if branch and branch != 'public':
+                branch_args = ['-beta', branch]
+            subprocess.run(
+                ['bash', str(Path(steamcmd) / 'steamcmd.sh'),
+                 '+force_install_dir', str(steamapp),
+                 '+login', 'anonymous',
+                 '+app_update', steamappid, *branch_args, 'validate', '+quit'],
+                check=False, capture_output=True, text=True, timeout=900,
+            )
+            logger.info('Forced Steam update ran for %s (branch=%s)', steamapp, branch)
+    except Exception as exc:  # noqa: BLE001 - pre-start must never crash the launcher
+        logger.warning('Pre-start action (force update) failed: %s', exc)
+
+
 def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     """Resolve knobs + retry loop. Sets `process` + pid file on success."""
     global process
@@ -359,6 +415,8 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
         return None
 
     _ensure_server_ini()
+    # Apply persisted pre-start actions (forced Steam updates / client swap).
+    _apply_pre_start_actions()
 
     # --- retry loop ----------------------------------------------------
     last_error: Exception | None = None

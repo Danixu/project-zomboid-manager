@@ -753,3 +753,24 @@ msgstr "Forzar una actualización del cliente Steam al arrancar."
 
 msgid "Show password"
 msgstr "Mostrar contraseña"
+
+msgid "Update branch"
+msgstr "Rama de actualización"
+
+msgid "Steam update branch; empty = public, or a pre-release branch (e.g. pre-release)."
+msgstr "Rama de actualización de Steam; vacío = public, o una rama de pre-release (p. ej. pre-release)."
+
+msgid "Public"
+msgstr "Public"
+
+msgid "Beta"
+msgstr "Beta"
+
+msgid "New update branch"
+msgstr "Nueva rama de actualización"
+
+msgid "Autostart server at startup"
+msgstr "Autoarranque al iniciar"
+
+msgid "Automatically start the Project Zomboid server when the application starts."
+msgstr "Iniciar automáticamente el servidor de Project Zomboid cuando se inicia la aplicación."

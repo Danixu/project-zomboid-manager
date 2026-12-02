@@ -226,6 +226,7 @@ def server_config(request):
         'available_ips': pz_config.list_network_ips(),
         'available_locales': pz_config.list_locales(),
         'available_presets': pz_config.list_server_presets(),
+        'autostart': pz_config.app_flag('PZ_AUTOSTART', default=True),
         'restart_needed': True,
     })
 
@@ -236,6 +237,8 @@ def server_config(request):
 def server_config_update(request):
     from . import pz_config
     pz_config.save(request.POST)
+    # app-level autostart: NOT per-server-profile; persisted independently in DB
+    pz_config.set_app_flag('PZ_AUTOSTART', request.POST.get('PZ_AUTOSTART') in ('1', 'on', 'true', 'True'))
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
 

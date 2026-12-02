@@ -51,3 +51,14 @@ class ServerProfile(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class AppSetting(models.Model):
+    """App-level key/value persisted in DB, independent of any server profile."""
+
+    key = models.CharField(max_length=64, unique=True)
+    value = models.CharField(max_length=255, blank=True, default='')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return self.key

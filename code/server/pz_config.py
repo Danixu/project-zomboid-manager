@@ -63,6 +63,7 @@ SECTIONS: list[tuple[str, list[dict]]] = [
         {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool', 'help': 'Enable debug logging for the server.'},
         {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool', 'help': 'Force Steam update of the server on start.'},
         {'name': 'FORCESTEAMCLIENTSOUPDATE', 'label': 'Force steamclient update', 'kind': 'bool', 'help': 'Force a Steam client update on start.'},
+        {'name': 'STEAMAPPBRANCH', 'label': 'Update branch', 'kind': 'select', 'choices': [{'value': 'public', 'label': 'Public'}, {'value': 'pre-release', 'label': 'pre-release'}], 'help': 'Steam update branch; empty = public, or a pre-release branch (e.g. pre-release).'},
         {'name': 'SOFTRESET', 'label': 'Soft reset', 'kind': 'bool', 'help': 'Reset world items and zombies on start.'},
     ]),
 ]
@@ -104,6 +105,7 @@ DEFAULTS: dict[str, str] = {
     'DEBUG': '0',
     'FORCEUPDATE': '0',
     'FORCESTEAMCLIENTSOUPDATE': '0',
+    'STEAMAPPBRANCH': 'public',
     'SOFTRESET': '0',
 }
 
@@ -262,6 +264,7 @@ def cli_args() -> list[str]:
     elif xms:
         args.append(f'-Xms{xms}')
     return args
+
 
 
 # ---------------------------------------------------------------------------
@@ -594,3 +597,37 @@ def list_locales() -> list[str]:
                 name = name[:-5] + '.UTF-8'
             locales.add(name)
     return sorted(locales)
+
+
+# --- App-level (NOT per-server-profile) persisted settings -----------------
+
+def app_flag(key: str, default: bool = False) -> bool:
+    """Read an app-level boolean from `AppSetting` (DB), independent of profile."""
+    try:
+        from .models import AppSetting
+        obj = AppSetting.objects.filter(key=key).first()
+    except Exception:
+        return default
+    if obj is None:
+        return default
+    return str(obj.value or '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def app_flag_set(key: str) -> bool:
+    """True if an app-level `AppSetting` row exists for `key`."""
+    try:
+        from .models import AppSetting
+        return AppSetting.objects.filter(key=key).exists()
+    except Exception:
+        return False
+
+
+def set_app_flag(key: str, value: bool) -> None:
+    """Persist an app-level boolean in `AppSetting` (DB)."""
+    try:
+        from .models import AppSetting
+        obj, _ = AppSetting.objects.get_or_create(key=key)
+        obj.value = '1' if value else '0'
+        obj.save(update_fields=['value', 'updated_at'])
+    except Exception:
+        pass

@@ -428,8 +428,8 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-textarea { width: 100%; min-height: 4.5rem; resize: vertical; font: inherit; }
 
 /* Server-name combobox + create button: aligned heights, square + */
-.combo { --combo-h: 2.6rem; display: inline-flex; align-items: stretch; gap: .4rem; width: 100%; max-width: 28rem; }
-.combo select {
+.combo { --combo-h: 2.6rem; display: inline-flex; align-items: stretch; gap: .4rem; width: 100%; max-width: 28rem; position: relative; }
+.combo select { 
   appearance: none; flex: 1 1 auto; min-width: 0; height: var(--combo-h);
   padding: .5rem 2.1rem .5rem .7rem; font: inherit; color: var(--text);
   background-color: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
@@ -443,3 +443,6 @@ dialog.modal .stack { max-width: none; width: 100%; }
   flex: 0 0 var(--combo-h); width: var(--combo-h); height: var(--combo-h);
   padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); align-self: stretch;
 }
+.combo-menu { display: none; position: absolute; top: 100%; left: 0; right: 0; margin-top: .2rem; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius); max-height: 12rem; overflow-y: auto; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.combo-opt { padding: .45rem .7rem; cursor: pointer; font-size: .88rem; }
+.combo-opt:hover { background: var(--panel-3); }
