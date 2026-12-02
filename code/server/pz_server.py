@@ -330,10 +330,24 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     env = os.environ.copy()
     env.update(_config_env())              # structured config -> env (wins)
     if os.name != 'nt':
-        # PZ ships native libraries next to the binary; help the loader find them.
-        libdir = str(cwd)
+        # PZ ships native libraries next to the binary + bundled JRE; help the
+        # loader find them. Preserve any inherited LD_LIBRARY_PATH.
+        # Equivalent to: export LD_LIBRARY_PATH="<PZ>/jre64/lib:$LD_LIBRARY_PATH"
+        libdirs = [
+            str(cwd),
+            str(cwd / 'jre64' / 'lib'),
+            str(cwd / 'jre64' / 'lib' / 'amd64'),
+            str(cwd / 'linux64'),
+        ]
+        steam_app_dir = os.environ.get('STEAMAPPDIR') or env.get('STEAMAPPDIR')
+        if steam_app_dir:
+            libdirs += [str(Path(steam_app_dir) / 'jre64' / 'lib'),
+                        str(Path(steam_app_dir) / 'jre64' / 'lib' / 'amd64')]
         current = env.get('LD_LIBRARY_PATH')
-        env['LD_LIBRARY_PATH'] = libdir + (os.pathsep + current if current else '')
+        if current:
+            libdirs.append(current)
+        # de-dup, preserve order
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(dict.fromkeys(libdirs))
 
     log_path = run_dir / LOGFILE_NAME
     # Truncate the log ONCE; every attempt appends to it. (Skipped above if

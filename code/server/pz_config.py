@@ -15,16 +15,16 @@ from django.conf import settings
 
 
 # field: (label, section, kind, env_name, cli_arg, help)
-# kind in {text,number,bool,select}
+# kind in {text,number,bool,select,ip,locale}
 SECTIONS: list[tuple[str, list[dict]]] = [
     ('Server & network', [
         {'name': 'SERVERNAME', 'label': 'Server name', 'kind': 'text',
-         'help': 'Multiple instances; NOT for display. No spaces/special chars; admin may fail.'},
-        {'name': 'PUBLIC', 'label': 'Public server', 'kind': 'bool', 'help': 'Publish this server in the public in-game server list.'},
+         'help': 'Server profile name used as the PZ server name. Lowercase letters, numbers, dashes or underscores; no spaces or special characters.'},
+        {'name': 'PUBLIC', 'label': 'Public server', 'kind': 'bool', 'help': 'Show this server in the public in-game server list.'},
         {'name': 'DISPLAYNAME', 'label': 'Public name', 'kind': 'text',
          'help': 'Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name.'},
         {'name': 'PUBLICDESCRIPTION', 'label': 'Public description', 'kind': 'text',
-         'help': 'Description shown publicly in the in-game server list (PublicDescription in server.ini).'},
+         'help': 'Description shown publicly in the in-game server list (PublicDescription in server.ini). Newlines are allowed.'},
         {'name': 'IP', 'label': 'Listen interface', 'kind': 'ip', 'help': 'Network interface to listen on; "all interfaces" listens on every address.'},
         {'name': 'PORT', 'label': 'Game port', 'kind': 'number',
          'help': 'Main UDP port players connect to (DefaultPort in server.ini). Default 16261.'},
@@ -36,34 +36,34 @@ SECTIONS: list[tuple[str, list[dict]]] = [
          'help': 'Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
         {'name': 'STEAMVAC', 'label': 'Steam VAC', 'kind': 'bool', 'help': 'Enable Steam VAC anti-cheat (SteamVAC in server.ini).'},
         {'name': 'NOSTEAM', 'label': 'No Steam', 'kind': 'bool', 'help': 'Allow non-Steam clients.'},
-        {'name': 'COOP', 'label': 'Coop', 'kind': 'bool', 'help': 'Coop instead of dedicated.'},
+        {'name': 'COOP', 'label': 'Coop', 'kind': 'bool', 'help': 'Run a cooperative server instead of a dedicated one.'},
     ]),
     ('Admin & access', [
-        {'name': 'ADMINUSERNAME', 'label': 'Admin username', 'kind': 'text', 'help': 'Default admin.'},
-        {'name': 'ADMINPASSWORD', 'label': 'Admin password', 'kind': 'text', 'help': 'Mandatory first start; avoid logging.'},
-        {'name': 'PASSWORD', 'label': 'Server password', 'kind': 'text', 'help': 'Join password.'},
-        {'name': 'RCONPASSWORD', 'label': 'RCON password', 'kind': 'text', 'help': 'Must be secure.'},
+        {'name': 'ADMINUSERNAME', 'label': 'Admin username', 'kind': 'text', 'help': 'Username of the server admin (applied on first start).'},
+        {'name': 'ADMINPASSWORD', 'label': 'Admin password', 'kind': 'text', 'help': 'Admin password for the first start; keep it safe.'},
+        {'name': 'PASSWORD', 'label': 'Server password', 'kind': 'text', 'help': 'Password players need to join the server; empty = open access.'},
+        {'name': 'RCONPASSWORD', 'label': 'RCON password', 'kind': 'text', 'help': 'Remote console (RCON) password; use a strong value.'},
     ]),
     ('Memory', [
-        {'name': 'MIN_MEMORY', 'label': 'Min memory', 'kind': 'text', 'help': '-Xms, e.g. 2048m.'},
-        {'name': 'MAX_MEMORY', 'label': 'Max memory', 'kind': 'text', 'help': '-Xmx, e.g. 4096m.'},
+        {'name': 'MIN_MEMORY', 'label': 'Min memory', 'kind': 'text', 'help': '-Xms initial heap, e.g. 2048m.'},
+        {'name': 'MAX_MEMORY', 'label': 'Max memory', 'kind': 'text', 'help': '-Xmx max heap, e.g. 4096m.'},
     ]),
     ('Preset & mods', [
         {'name': 'SERVERPRESET', 'label': 'Server preset', 'kind': 'text',
          'help': 'Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor.'},
-        {'name': 'SERVERPRESETREPLACE', 'label': 'Replace preset', 'kind': 'bool'},
-        {'name': 'MODFOLDERS', 'label': 'Mod folders', 'kind': 'text', 'help': 'workshop,steam,mods.'},
-        {'name': 'WORKSHOP_IDS', 'label': 'Workshop IDs', 'kind': 'text', 'help': ';-separated. Empty clears.'},
-        {'name': 'MOD_IDS', 'label': 'Mod IDs', 'kind': 'text', 'help': ';-separated. B42 prepend with backslashes. Empty clears.'},
-        {'name': 'SELF_MANAGED_MODS', 'label': 'Self-managed mods', 'kind': 'bool'},
+        {'name': 'SERVERPRESETREPLACE', 'label': 'Replace preset', 'kind': 'bool', 'help': 'Replace the world with this preset instead of adding it.'},
+        {'name': 'MODFOLDERS', 'label': 'Mod folders', 'kind': 'text', 'help': 'Mod folders to load, e.g. workshop,steam,mods.'},
+        {'name': 'WORKSHOP_IDS', 'label': 'Workshop IDs', 'kind': 'text', 'help': ';-separated Steam Workshop item IDs; empty clears.'},
+        {'name': 'MOD_IDS', 'label': 'Mod IDs', 'kind': 'text', 'help': ';-separated mod IDs; B42 entries prefixed with backslashes; empty clears.'},
+        {'name': 'SELF_MANAGED_MODS', 'label': 'Self-managed mods', 'kind': 'bool', 'help': 'Load mods from the server mods folder without Steam Workshop.'},
     ]),
     ('Data & misc', [
-        {'name': 'CACHEDIR', 'label': 'Cache dir', 'kind': 'text', 'help': 'Data folder; persist!'},
-        {'name': 'LANG', 'label': 'Language', 'kind': 'locale', 'help': 'Server language. Only locales generated in this image can be used.'},
-        {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool'},
-        {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool'},
-        {'name': 'FORCESTEAMCLIENTSOUPDATE', 'label': 'Force steamclient update', 'kind': 'bool'},
-        {'name': 'SOFTRESET', 'label': 'Soft reset', 'kind': 'bool', 'help': 'Reset world items/zombies on start.'},
+        {'name': 'CACHEDIR', 'label': 'Cache dir', 'kind': 'text', 'help': 'Server data folder; keep it on persistent storage.'},
+        {'name': 'LANG', 'label': 'Language', 'kind': 'locale', 'help': 'Server language. Only locales generated in this image/container can be used.'},
+        {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool', 'help': 'Enable debug logging for the server.'},
+        {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool', 'help': 'Force Steam update of the server on start.'},
+        {'name': 'FORCESTEAMCLIENTSOUPDATE', 'label': 'Force steamclient update', 'kind': 'bool', 'help': 'Force a Steam client update on start.'},
+        {'name': 'SOFTRESET', 'label': 'Soft reset', 'kind': 'bool', 'help': 'Reset world items and zombies on start.'},
     ]),
 ]
 

@@ -29,13 +29,13 @@
         {% for f in fields %}
           <label class="cfg-field{% if f.kind == 'bool' %} cfg-bool{% endif %}">
             {% if f.kind == 'bool' %}
-              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
+              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
             {% else %}
               {% trans f.label %}
               {% if f.name == 'SERVERNAME' %}
                 {# combobox: pick an existing INI + create a new one #}
                 <span class="combo">
-                  <select id="servername-combo" name="SERVERNAME"
+                  <select id="servername-combo" name="SERVERNAME" title="{% trans f.help %}"
                           onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
                     {% for ini in available_inis %}
                       <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
@@ -49,17 +49,17 @@
                 </span>
               {% else %}
                 {% if f.name == 'LANG' %}
-                  <select name="LANG" id="lang-combo">
+                  <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
                     {% for loc in available_locales %}
                       <option value="{{ loc }}" {% if cfg|get_item:'LANG' == loc %}selected{% endif %}>{{ loc }}</option>
                     {% endfor %}
                     {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locales %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endif %}{% endwith %}
-                  </select>
+                  </select></span>
                 {% elif f.name == 'PUBLICDESCRIPTION' %}
-                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="3">{{ cfg|get_item:f.name }}</textarea>
+                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="3" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
                 {% elif f.name == 'IP' %}
                   {# combobox: choose a network interface; '' / all interfaces = listen on all #}
-                  <select name="IP" id="listen-ip-combo">
+                  <span class="combo"><select name="IP" id="listen-ip-combo" title="{% trans f.help %}">
                     <option value="" {% if not cfg|get_item:'IP' or cfg|get_item:'IP' == '0.0.0.0' %}selected{% endif %}>{% trans 'All interfaces' %}</option>
                     {% for ip in available_ips %}
                       <option value="{{ ip }}" {% if cfg|get_item:'IP' == ip %}selected{% endif %}>{{ ip }}</option>
@@ -67,9 +67,9 @@
                     {% if cfg|get_item:'IP' and cfg|get_item:'IP' != '0.0.0.0' %}
                       {% with cur=cfg|get_item:'IP' %}{% if cur not in available_ips %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endwith %}
                     {% endif %}
-                  </select>
+                  </select></span>
                 {% else %}
-                  <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}">
+                  <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
                 {% endif %}
               {% endif %}
             {% endif %}
