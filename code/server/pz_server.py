@@ -385,6 +385,10 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
             if _process_survives(child, SETTLE_TIME):
                 process = child
                 _write_pidfile(pidfile, child.pid)
+                # A successful start with an armed preset replace consumes it:
+                # disarm so the world is not overwritten on every subsequent start.
+                from . import pz_config as _pz_config
+                _pz_config.disarm_server_preset()
                 logger.info(
                     'Started PZ server (pid=%s, binary=%s, log=%s, attempt=%d/%d)',
                     child.pid, binary, log_path, attempt, attempts,

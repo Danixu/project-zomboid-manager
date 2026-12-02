@@ -225,6 +225,7 @@ def server_config(request):
         'available_inis': pz_config.list_server_inis(),
         'available_ips': pz_config.list_network_ips(),
         'available_locales': pz_config.list_locales(),
+        'available_presets': pz_config.list_server_presets(),
         'restart_needed': True,
     })
 

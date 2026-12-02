@@ -354,6 +354,27 @@ def list_server_inis() -> list[str]:
     return names
 
 
+def list_server_presets() -> list[str]:
+    """Names of PZ world presets available locally.
+
+    Scans `<STEAMAPPDIR>/media/lua/shared/Sandbox/*.lua` (same dir the base
+    image's bash uses) and returns the file stems as preset names.
+    """
+    base = os.environ.get('STEAMAPPDIR') or os.environ.get('PZ_SERVER_DIR') or ''
+    sandbox_dir = Path(base) / 'media' / 'lua' / 'shared' / 'Sandbox' if base else None
+    names: list[str] = []
+    if sandbox_dir is not None:
+        try:
+            for path in sorted(sandbox_dir.glob('*.lua')):
+                names.append(path.stem)
+        except OSError:
+            pass
+    current = os.environ.get('SERVERPRESET') or _saved().get('SERVERPRESET') or ''
+    if current and current not in names:
+        names.append(current)
+    return names
+
+
 def select_server(name: str) -> None:
     """Remember which server profile to use (DB, selected)."""
     safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
@@ -431,6 +452,29 @@ def selected_profile_name() -> str | None:
         return prof.name if prof else None
     except Exception:
         return None
+
+
+def disarm_server_preset() -> None:
+    """Consume the armed 'replace preset' flag after a successful server start.
+
+    Picking a preset from the combobox arms `SERVERPRESETREPLACE` (the replace
+    happens at next start, per the base image bash). Once the start succeeds we
+    disarm it so the same world is not overwritten on every subsequent start.
+    To replace again, pick another preset (or re-arm the checkbox) explicitly.
+    """
+    try:
+        from django.db import transaction
+        from .models import ServerProfile
+        with transaction.atomic():
+            prof = _selected_profile()
+            if prof is None:
+                return
+            settings_map = dict(prof.settings or {})
+            settings_map['SERVERPRESETREPLACE'] = '0'
+            prof.settings = settings_map
+            prof.save(update_fields=['settings', 'updated_at'])
+    except Exception:
+        pass
 
 
 def server_ini_path(servername: str | None = None) -> Path:

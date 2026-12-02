@@ -22,14 +22,14 @@
     {% blocktrans %}Project Zomboid server configuration. Saved here and applied to the PZ process environment on (re)start. This does not rewrite PZ's own <code>*.ini</code>. Restart the server to apply.{% endblocktrans %}
   </p>
 
-  <form method="post" action="{% url 'server:server-config-update' %}" class="stack">{% csrf_token %}
+  <form method="post" action="{% url 'server:server-config-update' %}" class="stack" id="server-config-form">{% csrf_token %}
     {% for section_title, fields in sections %}
       <fieldset class="cfg-section">
         <legend>{% trans section_title %}</legend>
         {% for f in fields %}
           <label class="cfg-field{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
             {% if f.kind == 'bool' %}
-              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
+              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}{% if f.name == 'SERVERPRESETREPLACE' %} id="preset-replace-check"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
             {% else %}
               {% trans f.label %}
               {% if f.name == 'SERVERNAME' %}
@@ -74,6 +74,16 @@
                     <span class="pwd-wrap">
                       <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.help %} title="{% trans f.help %}"{% endif %}>
                       <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    </span>
+                  {% elif f.name == 'SERVERPRESET' %}
+                    {# combobox: pick an existing world preset from local Sandbox files #}
+                    <span class="combo">
+                      <select id="preset-combo" name="SERVERPRESET" onchange="var c=document.getElementById('preset-replace-check'); if (c) { c.checked = true; }">
+                        {% for preset in available_presets %}
+                          <option value="{{ preset }}" {% if cfg|get_item:'SERVERPRESET' == preset %}selected{% endif %}>{{ preset }}</option>
+                        {% endfor %}
+                        {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
+                      </select>
                     </span>
                   {% else %}
                     <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
