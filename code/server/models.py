@@ -36,3 +36,18 @@ class UserProfile(models.Model):
             ('view_server_logs', 'Can view server logs'),
             ('change_server_config', 'Can change server config'),
         ]
+
+
+class ServerProfile(models.Model):
+    """A named PZ server profile. ALL app-level options are stored in the DB
+    (not on disk) so it survives containers / read-only filesystems / HA."""
+
+    name = models.CharField(max_length=64, unique=True)
+    # All exposed options for this profile (keys = pz_config field names).
+    settings = models.JSONField(default=dict, blank=True)
+    is_selected = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return self.name

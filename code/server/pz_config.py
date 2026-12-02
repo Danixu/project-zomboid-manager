@@ -13,7 +13,6 @@ from pathlib import Path
 
 from django.conf import settings
 
-CONFIG_PATH = 'pz-server-config.json'
 
 # field: (label, section, kind, env_name, cli_arg, help)
 # kind in {text,number,bool,select}
@@ -126,12 +125,6 @@ INI_DEFAULTS: dict[str, str] = {
 _ENV_NAMES = {f['name'] for _sec, fields in SECTIONS for f in fields}
 
 
-def _path() -> Path:
-    base = Path(getattr(settings, 'PZ_RUN_DIR', None) or Path(settings.BASE_DIR) / 'run')
-    base.mkdir(parents=True, exist_ok=True)
-    return base / CONFIG_PATH
-
-
 def defaults() -> dict[str, str]:
     """Factory defaults so the page shows sensible values, not empty boxes.
 
@@ -178,6 +171,14 @@ def load() -> dict[str, str]:
         if k == 'SERVERNAME' or k not in ini_fields:
             merged[k] = v
     merged.update(_from_ini())  # ...but the actual INI wins for INI keys
+    # per-profile saved app-level options (not INI keys) for the selected server
+    sel = _saved().get('SERVERNAME') or selected_profile_name()
+    if sel:
+        prof = profile(sel)
+        for k, v in prof.items():
+            if k not in ini_fields or k not in merged or not merged.get(k):
+                merged[k] = v
+        merged.update(_from_ini())  # INI still wins for INI keys
     merged.update({k: _norm_bool(v) if _is_bool_field(k) else v for k, v in merged.items()})
     return merged
 
@@ -195,14 +196,17 @@ def save(post) -> dict[str, str]:
                 val = (post.get(name) or '').strip()
                 if val:
                     out[name] = val
-    path = _path()
-    path.write_text(json.dumps(out, indent=2, sort_keys=True), encoding='utf-8')
+    # All options are tied to this server profile (keyed by SERVERNAME).
+    name = out.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
+    _write_profile(name, out)
     # Also persist INI-related keys to the PZ server INI (create it if missing).
     try:
         ini_source = {k: v for k, v in out.items() if k in INI_KEYS}
-        write_server_ini(ini_source, servername=out.get('SERVERNAME') or None)
+        write_server_ini(ini_source, servername=name)
     except OSError:
         pass
+    # mark this profile as the selected one
+    _select_only(name)
     return out
 
 
@@ -313,121 +317,26 @@ def _cache_dir() -> Path:
 
 
 def _saved() -> dict[str, str]:
-    try:
-        return {k: str(v) for k, v in json.loads(_path().read_text(encoding='utf-8')).items() if k in _ENV_NAMES}
-    except (OSError, ValueError):
-        return {}
+    """Saved app-level prefs for the SELECTED server profile (from DB).
 
-
-def _app_overrides() -> dict[str, str]:
-    """App-only saved prefs that are NOT PZ-INI keys (e.g. selection)."""
-    try:
-        return {k: str(v) for k, v in json.loads(_path().read_text(encoding='utf-8')).items() if k not in _ENV_NAMES}
-    except (OSError, ValueError):
-        return {}
-
-
-def server_ini_path(servername: str | None = None) -> Path:
-    name = (servername or _saved().get('SERVERNAME') or os.environ.get('SERVERNAME') or 'servertest')
-    return _cache_dir() / 'Server' / f'{name}.ini'
-
-
-def read_server_ini(servername: str | None = None) -> dict[str, str]:
-    """Parse `key=value` lines from the PZ server INI (if it exists)."""
-    path = server_ini_path(servername)
-    data: dict[str, str] = {}
-    try:
-        text = path.read_text(encoding='utf-8', errors='replace')
-    except OSError:
-        return _factory_ini_example()
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith(('#', ';')) or '=' not in line:
-            continue
-        key, _, value = line.partition('=')
-        data[key.strip()] = value.strip()
-    return data
-
-
-def _ini_bool(field: str, value: str) -> str:
-    return 'true' if str(value).strip().lower() in ('1', 'true', 'yes', 'on') else 'false'
-
-
-def write_server_ini(values: dict[str, str], servername: str | None = None) -> Path:
-    """Create `<cache>/Server/<name>.ini` if needed + write our keys.
-
-    Preserves unknown lines; updates known keys; appends missing ones.
-    Empty string value -> key removed (PZ then uses its own default).
+    DB-backed (not disk JSON) so it persists across containers / read-only
+    filesystems / HA. Falls back to {} before migration / on error.
     """
-    name = servername or values.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
-    path = server_ini_path(name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing = read_server_ini(name)
-    # map field -> ini key
-    updates: dict[str, str] = {}
-    for field, key in INI_KEYS.items():
-        if field not in values:
-            continue
-        raw = (values.get(field) or '').strip()
-        if raw == '':
-            updates[key] = None  # remove key -> PZ default
-            continue
-        # INI is line-based: a literal newline would break it. PZ's
-        # PublicDescription uses the two-character escape `\n` for line breaks
-        # (ServerWelcomeMessage instead uses `<LINE>`); normalize newlines.
-        raw = raw.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\\n')
-        updates[key] = _ini_bool(field, raw) if key in _INI_BOOL_KEYS else raw
-
-    # rewrite preserving order; remove keys marked None
-    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.exists() else []
-    out = []
-    seen = set()
-    for line in lines:
-        s = line.strip()
-        if s and not s.startswith(('#', ';')) and '=' in s:
-            k = s.partition('=')[0].strip()
-            if k in updates:
-                seen.add(k)
-                if updates[k] is None:
-                    continue
-                out.append(f'{k}={updates[k]}')
-                continue
-        out.append(line)
-    for k, v in updates.items():
-        if k not in seen and v is not None:
-            out.append(f'{k}={v}')
-
-    if not path.exists() and not lines:
-        header = '# Project Zomboid server config (created by Project Zomboid Manager)\n'
-    else:
-        header = ''
-    path.write_text(header + '\n'.join(out).rstrip('\n') + '\n', encoding='utf-8')
-    return path
+    try:
+        from django.db import transaction
+        from .models import ServerProfile
+        with transaction.atomic():
+            prof = _selected_profile()
+            if prof is None:
+                return {}
+            data = dict(prof.settings or {})
+    except Exception:
+        return {}
+    out = {k: str(v) for k, v in data.items() if k in _ENV_NAMES}
+    out['SERVERNAME'] = prof.name
+    return out
 
 
-def _factory_ini_example() -> dict[str, str]:
-    """Bundled `server.ini.example` (project root) as INI-default source."""
-    from django.conf import settings as _s
-    candidates = [
-        Path(_s.BASE_DIR).parent / 'server.ini.example',
-        Path(_s.BASE_DIR) / 'server.ini.example',
-    ]
-    for path in candidates:
-        try:
-            text = path.read_text(encoding='utf-8', errors='replace')
-        except OSError:
-            continue
-        data: dict[str, str] = {}
-        for line in text.splitlines():
-            line = line.strip()
-            if not line or line.startswith(('#', ';')) or '=' not in line:
-                continue
-            k, _, v = line.partition('=')
-            data[k.strip()] = v.strip()
-        if data:
-            return data
-    return {}
 
 
 def list_server_inis() -> list[str]:
@@ -446,13 +355,11 @@ def list_server_inis() -> list[str]:
 
 
 def select_server(name: str) -> None:
-    """Remember which server INI to use (saved JSON SERVERNAME)."""
+    """Remember which server profile to use (DB, selected)."""
     safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
-    saved = _saved()
-    saved['SERVERNAME'] = safe
     try:
-        _path().write_text(json.dumps(saved, indent=2, sort_keys=True), encoding='utf-8')
-    except OSError:
+        _select_only(safe)
+    except Exception:
         pass
 
 
@@ -484,3 +391,137 @@ def list_network_ips() -> list[str]:
         pass
     result = sorted(ip for ip in ips if not ip.startswith('127.'))
     return ['127.0.0.1', *result]
+
+
+def _selected_profile():
+    from .models import ServerProfile
+    return ServerProfile.objects.filter(is_selected=True).first() or ServerProfile.objects.order_by('id').first()
+
+
+def _write_profile(name: str, values: dict[str, str]) -> None:
+    """Persist ALL options for this profile in the DB (not disk JSON)."""
+    from .models import ServerProfile
+    obj, _ = ServerProfile.objects.get_or_create(name=name)
+    obj.settings = dict(values)
+    obj.save(update_fields=['settings', 'updated_at'])
+
+
+def _select_only(name: str) -> None:
+    """Mark `name` as the selected profile (exactly one)."""
+    from .models import ServerProfile
+    obj, _ = ServerProfile.objects.get_or_create(name=name)
+    ServerProfile.objects.exclude(pk=obj.pk).update(is_selected=False)
+    obj.is_selected = True
+    obj.save(update_fields=['is_selected', 'updated_at'])
+
+
+def profile(name: str) -> dict[str, str]:
+    """Saved app-level options for a named server profile (from DB)."""
+    try:
+        from .models import ServerProfile
+        obj = ServerProfile.objects.filter(name=name).first()
+        return dict(obj.settings or {}) if obj else {}
+    except Exception:
+        return {}
+
+
+def selected_profile_name() -> str | None:
+    try:
+        prof = _selected_profile()
+        return prof.name if prof else None
+    except Exception:
+        return None
+
+
+def server_ini_path(servername: str | None = None) -> Path:
+    name = (servername or _saved().get('SERVERNAME') or os.environ.get('SERVERNAME') or 'servertest')
+    return _cache_dir() / 'Server' / f'{name}.ini'
+
+
+def read_server_ini(servername: str | None = None) -> dict[str, str]:
+    """Parse `key=value` lines from the PZ server INI (if it exists)."""
+    path = server_ini_path(servername)
+    data: dict[str, str] = {}
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return _factory_ini_example()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(('#', ';')) or '=' not in line:
+            continue
+        key, _, value = line.partition('=')
+        data[key.strip()] = value.strip()
+    return data
+
+
+def _ini_bool(field: str, value: str) -> str:
+    return 'true' if str(value).strip().lower() in ('1', 'true', 'yes', 'on') else 'false'
+
+
+def write_server_ini(values: dict[str, str], servername: str | None = None) -> Path:
+    """Create `<cache>/Server/<name>.ini` if needed + write our known INI keys.
+
+    Preserves unknown lines; updates known keys; appends missing ones.
+    INI-related keys are applied before PZ starts. App-level profile data
+    lives in the DB (ServerProfile), not on disk.
+    """
+    name = servername or values.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
+    path = server_ini_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    updates: dict[str, str | None] = {}
+    for field, key in INI_KEYS.items():
+        if field not in values:
+            continue
+        raw = (values.get(field) or '').strip()
+        if raw == '':
+            updates[key] = None
+            continue
+        raw = raw.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\\n')
+        updates[key] = _ini_bool(field, raw) if key in _INI_BOOL_KEYS else raw
+
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.exists() else []
+    out = []
+    seen = set()
+    for line in lines:
+        st = line.strip()
+        if st and not st.startswith(('#', ';')) and '=' in st:
+            k = st.partition('=')[0].strip()
+            if k in updates:
+                seen.add(k)
+                if updates[k] is None:
+                    continue
+                out.append(f'{k}={updates[k]}')
+                continue
+        out.append(line)
+    for k, v in updates.items():
+        if k not in seen and v is not None:
+            out.append(f'{k}={v}')
+
+    header = '# Project Zomboid server config (created by Project Zomboid Manager)\n' if not path.exists() and not lines else ''
+    path.write_text(header + '\n'.join(out).rstrip('\n') + '\n', encoding='utf-8')
+    return path
+
+
+def _factory_ini_example() -> dict[str, str]:
+    """Bundled `server.ini.example` (project root / code) as INI-default source."""
+    candidates = [
+        Path(settings.BASE_DIR) / 'server.ini.example',
+        Path(settings.BASE_DIR).parent / 'server.ini.example',
+    ]
+    for path in candidates:
+        try:
+            text = path.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        data: dict[str, str] = {}
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith(('#', ';')) or '=' not in line:
+                continue
+            k, _, v = line.partition('=')
+            data[k.strip()] = v.strip()
+        if data:
+            return data
+    return {}
