@@ -43,6 +43,11 @@
     {% if perms.auth.change_user %}
     <nav class="nav nav-section nav-section-app" aria-label="{% trans 'Application' %}">
       <span class="nav-heading">{% trans "Application" %}</span>
+      {% if perms.server.change_server_config %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'app-settings' %}is-active{% endif %}" href="{% url 'server:app-settings' %}">
+        <span class="nav-ico" aria-hidden="true">🛠</span> {% trans "Application settings" %}
+      </a>
+      {% endif %}
       <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
         <span class="nav-ico" aria-hidden="true">👤</span> {% trans "Users & groups" %}
       </a>

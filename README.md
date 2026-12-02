@@ -29,7 +29,6 @@ going through Django admin. Optional PZ admin via the base image, multi-language
 - [Profile](#profile)
 - [Language / i18n](#language--i18n)
 - [Theme (light/dark)](#theme-lightdark)
-- [Development (no real PZ)](#development-no-real-pz)
 - [Running without Docker](#running-without-docker)
 - [Project structure](#project-structure)
 - [Tests & checks](#tests--checks)
@@ -43,7 +42,7 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   (`pz_server`), **non-blocking** start, **retry on startup failure**
   (default **5 retries, 5 s delay**, `PZ_START_RETRIES`/`PZ_RETRY_DELAY`),
   cancel retries, robust **pidfile** (no duplicate instance across reloads /
-  restarts / containers, PID-reuse + zombie + self checks), **`PZ_AUTOSTART`**,
+  restarts / containers, PID-reuse + zombie + self checks), **`PZ_AUTOSTART`** (app-level DB; **not** env),
   not launched for `migrate`/`test`/etc., `PZ_SERVER_ARGS` passthrough.
 - **Live Server Logs.** `pz-server.log` = PZ subprocess **stdout+stderr**,
   **truncated on each start**; page `/logs/`, **real-time** (`/logs/feed/` +
@@ -112,8 +111,9 @@ docker compose exec web python manage.py createsuperuser
 `0.0.0.0:8000:8000`, `./code:/app`, env below.
 
 - **8000** = Django. **PZ**: `16261/udp`,`16262/udp`,`8766/udp`,`8767/udp`,
-  `27015/tcp`,`16262-16272/tcp`; `ADMINPASSWORD` (first start) / `RCONPASSWORD`
-  etc. belong to **PZ**, not Django.
+  `27015/tcp`,`16262-16272/tcp`. `ADMINPASSWORD`/`RCONPASSWORD`… are **PZ server
+  options in this app** (`_ENV_NAMES`, app perfil, INI/CLI), not Django; `ADMINPASSWORD`
+  perfil (first start; `-adminpassword` if set); `RCONPASSWORD`→INI; not env.
 - **`.dockerignore` / `.gitignore`.**
 
 ---
@@ -123,43 +123,52 @@ docker compose exec web python manage.py createsuperuser
 Point at the launcher (no need for a fake):
 
 ```yaml
+# app-level (app-settings / AppSetting); NOT .env env vars:
 PZ_SERVER_BINARY: /home/steam/pz-dedicated/start-server.sh   # real PZ in image
 PZ_SERVER_DIR: /home/steam/pz-dedicated
-PZ_AUTOSTART: "1"
+PZ_AUTOSTART: "1"   # app-level DB; NOT env
 ```
 
-`start-server.sh` passes `"$@"`; `PZ_SERVER_ARGS` are appended. **Admin user
-for PZ is a PZ concern** (`ADMINUSERNAME`/`ADMINPASSWORD`, `RCONPASSWORD`,
-`SERVERNAME`, `NOSTEAM`, … — base image `danixu86`, app 380870); this app just
-execs `start-server.sh`. With `ENTRYPOINT []` the base image's `entry.sh`
-isn't run, so **your own wrapper script** that injects those args (or
-`PZ_SERVER_ARGS`) is the way. `PZ_SERVER_BINARY`→ wrapper. 
+`start-server.sh` passes `"$@"`; `PZ_SERVER_ARGS` are appended. **PZ admin
+and server options are configured in this app** (`ADMINUSERNAME`/`ADMINPASSWORD`,
+`RCONPASSWORD`, `SERVERNAME`, `NOSTEAM`, … per-server `_ENV_NAMES` + INI, app
+380870 base); this app passes matching CLI + INI itself. With `ENTRYPOINT []`
+the base image's `entry.sh` isn't run. `PZ_SERVER_BINARY`→wrapper still works. 
 
 `PZ_SERVER_ARGS` = `shlex.split`. `LD_LIBRARY_PATH` prepended; `cwd`=binary
-dir; `stdin=DEVNULL`; `start_new_session`; **`env` inherits `os.environ`**
-(**`PZ_*`, `ADMINPASSWORD`, etc. propagate to the subprocess**) — **not**
-`env=…` stripped.
+dir; `stdin=DEVNULL`; `start_new_session`; **`env=os.environ.copy()`, then sanitized**: `_ENV_NAMES | {CACHEDIR,
+`PZ_SERVER_BINARY`, `PZ_SERVER_DIR`, `PZ_SERVER_ARGS`, `PZ_AUTOSTART`}` are
+**popped**, `_config_env()` re-injects app values + `-cachedir`, `CACHEDIR`
+re-applied, `LD_LIBRARY_PATH` prepended. `ADMINPASSWORD`, `PZ_AUTOSTART`,`CACHEDIR`,
+`PZ_SERVER_*`, `_ENV_NAMES`… not propagated from `.env`.
 
 ---
 
-## Configuration (env)
+## Configuration
 
-App (`PZ_*`, env wins → Django setting → default):
+**Project Zomboid server config is app-managed, NOT `.env`.** `_ENV_NAMES`
+(per-server `ServerProfile` + `_from_ini`, `INI_KEYS`, `_config_env`, `cli_args`,
+`_ENV_NAMES` popeadas, `_apply_pre_start_actions`) + app-level `AppSetting`.
+`pz_config.load()` **does not merge `os.environ`**; `.env` cleaned. `_setting`…
+
+App-level `PZ_*` (app `_setting`, **app-level `AppSetting` DB → `os.environ` → Django setting → default**; app-DB wins; app `_setting` still reads `os.environ` in code but `.env` no longer sets these; **`PZ_AUTOSTART` & `CACHEDIR` not env**; `PZ_AUTOSTART` app `app_flag`, not `_setting`):
 
 | Var | Default | Notes |
 |-----|---------|-------|
-| `PZ_SERVER_BINARY` | `start-server.sh`/`ProjectZomboidServer(64)`/`PZ_SERVER_DIR`/`PATH` | launcher path; set `/app/scripts/fake-pz-server.sh` for testing |
-| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir |
-| `PZ_SERVER_ARGS` | `''` | extra args, shell-style |
-| `PZ_AUTOSTART` | `1` | `0/false/no/off` disables; skipped on `test`/`migrate`/`check`/…, reloader parent |
-| `PZ_START_RETRIES` | `5` | extra attempts; total `1+N`; `0`=no retry |
-| `PZ_RETRY_DELAY` | `5` | seconds between attempts; cancellable |
-| `PZ_RUN_DIR` | `<repo>/code/run` | `pz-server.pid`, `pz-server.log` |
-| `PZ_VERSION` | — | version override (`unknown` otherwise) |
+| `PZ_SERVER_BINARY` | `start-server.sh`/`ProjectZomboidServer(64)`/`PZ_SERVER_DIR`/`PATH` | launcher path; app `_setting` app-DB→env→…; app-DB wins; `.env` no; `_start_attempts` pops child |
+| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir; `_setting`; `Dockerfile`; app-DB wins; `list_server_presets` `os.environ`; `_start_attempts` pops |
+| `PZ_SERVER_ARGS` | `''` | extra args `shlex.split`; `_setting`; app-DB wins; `.env` no; popped child |
+| `PZ_AUTOSTART` | `0` (app-level `AppSetting`; **not** env; `_ENV_NAMES` no) | app `app_flag('PZ_AUTOSTART', default=False)`; set in app-settings; default OFF; skipped `test`/`migrate`/`check`/…, reloader; `_start_attempts` pops |
+| `PZ_START_RETRIES` | `5` | extra attempts; total `1+N`; `0`=no retry; `_setting`; app-DB; `.env` no; not popped |
+| `PZ_RETRY_DELAY` | `5` | seconds between attempts; cancellable; `_setting`; app-DB; `.env` no; not popped |
+| `PZ_RUN_DIR` | `<repo>/code/run` | `pz-server.pid`, `pz-server.log`; `_setting`; app-DB; `.env` no; not popped |
+| `PZ_VERSION` | — | version override (`unknown` otherwise); `_setting`; app-DB; `.env` no; not popped |
 | `DJANGO_SETTINGS_MODULE` | `ProjectZomboidManager.settings` | |
 
-Django standards also apply (`SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS=*`,
-`DATABASES`, `MEDIA_ROOT`, `LOCALE_PATHS`, `LANGUAGE_CODE`, `LANGUAGES`, …).
+Django **settings** `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASES`,
+`MEDIA_ROOT`, `LOCALE_PATHS`, `LANGUAGE_CODE`, `LANGUAGES`, … are **hardcoded
+in `settings.py`, not read from env**; `.env` cannot override them. Only
+`DJANGO_SETTINGS_MODULE` + `RUN_MAIN`.
 
 ---
 
@@ -231,7 +240,7 @@ updates sidebar), **theme**, **default language** (`''`=browser).
 ## Language / i18n
 
 **Spanish source** strings; `{% trans %}`/`{% blocktrans %}`; `gettext_lazy`;
-`LANGUAGE_CODE=es`; `LANGUAGES=[es,en]`; `LOCALE_PATHS=code/locale`;
+`LANGUAGE_CODE=es`; `LANGUAGES=[es,en]`; `LOCALE_PATHS=code/locale`; **`LANGUAGE_CODE` hardcoded, not env**; PZ `LANG` app `_ENV_NAMES`, not `.env`;
 `UserLocaleMiddleware`; `django.views.i18n.set_language`; `django_language`;
 **per-user default** + `Accept-Language` fallback. 
 
@@ -249,18 +258,6 @@ python manage.py compilemessages
 
 Dark default; `[data-theme="light"]`; `UserProfile.theme`; `/users/theme/`;
 `_theme_toggle`; `prefers-reduced-motion`. (Also `color-scheme`.)
-
----
-
-## Development (no real PZ)
-
-`PZ_SERVER_BINARY=/app/scripts/fake-pz-server.sh` (`PZ_AUTOSTART=1`). 
-`code/scripts/fake-pz-server.sh` POSIX `sh`, **never stops** (`exec tail -f
-/dev/null`), prints `version=X`, `--version`. 
-
-**Simulated failure** to test retries: `PZ_FAKE_ALWAYS_FAIL=1`, `PZ_FAKE_FAIL_RATE=0..1`
-(`awk` `srand`), `PZ_FAKE_FAIL_EXIT_CODE`, `PZ_FAKE_VERSION`; or
-`PZ_AUTOSTART=0`. **`PZ_START_RETRIES`/`PZ_RETRY_DELAY`.** 
 
 ---
 
@@ -288,7 +285,6 @@ PZ_SERVER_BINARY=/path/to/start-server.sh python manage.py runserver 0.0.0.0:800
     ├── manage.py  requirements.txt
     ├── ProjectZomboidManager/   settings.py urls.py wsgi.py asgi.py
     ├── locale/{es,en}/LC_MESSAGES/  django.po django.mo
-    ├── scripts/fake-pz-server.sh
     └── server/
         ├── pz_server.py            PZ process + pidfile + log + version + retries
         ├── accounts_views.py       users/groups/permissions
@@ -312,7 +308,7 @@ PZ_SERVER_BINARY=/path/to/start-server.sh python manage.py runserver 0.0.0.0:800
 python manage.py check
 python manage.py test
 ```
-App is not hooked on `manage.py test` (`PZ_AUTOSTART` skips `test`; `PZ` not started).
+App is not hooked on `manage.py test` (`PZ_AUTOSTART` skips `test`; `PZ` not started; `PZ_AUTOSTART` app-level `AppSetting`, not env).
 
 ---
 

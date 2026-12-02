@@ -49,7 +49,8 @@ COPY code /app
 ENV PZ_SERVER_DIR=${STEAMAPPDIR:-/home/steam/pz-dedicated}
 
 # We override ENTRYPOINT (base starts standalone PZ). The app starts PZ
-# itself via pz_server (PZ_AUTOSTART=1) or you disable it (PZ_AUTOSTART=0).
+# itself via pz_server. Autostart at app startup is controlled in the
+# server-config UI (app-level DB; default OFF) — not via this env var.
 # CMD can be overridden; default runs Django. NOTE: run migrations:
 #   docker compose exec web python manage.py migrate
 ENTRYPOINT []

@@ -19,7 +19,7 @@
 {% block content %}
   <h1>{% trans "Server settings" %}</h1>
   <p class="muted small">
-    {% blocktrans %}Project Zomboid server configuration. Saved here and applied to the PZ process environment on (re)start. This does not rewrite PZ's own <code>*.ini</code>. Restart the server to apply.{% endblocktrans %}
+    {% blocktrans %}Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply.{% endblocktrans %}
   </p>
 
   <form method="post" action="{% url 'server:server-config-update' %}" class="stack" id="server-config-form">{% csrf_token %}
@@ -107,13 +107,6 @@
         {% endfor %}
       </fieldset>
     {% endfor %}
-    <fieldset class="cfg-section" id="app-settings">
-      <legend>{% trans "Application" %}</legend>
-      {# app-level, NOT per-server-profile; independent of server name selection #}
-      <label class="cfg-field cfg-bool" title="{% trans 'Automatically start the Project Zomboid server when the application starts.' %}">
-        <span class="cfg-row"><input type="checkbox" name="PZ_AUTOSTART" value="1" {% if autostart %}checked{% endif %} title="{% trans 'Automatically start the Project Zomboid server when the application starts.' %}"><span class="cfg-label">{% trans 'Autostart server at startup' %}</span></span>
-      </label>
-    </fieldset>
     <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
   </form>
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>

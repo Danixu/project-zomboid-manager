@@ -12,8 +12,9 @@ Settings (environment variable wins, then Django setting, then default):
 - ``PZ_SERVER_DIR``: directory where the PZ server is installed.
 - ``PZ_SERVER_ARGS``: extra arguments for the binary (shell-style, e.g.
   ``-servername myserver``). Split with :func:`shlex.split`.
-- ``PZ_AUTOSTART``: set to ``0``/``false``/``no``/``off`` to disable launching
-  at Django startup. Default: enabled.
+- ``PZ_AUTOSTART``: app-level DB key (set in the server-config UI); launch PZ
+  at Django startup. **Default: disabled**; independent of the selected
+  server profile.
 - ``PZ_RUN_DIR``: directory for the pid file and the captured PZ output log.
   Default: ``<project>/run``.
 
@@ -91,13 +92,25 @@ _VERSION_FILES = ('version.txt', 'media/version.txt', 'game/version.txt')
 _UNKNOWN = 'unknown'
 
 
-def _setting(name: str, default=None):
-    """Environment variable wins, then Django setting, then default."""
+def _setting(name, default=None):
+    """`_setting` order: app-level `AppSetting` (control panel) -> `os.environ`
+    -> Django `settings.X` -> `default`. Called for app `PZ_*`
+    (`PZ_SERVER_BINARY`,`PZ_SERVER_DIR`,`PZ_SERVER_ARGS`,`PZ_START_RETRIES`,
+    `PZ_RETRY_DELAY`,`PZ_RUN_DIR`,`PZ_VERSION`); `PZ_AUTOSTART` uses
+    `app_flag`, not here. `_ENV_NAMES` PZ keys come from app-DB/INI, not env;
+    `_start_attempts` pops `_ENV_NAMES` + `CACHEDIR` + `PZ_*`."""
+    try:
+        from . import pz_config
+        v = pz_config.app_setting(name, None)
+        if v not in (None, ''):
+            return v
+    except Exception:  # noqa: BLE001 - DB not ready / unknown key
+        pass
     env = os.environ.get(name)
     if env is not None and env != '':
         return env
     value = getattr(settings, name, None)
-    if value is not None and value != '':
+    if value not in (None, ''):
         return value
     return default
 
@@ -116,16 +129,13 @@ NON_SERVER_COMMANDS = frozenset({
 
 def autostart_enabled() -> bool:
     """Whether PZ should be launched automatically when Django starts."""
-    # App-level DB setting (server-config UI) wins; env PZ_AUTOSTART fallback;
-    # default on. Independent of the selected server profile.
+    # App-level DB setting (server-config UI), persisted independently of any
+    # server profile; DEFAULT OFF (first run can configure before starting).
     try:
         from . import pz_config
-        if pz_config.app_flag_set('PZ_AUTOSTART'):
-            enabled = pz_config.app_flag('PZ_AUTOSTART', default=True)
-        else:
-            enabled = str(_setting('PZ_AUTOSTART', '1')).strip().lower() not in _FALSY
+        enabled = pz_config.app_flag('PZ_AUTOSTART', default=False)
     except Exception:  # noqa: BLE001 - startup must not crash if DB not ready
-        enabled = str(_setting('PZ_AUTOSTART', '1')).strip().lower() not in _FALSY
+        enabled = False
     if not enabled:
         return False
     argv = sys.argv or []
@@ -384,7 +394,22 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     args = args + _config_args()           # structured config -> CLI args
     cwd = binary.parent
     env = os.environ.copy()
+    # page-configured options come only from the DB (panel); don't leak env
+    try:
+        from . import pz_config as _cfg
+        for _k in (_cfg.page_keys() | {'CACHEDIR', 'PZ_SERVER_BINARY', 'PZ_SERVER_DIR', 'PZ_SERVER_ARGS', 'PZ_AUTOSTART'}):
+            env.pop(_k, None)
+    except Exception:
+        pass
     env.update(_config_env())              # structured config -> env (wins)
+    # app-level data dir (not env): re-apply from DB + match CLI -cachedir
+    try:
+        from . import pz_config as _cfg2
+        cache = _cfg2.app_setting('CACHEDIR', '').strip()
+        if cache:
+            env['CACHEDIR'] = cache
+    except Exception:
+        pass
     if os.name != 'nt':
         # PZ ships native libraries next to the binary + bundled JRE; help the
         # loader find them. Preserve any inherited LD_LIBRARY_PATH.

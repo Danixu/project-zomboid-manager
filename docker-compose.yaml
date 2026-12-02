@@ -11,16 +11,18 @@ services:
     volumes:
       - ./code:/app
       # Server data
-      - ${PROJECT_ZOMBOID_DATA:-./data}:/home/steam/Zomboid
+      - ./data:/home/steam/Zomboid
       # Workshop mods folder
-      - ${PROJECT_ZOMBOID_WORKSHOP_MODS:-./workshop-mods}:/home/steam/pz-dedicated/steamapps/workshop
+      - ./workshop-mods:/home/steam/pz-dedicated/steamapps/workshop
     ports:
       # ... and publish it on all host interfaces so it is reachable from
       # outside, not only from localhost. host:8000 -> container:8000.
       - "0.0.0.0:8000:8000"
-      # Follow the PORT and UDPPORT variables from the .env file. With the ports hardcoded,
-      # changing them left the server listening on a port that was never published, so it
-      # was unreachable from outside the container.
+      # Publish on ${PORT:-16261} / ${UDPPORT:-16262} from .env for compose.
+      # NOTE: the app does NOT read PORT/UDPPORT from the environment; it is
+      # `_ENV_NAMES`, popped, and app-level `ServerProfile`/INI (`DefaultPort`/`UDPPort`, `-port`).
+      # Set the SAME port in the app too; `.env` `PORT`/`UDPPORT` alone only moves the host mapping.
+      # (Previously hardcoded ports left PZ listening where nothing was published.)
       - "${PORT:-16261}:${PORT:-16261}/udp"
       - "${UDPPORT:-16262}:${UDPPORT:-16262}/udp"
       - "27015:27015/tcp"

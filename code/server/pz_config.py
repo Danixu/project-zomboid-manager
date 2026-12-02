@@ -1,8 +1,11 @@
-"""Structured PZ server configuration (persisted JSON), applied on restart.
+"""Structured PZ server configuration (persisted in app DB + PZ INI), applied on restart.
 
-Django-app layer ON TOP of the base image. Values map to the base-image env
-vars (read by danixu86 `entry.sh`) AND/OR `start-server.sh` CLI args. We do
-NOT rewrite PZ's own `*.ini`. Empty string = unset (PZ default / keep file).
+Django-app layer ON TOP of the base image. `_ENV_NAMES` options are app-level
+`ServerProfile`/`AppSetting`, NOT read from `.env`. Applied on restart via
+`_config_env()` (env; `_ENV_NAMES` popped + re-injected), `cli_args()` (CLI),
+AND known `INI_KEYS` written to `<cache>/Server/<NAME>.ini`
+(`write_server_ini` + `_ensure_server_ini`). PZ reads own `*.ini`. NOT base
+`entry.sh` (`ENTRYPOINT []`). Empty string = unset (PZ default / keep file).
 """
 
 from __future__ import annotations
@@ -58,7 +61,6 @@ SECTIONS: list[tuple[str, list[dict]]] = [
         {'name': 'SELF_MANAGED_MODS', 'label': 'Self-managed mods', 'kind': 'bool', 'help': 'Load mods from the server mods folder without Steam Workshop.'},
     ]),
     ('Data & misc', [
-        {'name': 'CACHEDIR', 'label': 'Cache dir', 'kind': 'text', 'help': 'Server data folder; keep it on persistent storage.'},
         {'name': 'LANG', 'label': 'Language', 'kind': 'locale', 'help': 'Server language. Only locales generated in this image/container can be used.'},
         {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool', 'help': 'Enable debug logging for the server.'},
         {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool', 'help': 'Force Steam update of the server on start.'},
@@ -130,8 +132,9 @@ _ENV_NAMES = {f['name'] for _sec, fields in SECTIONS for f in fields}
 def defaults() -> dict[str, str]:
     """Factory defaults so the page shows sensible values, not empty boxes.
 
-    Priority in `load`: saved JSON > environment (.env / `os.environ`,
-    e.g. danixu86 `PORT`/`MEMORY`/`SERVERNAME`...) > these defaults.
+    `load()` order: DEFAULTS <- saved app-DB (`ServerProfile`) <- PZ INI.
+    `os.environ` is NOT merged for `_ENV_NAMES`; `_setting` (app-level
+    `PZ_*`) is separate. No `MEMORY`.
     """
     return dict(DEFAULTS)
 
@@ -149,20 +152,14 @@ def _norm_bool(v: str) -> str:
     return '1' if str(v).strip().lower() in ('1', 'true', 'yes', 'on') else '0'
 
 
-def _from_env() -> dict[str, str]:
-    out = {}
-    for name in _ENV_NAMES:
-        val = os.environ.get(name)
-        if val is not None and val != '':
-            out[name] = val
-    return out
-
-
 def load() -> dict[str, str]:
-    """Defaults <- env <- saved JSON (saved wins)."""
+    """Defaults <- saved (DB, persisted independently of env; saved wins).
+
+    Environment variables are NOT merged for these options: they are set in the
+    control panel and persisted in the DB (per server profile / app-level).
+    """
     merged = defaults()
-    merged.update(_from_env())
-    # server selection: SAVED choice (select_server / created profile) beats env
+    # server selection: SAVED choice (select_server / created profile)
     saved_sel = _saved().get('SERVERNAME')
     if saved_sel:
         merged['SERVERNAME'] = saved_sel
@@ -199,7 +196,7 @@ def save(post) -> dict[str, str]:
                 if val:
                     out[name] = val
     # All options are tied to this server profile (keyed by SERVERNAME).
-    name = out.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
+    name = out.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
     _write_profile(name, out)
     # Also persist INI-related keys to the PZ server INI (create it if missing).
     try:
@@ -238,7 +235,9 @@ def cli_args() -> list[str]:
     add('-servername', 'SERVERNAME')
     add('-adminusername', 'ADMINUSERNAME')
     add('-adminpassword', 'ADMINPASSWORD')
-    add('-cachedir', 'CACHEDIR')
+    cache_dir = app_setting('CACHEDIR', '').strip()
+    if cache_dir:
+        args.extend(['-cachedir', cache_dir])
     add('-modfolders', 'MODFOLDERS')
     add('-steamport1', 'STEAMPORT1')
     add('-steamport2', 'STEAMPORT2')
@@ -312,7 +311,7 @@ def _from_ini() -> dict[str, str]:
 
 
 def _cache_dir() -> Path:
-    cache = os.environ.get('CACHEDIR') or _saved().get('CACHEDIR') or ''
+    cache = app_setting('CACHEDIR', '') or ''
     if cache:
         return Path(cache).expanduser()
     home = os.environ.get('HOMEDIR') or os.environ.get('HOME') or str(Path.home())
@@ -351,7 +350,7 @@ def list_server_inis() -> list[str]:
             names.append(path.stem)
     except OSError:
         pass
-    current = (os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest')
+    current = (_saved().get('SERVERNAME') or 'servertest')
     if current and current not in names:
         names.append(current)
     return names
@@ -372,7 +371,7 @@ def list_server_presets() -> list[str]:
                 names.append(path.stem)
         except OSError:
             pass
-    current = os.environ.get('SERVERPRESET') or _saved().get('SERVERPRESET') or ''
+    current = _saved().get('SERVERPRESET') or ''
     if current and current not in names:
         names.append(current)
     return names
@@ -481,7 +480,7 @@ def disarm_server_preset() -> None:
 
 
 def server_ini_path(servername: str | None = None) -> Path:
-    name = (servername or _saved().get('SERVERNAME') or os.environ.get('SERVERNAME') or 'servertest')
+    name = (servername or _saved().get('SERVERNAME') or 'servertest')
     return _cache_dir() / 'Server' / f'{name}.ini'
 
 
@@ -513,7 +512,7 @@ def write_server_ini(values: dict[str, str], servername: str | None = None) -> P
     INI-related keys are applied before PZ starts. App-level profile data
     lives in the DB (ServerProfile), not on disk.
     """
-    name = servername or values.get('SERVERNAME') or os.environ.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
+    name = servername or values.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
     path = server_ini_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -601,6 +600,30 @@ def list_locales() -> list[str]:
 
 # --- App-level (NOT per-server-profile) persisted settings -----------------
 
+def app_setting(key: str, default=None):
+    """Read an app-level string setting from `AppSetting` (DB), not env."""
+    try:
+        from .models import AppSetting
+        obj = AppSetting.objects.filter(key=key).first()
+    except Exception:
+        return default
+    if obj is None:
+        return default
+    v = obj.value
+    return v if v not in (None, '') else default
+
+
+def set_app_setting(key: str, value: str) -> None:
+    """Persist an app-level string setting in `AppSetting` (DB)."""
+    try:
+        from .models import AppSetting
+        obj, _ = AppSetting.objects.get_or_create(key=key)
+        obj.value = value
+        obj.save(update_fields=['value', 'updated_at'])
+    except Exception:
+        pass
+
+
 def app_flag(key: str, default: bool = False) -> bool:
     """Read an app-level boolean from `AppSetting` (DB), independent of profile."""
     try:
@@ -631,3 +654,62 @@ def set_app_flag(key: str, value: bool) -> None:
         obj.save(update_fields=['value', 'updated_at'])
     except Exception:
         pass
+
+
+def page_keys() -> set[str]:
+    """Names of options shown on the server-config page (persisted in DB)."""
+    return set(_ENV_NAMES)
+
+
+# --- App-level (NOT per-server-profile) section ----------------------------
+
+APP_DEFAULTS: dict[str, str] = {
+    'PZ_SERVER_BINARY': '/home/steam/pz-dedicated/start-server.sh',
+    'PZ_SERVER_DIR': '/home/steam/pz-dedicated',
+    'PZ_SERVER_ARGS': '',
+    'CACHEDIR': '/home/steam/Zomboid',
+    'PZ_RUN_DIR': '',
+    'PZ_START_RETRIES': '5',
+    'PZ_RETRY_DELAY': '5',
+    'PZ_AUTOSTART': '0',
+}
+
+
+APP_SECTIONS: list[tuple[str, list[dict]]] = [
+    ('Application', [
+        {'name': 'PZ_SERVER_BINARY', 'label': 'Server binary', 'kind': 'text',
+         'help': 'Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect.'},
+        {'name': 'PZ_SERVER_DIR', 'label': 'Server directory', 'kind': 'text',
+         'help': 'Directory where Project Zomboid is installed; used to find the launcher.'},
+        {'name': 'PZ_SERVER_ARGS', 'label': 'Server arguments', 'kind': 'text',
+         'help': 'Extra arguments passed to the PZ launcher (shell-style).'},
+        {'name': 'CACHEDIR', 'label': 'Cache directory', 'kind': 'text',
+         'help': 'PZ server data/cache directory (-cachedir). Default: ~/Zomboid.'},
+        {'name': 'PZ_RUN_DIR', 'label': 'Run directory', 'kind': 'text',
+         'help': 'Directory for the pid file and captured server log. Default: <project>/run.'},
+        {'name': 'PZ_START_RETRIES', 'label': 'Start retries', 'kind': 'text',
+         'help': 'Extra attempts after the first if starting fails. Default: 5.'},
+        {'name': 'PZ_RETRY_DELAY', 'label': 'Retry delay', 'kind': 'text',
+         'help': 'Seconds between start attempts. Default: 5.'},
+        {'name': 'PZ_AUTOSTART', 'label': 'Autostart server at startup', 'kind': 'bool',
+         'help': 'Automatically start the Project Zomboid server when the application starts.'},
+    ]),
+]
+
+
+def app_keys() -> set[str]:
+    """Names of app-level (not per-profile) options in APP_SECTIONS."""
+    return {f['name'] for _sec, fields in APP_SECTIONS for f in fields}
+
+
+def app_cfg() -> dict[str, str]:
+    """Current app-level values for APP_SECTIONS (from DB)."""
+    out: dict[str, str] = {}
+    for _sec, fields in APP_SECTIONS:
+        for f in fields:
+            name = f['name']
+            if f['kind'] == 'bool':
+                out[name] = '1' if app_flag(name, default=APP_DEFAULTS.get(name, '0') == '1') else '0'
+            else:
+                out[name] = app_setting(name, APP_DEFAULTS.get(name, '')) or APP_DEFAULTS.get(name, '')
+    return out

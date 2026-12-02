@@ -774,3 +774,54 @@ msgstr "Autoarranque al iniciar"
 
 msgid "Automatically start the Project Zomboid server when the application starts."
 msgstr "Iniciar automáticamente el servidor de Project Zomboid cuando se inicia la aplicación."
+
+msgid "Server binary"
+msgstr "Lanzador del servidor"
+
+msgid "Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect."
+msgstr "Ruta del lanzador/binario de PZ (p. ej. start-server.sh o ProjectZomboid64). Vacío = autodetectar."
+
+msgid "Server directory"
+msgstr "Directorio del servidor"
+
+msgid "Directory where Project Zomboid is installed; used to find the launcher."
+msgstr "Directorio donde está instalado Project Zomboid; se usa para encontrar el lanzador."
+
+msgid "Server arguments"
+msgstr "Argumentos del servidor"
+
+msgid "Extra arguments passed to the PZ launcher (shell-style)."
+msgstr "Argumentos extra pasados al lanzador de PZ (estilo shell)."
+
+msgid "Cache directory"
+msgstr "Directorio de caché"
+
+msgid "PZ server data/cache directory (-cachedir). Default: ~/Zomboid."
+msgstr "Directorio de datos/caché de PZ (-cachedir). Por defecto: ~/Zomboid."
+
+msgid "Application settings"
+msgstr "Ajustes de aplicación"
+
+msgid "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration."
+msgstr "Ajustes a nivel de aplicación (no por perfil de servidor), persistidos en la base de datos. Separados de la configuración del servidor Project Zomboid."
+
+msgid "Application settings saved."
+msgstr "Ajustes de aplicación guardados."
+
+msgid "Run directory"
+msgstr "Directorio de ejecución"
+
+msgid "Directory for the pid file and captured server log. Default: <project>/run."
+msgstr "Directorio del pid y log capturado. Por defecto: <project>/run."
+
+msgid "Start retries"
+msgstr "Reintentos de arranque"
+
+msgid "Extra attempts after the first if starting fails. Default: 5."
+msgstr "Intentos extra tras el primero si falla el arranque. Por defecto: 5."
+
+msgid "Retry delay"
+msgstr "Retardo entre reintentos"
+
+msgid "Seconds between start attempts. Default: 5."
+msgstr "Segundos entre intentos de arranque. Por defecto: 5."

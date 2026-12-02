@@ -208,8 +208,10 @@ def profile_update(request):
 
 # --- PZ server configuration -------------------------------------------
 # Settings here are persisted (server.pzconfig) and applied to the PZ
-# subprocess. These map to the base-image env / start-server.sh args; we do
-# NOT reimplement PZ's own INI. Restart PZ to apply.
+# subprocess. `_ENV_NAMES` app + `_config_env` + `cli_args`, app-level `PZ_*`;
+# app writes known PZ `*.ini` keys (`pz_config.write_server_ini`,
+# `_ensure_server_ini`, `INI_KEYS`); `_start_attempts` pops `_ENV_NAMES`;
+# base `entry.sh` not run (`ENTRYPOINT []`). Restart PZ to apply.
 
 @login_required
 @permission_required('server.change_server_config', raise_exception=True)
@@ -226,7 +228,7 @@ def server_config(request):
         'available_ips': pz_config.list_network_ips(),
         'available_locales': pz_config.list_locales(),
         'available_presets': pz_config.list_server_presets(),
-        'autostart': pz_config.app_flag('PZ_AUTOSTART', default=True),
+
         'restart_needed': True,
     })
 
@@ -237,8 +239,6 @@ def server_config(request):
 def server_config_update(request):
     from . import pz_config
     pz_config.save(request.POST)
-    # app-level autostart: NOT per-server-profile; persisted independently in DB
-    pz_config.set_app_flag('PZ_AUTOSTART', request.POST.get('PZ_AUTOSTART') in ('1', 'on', 'true', 'True'))
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
 
@@ -259,3 +259,30 @@ def server_config_ini_create(request):
     pz_config.select_server(safe)
     messages.success(request, _('Server profile created.'))
     return redirect(reverse('server:server-config') + '?servername=' + safe)
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def app_settings(request):
+    from . import pz_config
+    return render(request, 'server/app_settings.html', {
+        'app_sections': pz_config.APP_SECTIONS,
+        'app_cfg': pz_config.app_cfg(),
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def app_settings_update(request):
+    from . import pz_config
+    # app-level (NOT per-server-profile); persisted independently in DB
+    for _sec, fields in pz_config.APP_SECTIONS:
+        for f in fields:
+            name = f['name']
+            if f['kind'] == 'bool':
+                pz_config.set_app_flag(name, request.POST.get(name) in ('1', 'on', 'true', 'True'))
+            else:
+                pz_config.set_app_setting(name, (request.POST.get(name) or '').strip())
+    messages.success(request, _('Application settings saved.'))
+    return redirect(reverse('server:app-settings'))

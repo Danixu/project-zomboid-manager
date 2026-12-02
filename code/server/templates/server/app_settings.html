@@ -1,0 +1,30 @@
+{% extends "server/base.html" %}
+{% load i18n pz_filters %}
+{% block title %}{% trans "Application settings" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Application settings" %}{% endblock %}
+{% block content %}
+  <h1>{% trans "Application settings" %}</h1>
+  <p class="muted small">
+    {% trans "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration." %}
+  </p>
+  <form method="post" action="{% url 'server:app-settings-update' %}" class="stack">{% csrf_token %}
+    {% for section_title, fields in app_sections %}
+      <fieldset class="cfg-section">
+        <legend>{% trans section_title %}</legend>
+        {% for f in fields %}
+          {% if f.kind == 'bool' %}
+            <label class="cfg-field cfg-bool" title="{% trans f.help %}">
+              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if app_cfg|get_item:f.name == '1' or app_cfg|get_item:f.name == 'true' %}checked{% endif %} title="{% trans f.help %}"><span class="cfg-label">{% trans f.label %}</span></span>
+            </label>
+          {% else %}
+            <label class="cfg-field" title="{% trans f.help %}">
+              {% trans f.label %}
+              <input type="text" name="{{ f.name }}" value="{{ app_cfg|get_item:f.name }}" title="{% trans f.help %}">
+            </label>
+          {% endif %}
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+    <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
+  </form>
+{% endblock %}
