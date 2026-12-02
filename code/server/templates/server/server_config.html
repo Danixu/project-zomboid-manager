@@ -69,7 +69,15 @@
                     {% endif %}
                   </select></span>
                 {% else %}
-                  <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                  {% if f.name == 'ADMINPASSWORD' or f.name == 'PASSWORD' or f.name == 'RCONPASSWORD' %}
+                    {# secret fields: masked + eye toggle #}
+                    <span class="pwd-wrap">
+                      <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                      <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    </span>
+                  {% else %}
+                    <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                  {% endif %}
                 {% endif %}
               {% endif %}
             {% endif %}

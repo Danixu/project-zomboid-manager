@@ -750,3 +750,6 @@ msgstr "Forzar la actualización de Steam del servidor al arrancar."
 
 msgid "Force a Steam client update on start."
 msgstr "Forzar una actualización del cliente Steam al arrancar."
+
+msgid "Show password"
+msgstr "Mostrar contraseña"
