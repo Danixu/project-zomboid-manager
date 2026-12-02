@@ -1,0 +1,55 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+
+{% block body_class %}page-rcon{% endblock %}
+
+{% block title %}{% trans "RCON Console" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "RCON Console" %}{% endblock %}
+
+{% block content %}
+  <div class="rcon-wrap" id="rcon-console"
+    data-exec-url="{% url 'server:rcon-exec' %}"
+    data-status-url="{% url 'server:rcon-status' %}"
+    data-i18n-running="{% trans 'Running'|escapejs %}"
+    data-i18n-stopped="{% trans 'Stopped'|escapejs %}"
+    data-i18n-starting="{% trans 'Starting'|escapejs %}"
+    data-i18n-connected="{% trans 'RCON connected'|escapejs %}"
+    data-i18n-disconnected="{% trans 'RCON not connected'|escapejs %}"
+    data-i18n-rcon-disabled="{% trans 'RCON disabled: no password set'|escapejs %}"
+    data-i18n-error="{% trans 'Error'|escapejs %}"
+    data-i18n-cleared="{% trans 'Console cleared.'|escapejs %}">
+
+    <div class="rcon-toolbar">
+      <span class="badge" id="rcon-pz-status"><span class="dot" aria-hidden="true"></span><span id="rcon-pz-status-label">…</span></span>
+      <span class="badge" id="rcon-status"><span class="dot" aria-hidden="true"></span><span id="rcon-status-label">…</span></span>
+      <span class="rcon-endpoint muted small" id="rcon-endpoint">{{ rcon.endpoint }}</span>
+      <span class="topbar-spacer"></span>
+      <button type="button" class="btn btn-ghost btn-sm" id="rcon-clear">{% trans "Clear" %}</button>
+    </div>
+
+    <p class="muted small rcon-hint">
+      {% blocktrans %}Direct RCON console to the Project Zomboid server (Source RCON). Type a server command (e.g. <code>players</code>, <code>save</code>, <code>servermsg "hi"</code>, <code>additem "name" "Item"</code>) and press Enter. Requires <strong>RCONPassword</strong> set and the server running. ↑/↓ for history.{% endblocktrans %}
+    </p>
+
+    {% if not rcon.rcon_enabled %}
+      <p class="form-errors rcon-warn">{% trans "RCON appears disabled: no RCON password configured. Set <strong>RCON password</strong> in Server settings and restart the server." %}</p>
+    {% endif %}
+
+    <div class="rcon-output-wrap">
+      <pre id="rcon-output" class="rcon-output" aria-live="polite" aria-label="{% trans 'RCON output' %}"></pre>
+    </div>
+
+    <form class="rcon-input-row" id="rcon-form" autocomplete="off">
+      {% csrf_token %}
+      <span class="rcon-prompt" aria-hidden="true">pz&gt;</span>
+      <input type="text" id="rcon-command" name="command"
+             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             placeholder="{% trans 'Enter a Project Zomboid server command…' %}"
+             aria-label="{% trans 'RCON command' %}">
+      <button type="submit" class="btn btn-primary" id="rcon-send">{% trans "Send" %}</button>
+    </form>
+  </div>
+
+  <script src="{% static 'server/js/rcon.js' %}"></script>
+{% endblock %}

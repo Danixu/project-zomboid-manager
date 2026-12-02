@@ -37,6 +37,12 @@
         <span class="nav-ico" aria-hidden="true">≣</span> {% trans "Server Logs" %}
       </a>
       {% endif %}
+      {% if perms.server.use_rcon %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'rcon' %}is-active{% endif %}"
+         href="{% url 'server:rcon' %}">
+        <span class="nav-ico" aria-hidden="true">⌨</span> {% trans "RCON Console" %}
+      </a>
+      {% endif %}
     </nav>
 
     {# SECONDARY section: Django app administration (NOT PZ server users). #}

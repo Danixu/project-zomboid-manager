@@ -46,6 +46,10 @@ urlpatterns = [
     # System performance metrics (CPU/RAM/disk/network; JSON).
     path('server-metrics/', views.system_metrics, name='system-metrics'),
     path('server-metrics/history/', views.system_metrics_history, name='system-metrics-history'),
+    # RCON console (special permission server.use_rcon).
+    path('rcon/', views.rcon_console, name='rcon'),
+    path('rcon/status/', views.rcon_status, name='rcon-status'),
+    path('rcon/exec/', views.rcon_exec, name='rcon-exec'),
     # Project Zomboid process control (POST-only, CSRF, login-required).
     path('server/start/', views.pz_start, name='pz-start'),
     path('server/stop/', views.pz_stop, name='pz-stop'),

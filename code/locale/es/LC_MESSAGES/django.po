@@ -892,3 +892,55 @@ msgstr "Red"
 
 msgid "Network throughput, last hour"
 msgstr "Tráfico de red, última hora"
+
+# --- RCON console (server/rcon.html) ---
+msgid "RCON Console"
+msgstr "Consola RCON"
+
+msgid "RCON connected"
+msgstr "RCON conectado"
+
+msgid "RCON not connected"
+msgstr "RCON no conectado"
+
+msgid "RCON disabled: no password set"
+msgstr "RCON deshabilitado: sin contraseña"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Console cleared."
+msgstr "Consola limpiada."
+
+msgid "Clear"
+msgstr "Limpiar"
+
+msgid "Send"
+msgstr "Enviar"
+
+msgid "RCON output"
+msgstr "Salida RCON"
+
+msgid "Enter a Project Zomboid server command…"
+msgstr "Introduce un comando de servidor de Project Zomboid…"
+
+msgid "RCON command"
+msgstr "Comando RCON"
+
+msgid "Direct RCON console to the Project Zomboid server (Source RCON). Type a server command (e.g. <code>players</code>, <code>save</code>, <code>servermsg \"hi\"</code>, <code>additem \"name\" \"Item\"</code>) and press Enter. Requires <strong>RCONPassword</strong> set and the server running. ↑/↓ for history."
+msgstr "Consola RCON directa al servidor de Project Zomboid (Source RCON). Escribe un comando de servidor (p. ej. <code>players</code>, <code>save</code>, <code>servermsg \"hola\"</code>, <code>additem \"nombre\" \"Item\"</code>) y pulsa Enter. Requiere <strong>RCONPassword</strong> configurado y el servidor en marcha. ↑/↓ para el historial."
+
+msgid "RCON appears disabled: no RCON password configured. Set <strong>RCON password</strong> in Server settings and restart the server."
+msgstr "RCON parece deshabilitado: no hay contraseña RCON configurada. Establece la <strong>contraseña RCON</strong> en Ajustes del servidor y reinicia el servidor."
+
+msgid "Empty command."
+msgstr "Comando vacío."
+
+msgid "Command too long."
+msgstr "Comando demasiado largo."
+
+msgid "Project Zomboid server is not running."
+msgstr "El servidor de Project Zomboid no está en marcha."
+
+msgid "RCON is not enabled: set an RCON password in the server config."
+msgstr "RCON no está habilitado: establece una contraseña RCON en la configuración del servidor."

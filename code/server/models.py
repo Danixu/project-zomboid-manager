@@ -35,6 +35,7 @@ class UserProfile(models.Model):
             ('change_server_status', 'Can change server status'),
             ('view_server_logs', 'Can view server logs'),
             ('change_server_config', 'Can change server config'),
+            ('use_rcon', 'Can use RCON console'),
         ]
 
 

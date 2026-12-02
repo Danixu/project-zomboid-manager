@@ -515,3 +515,46 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .spark-tx.spark-dot { fill: var(--warn); }
 
 .metrics-foot { margin: 1rem 0 0; }
+
+/* ===================== RCON console page ============================= */
+/* Full-height, like the logs page. */
+body.page-rcon .content {
+  display: flex; flex-direction: column; flex: 1 1 auto;
+  max-width: none; width: 100%; min-height: 0;
+}
+body.page-rcon .rcon-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 1rem 0; }
+body.page-rcon .rcon-hint { margin-top: .4rem; }
+body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: .02rem .3rem; }
+
+.rcon-toolbar { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.rcon-toolbar .topbar-spacer { margin-left: auto; }
+.btn-sm { padding: .3rem .6rem; font-size: .8rem; }
+.rcon-endpoint { font-family: var(--mono); }
+.rcon-warn { margin-top: .6rem; }
+
+.rcon-output-wrap { flex: 1 1 auto; min-height: 8rem; margin: .75rem 0; display: flex; }
+.rcon-output {
+  flex: 1 1 auto; width: 100%; height: 100%; margin: 0; overflow: auto;
+  background: var(--bg); color: var(--text); border: 2px solid var(--border);
+  border-radius: var(--radius-lg); padding: .85rem 1rem;
+  font-family: var(--mono); font-size: .84rem; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+}
+.rcon-line { display: block; }
+.rcon-block { display: block; white-space: pre-wrap; }
+.rcon-cmd { color: var(--accent-2); font-weight: 600; margin-top: .35rem; }
+.rcon-response { color: var(--text); }
+.rcon-error { color: var(--danger-2); }
+.rcon-muted { color: var(--text-dim); }
+
+.rcon-input-row {
+  display: flex; align-items: stretch; gap: .5rem;
+  border-top: 1px solid var(--border); padding-top: .75rem;
+}
+.rcon-prompt {
+  font-family: var(--mono); font-weight: 700; color: var(--accent-2);
+  align-self: center; padding: 0 .1rem; user-select: none;
+}
+.rcon-input-row input[type="text"] { flex: 1 1 auto; font-family: var(--mono); }
+.rcon-input-row .btn { flex: 0 0 auto; }

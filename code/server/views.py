@@ -405,3 +405,88 @@ def system_metrics_history(request):
         'container': metrics.in_container(),
         'series': series,
     })
+
+
+# --- RCON console ------------------------------------------------------
+# Special permission `server.use_rcon`. Speaks Source RCON to the local PZ
+# server (server.rcon). RCON password is NEVER sent to the client.
+
+RCON_PERM = 'server.use_rcon'
+RCON_MAX_COMMAND_LEN = 2048
+
+
+@login_required
+@permission_required(RCON_PERM, raise_exception=True)
+def rcon_console(request):
+    """RCON console page (full-height, like Server Logs)."""
+    from . import rcon_config
+
+    try:
+        cfg = rcon_config.resolve_rcon_config().safe_dict()
+    except Exception:  # noqa: BLE001
+        cfg = {'host': '127.0.0.1', 'port': 27015, 'endpoint': '127.0.0.1:27015', 'rcon_enabled': False}
+    return render(request, 'server/rcon.html', {'rcon': cfg})
+
+
+@login_required
+@permission_required(RCON_PERM, raise_exception=True)
+def rcon_status(request):
+    """Live RCON/PZ status. GET. Never returns the password."""
+    from . import pz_server, rcon_config
+
+    cfg = rcon_config.resolve_rcon_config()
+    data = cfg.safe_dict()
+    data['pz_running'] = pz_server.is_running()
+    data['pz_starting'] = pz_server.is_starting()
+
+    # Probe an actual RCON login when PZ is up + RCON configured.
+    data['connected'] = False
+    data['error'] = None
+    if data['pz_running'] and cfg.rcon_enabled:
+        try:
+            from . import rcon
+
+            with rcon.RconClient(cfg.host, cfg.port, cfg.password, timeout=cfg.timeout) as client:
+                client.authenticate()
+            data['connected'] = True
+        except Exception as exc:  # noqa: BLE001
+            data['error'] = str(exc)
+    return JsonResponse(data)
+
+
+@login_required
+@permission_required(RCON_PERM, raise_exception=True)
+@require_POST
+def rcon_exec(request):
+    """Run one RCON command. POST (CSRF) + `server.use_rcon`. JSON result.
+
+    `command` -> `{ok, command, output}` or `{ok:false, error}`. The RCON
+    password is never exposed. Only a single command line is sent.
+    """
+    from . import pz_server, rcon, rcon_config
+
+    command = (request.POST.get('command') or '').replace('\x00', '').strip()
+    if not command:
+        return JsonResponse({'ok': False, 'error': _('Empty command.')}, status=400)
+    if len(command) > RCON_MAX_COMMAND_LEN:
+        return JsonResponse({'ok': False, 'error': _('Command too long.')}, status=400)
+
+    cfg = rcon_config.resolve_rcon_config()
+    if not pz_server.is_running():
+        return JsonResponse({'ok': False, 'error': _('Project Zomboid server is not running.')}, status=409)
+    if not cfg.rcon_enabled:
+        return JsonResponse(
+            {'ok': False, 'error': _('RCON is not enabled: set an RCON password in the server config.')},
+            status=400,
+        )
+
+    try:
+        output = rcon.rcon_execute(cfg.host, cfg.port, cfg.password, command, timeout=cfg.timeout)
+    except rcon.RconAuthError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=401)
+    except rcon.RconError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+    except Exception as exc:  # noqa: BLE001
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=500)
+
+    return JsonResponse({'ok': True, 'command': command, 'output': output})

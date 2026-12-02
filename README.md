@@ -61,6 +61,12 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   parse `pz-server.log` (`version=X.Y.Z`, `versionNumber=`, `key='version'
   value='…'`, `ZNet … version`, Build 41 `41.78.x` / Build 42 `42.x`); **never
   mistakes `java.*`/`os.version`, `version:` OS, `fmod`, `version=7`**.
+- **RCON console** `/rcon/` (menu **RCON Console**; special permission
+  **`server.use_rcon`**, not granted by default): full-height terminal to run
+  Project Zomboid server commands directly over **Source RCON** (`RCONPort`,
+  `RCONPassword`, localhost; `PZ_RCON_HOST/PORT/PASSWORD/TIMEOUT`). RCON
+  password is server-side only, never sent to clients. See `server/rcon.py`,
+  `server/rcon_config.py`. **Requires `migrate`** (new `use_rcon` permission).
 - **Users & groups** `/users/` (no Django admin): CRUD `auth.User`, **groups**,
   assign members, `is_active`/`is_staff`/`is_superuser`, `set_password`, **two
   tabs**, **multi-select delete**, **popups** (`<dialog>`), **icon buttons**,
@@ -236,6 +242,28 @@ sum), `statvfs`, `os.getloadavg`. Disk path `/`, `PZ_METRICS_DISK_PATH`.
 CPU%/network rates need two samples; first sample after start is 0.
 
 ---
+
+## RCON console
+
+`/rcon/` full-height console; menu **RCON Console**; `@login_required` +
+**`server.use_rcon`** (custom permission, migration `0010`, not granted by
+default — assign it to a user/group). **Source RCON** (`server.rcon`,
+stdlib sockets; tolerates PZ's split-auth/extra-packet quirks, multi-part
+responses, timeouts, auth-fail `id=-1`) to the local PZ `RCONServer`.
+
+Settings (`server/rcon_config.py`, env wins): `RCONPort` + `RCONPassword`
+from the selected PZ ini / app `RCONPASSWORD`, **RCON disabled when
+`RCONPassword` empty**; `IP`→loopback default; `PZ_RCON_HOST` (def
+`127.0.0.1`), `PZ_RCON_PORT` (def ini/`27015`), `PZ_RCON_PASSWORD`,
+`PZ_RCON_TIMEOUT`. **Password never exposed** (API returns safe fields only).
+
+- `POST /rcon/exec/` (CSRF + perm) `command` → `{ok,command,output}` /
+  `{ok:false,error}` (empty→400, not running→409, RCON off→400,
+  auth→401, RCON error→502); single line, NUL-stripped, length-capped.
+- `GET /rcon/status/` → `{host,port,endpoint,rcon_enabled,pz_running,
+  pz_starting,connected,error}` (no secrets).
+- UI: status badges (PZ + RCON), scrollback `textContent`, history ↑/↓,
+  clear, live status; i18n; `body.page-rcon` full-height like logs.
 
 ## Server logs
 

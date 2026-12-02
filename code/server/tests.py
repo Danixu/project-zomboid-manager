@@ -323,3 +323,236 @@ class CgroupV1Tests(TestCase):
         self.assertEqual(mem.total_bytes, 8 * 1024**3)
         self.assertEqual(mem.used_bytes, 1048576)
         self.assertEqual(mem.source, 'cgroup')
+
+
+# ---------------------------------------------------------------------------
+# RCON
+# ---------------------------------------------------------------------------
+
+from . import rcon, rcon_config  # noqa: E402
+
+
+class SourceRconProtocolTests(TestCase):
+    """Source RCON wire protocol against a live in-process mock server."""
+
+    def _start_mock(self, password='secret', response=None):
+        import socket, threading
+
+        def recv_exactly(conn, n):
+            b = bytearray()
+            while len(b) < n:
+                c = conn.recv(n - len(b))
+                if not c:
+                    raise ConnectionError
+                b.extend(c)
+            return bytes(b)
+
+        def recv_pkt(conn):
+            import struct as _s
+            (size,) = _s.unpack('<i', recv_exactly(conn, 4))
+            data = recv_exactly(conn, size)
+            pid, pt = _s.unpack('<ii', data[:8])
+            return pid, pt, data[8:].rstrip(b'\x00').decode('utf-8', 'replace')
+
+        def send_pkt(conn, pid, pt, body=''):
+            import struct as _s
+            payload = _s.pack('<ii', pid, pt) + body.encode() + b'\x00\x00'
+            conn.sendall(_s.pack('<i', len(payload)) + payload)
+
+        received = []
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(('127.0.0.1', 0)); srv.listen(5)
+        port = srv.getsockname()[1]
+
+        def handle(conn):
+            authed = False
+            try:
+                while True:
+                    try:
+                        pid, pt, body = recv_pkt(conn)
+                    except (ConnectionError, OSError):
+                        break
+                    if pt == rcon.SERVERDATA_AUTH:
+                        if body == password:
+                            authed = True
+                            send_pkt(conn, pid, rcon.SERVERDATA_RESPONSE_VALUE, '')
+                            send_pkt(conn, pid, rcon.SERVERDATA_AUTH_RESPONSE, '')
+                        else:
+                            send_pkt(conn, pid, rcon.SERVERDATA_RESPONSE_VALUE, '')
+                            send_pkt(conn, rcon.AUTH_FAILED_ID, rcon.SERVERDATA_AUTH_RESPONSE, '')
+                    elif pt == rcon.SERVERDATA_EXECCOMMAND and authed:
+                        received.append(body)
+                        send_pkt(conn, pid, rcon.SERVERDATA_RESPONSE_VALUE, (response if response is not None else 'ok: ' + body))
+            finally:
+                conn.close()
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                threading.Thread(target=handle, args=(conn,), daemon=True).start()
+
+        threading.Thread(target=serve, daemon=True).start()
+        self.addCleanup(srv.close)
+        return port, received
+
+    def test_exec_roundtrip(self):
+        port, received = self._start_mock()
+        out = rcon.rcon_execute('127.0.0.1', port, 'secret', '  players  ', timeout=2)
+        self.assertEqual(out, 'ok: players')
+        self.assertEqual(received, ['players'])
+
+    def test_bad_password_raises_auth_error(self):
+        port, _ = self._start_mock(password='secret')
+        with self.assertRaises(rcon.RconAuthError):
+            rcon.rcon_execute('127.0.0.1', port, 'nope', 'players', timeout=2)
+
+    def test_empty_password_raises_auth_error(self):
+        port, _ = self._start_mock()
+        with self.assertRaises(rcon.RconAuthError):
+            rcon.rcon_execute('127.0.0.1', port, '', 'players', timeout=2)
+
+    def test_connection_refused_raises_rcon_error(self):
+        with self.assertRaises(rcon.RconError):
+            rcon.rcon_execute('127.0.0.1', 1, 'x', 'players', timeout=1)
+
+    def test_empty_command_rejected(self):
+        port, _ = self._start_mock()
+        with rcon.RconClient('127.0.0.1', port, 'secret', timeout=2) as c:
+            c.authenticate()
+            with self.assertRaises(rcon.RconError):
+                c.command('   ')
+
+    def test_nul_stripped_from_command(self):
+        port, received = self._start_mock()
+        rcon.rcon_execute('127.0.0.1', port, 'secret', 'save\x00evil', timeout=2)
+        self.assertEqual(received, ['saveevil'])
+
+
+class RconConfigTests(TestCase):
+    def test_defaults_localhost_27015(self):
+        with mock.patch.object(rcon_config.pz_config, 'read_server_ini', return_value={}), \
+             mock.patch.object(rcon_config.pz_config, 'load', return_value={}):
+            cfg = rcon_config.resolve_rcon_config()
+        self.assertEqual(cfg.host, '127.0.0.1')
+        self.assertEqual(cfg.port, 27015)
+        self.assertFalse(cfg.rcon_enabled)
+        self.assertEqual(cfg.endpoint, '127.0.0.1:27015')
+
+    def test_reads_ini_rconport_password_and_ip(self):
+        ini = {'RCONPort': '27999', 'RCONPassword': 'pw', 'IP': '192.168.1.5'}
+        with mock.patch.object(rcon_config.pz_config, 'read_server_ini', return_value=ini), \
+             mock.patch.object(rcon_config.pz_config, 'load', return_value={}):
+            cfg = rcon_config.resolve_rcon_config()
+        self.assertEqual(cfg.port, 27999)
+        self.assertEqual(cfg.password, 'pw')
+        self.assertEqual(cfg.host, '192.168.1.5')
+        self.assertTrue(cfg.rcon_enabled)
+
+    def test_wildcard_ip_uses_loopback(self):
+        with mock.patch.object(rcon_config.pz_config, 'read_server_ini', return_value={'IP': '0.0.0.0'}), \
+             mock.patch.object(rcon_config.pz_config, 'load', return_value={}):
+            self.assertEqual(rcon_config.resolve_rcon_config().host, '127.0.0.1')
+
+    def test_env_overrides(self):
+        env = {'PZ_RCON_HOST': '10.0.0.1', 'PZ_RCON_PORT': '1111', 'PZ_RCON_PASSWORD': 'secret'}
+        with mock.patch.dict('os.environ', env), \
+             mock.patch.object(rcon_config.pz_config, 'read_server_ini', return_value={}), \
+             mock.patch.object(rcon_config.pz_config, 'load', return_value={}):
+            cfg = rcon_config.resolve_rcon_config()
+        self.assertEqual((cfg.host, cfg.port, cfg.password), ('10.0.0.1', 1111, 'secret'))
+
+    def test_safe_dict_has_no_password(self):
+        cfg = rcon_config.RconConfig(host='h', port=1, password='topsecret', timeout=1.0)
+        d = cfg.safe_dict()
+        self.assertNotIn('password', d)
+        self.assertNotIn('topsecret', str(d))
+
+
+class RconViewTests(TestCase):
+    def _perm_user(self, username):
+        u = get_user_model().objects.create_user(username=username, password='x')
+        u.user_permissions.add(Permission.objects.get(codename='use_rcon'))
+        return u
+
+    def _cfg(self):
+        return rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
+
+    def test_page_requires_permission(self):
+        self.client.force_login(get_user_model().objects.create_user(username='norcon', password='x'))
+        self.assertEqual(self.client.get(reverse('server:rcon')).status_code, 403)
+
+    def test_page_renders_for_permitted_user(self):
+        self.client.force_login(self._perm_user('rconuser'))
+        res = self.client.get(reverse('server:rcon'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'rcon-console')
+        self.assertContains(res, 'server/js/rcon.js')
+
+    def test_exec_requires_permission(self):
+        self.client.force_login(get_user_model().objects.create_user(username='norcon2', password='x'))
+        res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 403)
+
+    def test_exec_requires_post(self):
+        self.client.force_login(self._perm_user('rconuser2'))
+        self.assertEqual(self.client.get(reverse('server:rcon-exec')).status_code, 405)
+
+    def test_exec_runs_command(self):
+        self.client.force_login(self._perm_user('rconuser3'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()), \
+             mock.patch('server.rcon.rcon_execute', return_value='Players connected (0):') as ex:
+            res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 200)
+        d = res.json()
+        self.assertTrue(d['ok']); self.assertEqual(d['output'], 'Players connected (0):'); self.assertEqual(d['command'], 'players')
+        ex.assert_called_once()
+        # never returns the password
+        self.assertNotIn('pw', str(d))
+
+    def test_exec_empty_command_400(self):
+        self.client.force_login(self._perm_user('rconuser4'))
+        res = self.client.post(reverse('server:rcon-exec'), {'command': '   '})
+        self.assertEqual(res.status_code, 400)
+
+    def test_exec_pz_not_running_409(self):
+        self.client.force_login(self._perm_user('rconuser5'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()):
+            res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 409)
+
+    def test_exec_rcon_disabled_400(self):
+        self.client.force_login(self._perm_user('rconuser6'))
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='', timeout=1.0)
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg):
+            res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 400)
+
+    def test_exec_auth_error_401(self):
+        self.client.force_login(self._perm_user('rconuser7'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()), \
+             mock.patch('server.rcon.rcon_execute', side_effect=rcon.RconAuthError('bad password')):
+            res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 401)
+
+    def test_exec_rcon_error_502(self):
+        self.client.force_login(self._perm_user('rconuser8'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()), \
+             mock.patch('server.rcon.rcon_execute', side_effect=rcon.RconError('conn refused')):
+            res = self.client.post(reverse('server:rcon-exec'), {'command': 'players'})
+        self.assertEqual(res.status_code, 502)
+
+    def test_status_no_password_leak(self):
+        self.client.force_login(self._perm_user('rconuser9'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()):
+            d = self.client.get(reverse('server:rcon-status')).json()
+        self.assertNotIn('password', d); self.assertNotIn('pw', str(d)); self.assertFalse(d['connected'])
