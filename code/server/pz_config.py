@@ -59,7 +59,7 @@ SECTIONS: list[tuple[str, list[dict]]] = [
     ]),
     ('Data & misc', [
         {'name': 'CACHEDIR', 'label': 'Cache dir', 'kind': 'text', 'help': 'Data folder; persist!'},
-        {'name': 'LANG', 'label': 'Language', 'kind': 'text', 'help': 'e.g. en_US.UTF-8, es_ES.UTF-8.'},
+        {'name': 'LANG', 'label': 'Language', 'kind': 'locale', 'help': 'Server language. Only locales generated in this image can be used.'},
         {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool'},
         {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool'},
         {'name': 'FORCESTEAMCLIENTSOUPDATE', 'label': 'Force steamclient update', 'kind': 'bool'},
@@ -525,3 +525,28 @@ def _factory_ini_example() -> dict[str, str]:
         if data:
             return data
     return {}
+
+
+def list_locales() -> list[str]:
+    """Locales generated in this image/container, for the language combobox.
+
+    Runs `locale -a`, normalizes `xx_YY.utf8` -> `xx_YY.UTF-8`, always
+    includes `en_US.UTF-8`, drops bare `C`/`POSIX`. Empty -> just en_US.
+    """
+    import shutil
+    import subprocess
+    locales: set[str] = {'en_US.UTF-8'}
+    exe = shutil.which('locale')
+    if exe:
+        try:
+            out = subprocess.run([exe, '-a'], capture_output=True, text=True, timeout=5, check=False).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ''
+        for name in out.splitlines():
+            name = name.strip()
+            if not name or name in ('C', 'POSIX', 'C.utf8'):
+                continue
+            if name.endswith('.utf8'):
+                name = name[:-5] + '.UTF-8'
+            locales.add(name)
+    return sorted(locales)

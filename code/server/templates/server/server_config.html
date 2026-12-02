@@ -48,7 +48,14 @@
                   </button>
                 </span>
               {% else %}
-                {% if f.name == 'PUBLICDESCRIPTION' %}
+                {% if f.name == 'LANG' %}
+                  <select name="LANG" id="lang-combo">
+                    {% for loc in available_locales %}
+                      <option value="{{ loc }}" {% if cfg|get_item:'LANG' == loc %}selected{% endif %}>{{ loc }}</option>
+                    {% endfor %}
+                    {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locales %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endif %}{% endwith %}
+                  </select>
+                {% elif f.name == 'PUBLICDESCRIPTION' %}
                   <textarea class="cfg-textarea" name="{{ f.name }}" rows="3">{{ cfg|get_item:f.name }}</textarea>
                 {% elif f.name == 'IP' %}
                   {# combobox: choose a network interface; '' / all interfaces = listen on all #}
