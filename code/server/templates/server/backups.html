@@ -1,0 +1,81 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Backups" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Backups" %}{% endblock %}
+
+{% block content %}
+  <section class="card backups-page">
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'disk' %}</span> {% trans "Project Zomboid backups" %}</h1>
+        <p class="muted small">
+          {% blocktrans %}Automatic ZIP backups created by Project Zomboid. Restoring replaces the current <code>options.ini</code>, database, server config and saves.{% endblocktrans %}
+          <code class="log-path">{{ backups_root }}</code>
+        </p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'server:backups' %}"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
+    </header>
+
+    {% if server_busy %}
+      <ul class="messages"><li class="warning">{% trans "Stop the Project Zomboid server before restoring a backup. You can still download backups while it is running." %}</li></ul>
+    {% endif %}
+    {% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
+
+    {% if backups %}
+      <div class="table-wrap">
+        <table class="table backups-table">
+          <thead><tr>
+            <th>{% trans "Type" %}</th>
+            <th>{% trans "Backup" %}</th>
+            <th>{% trans "Created" %}</th>
+            <th>{% trans "Size" %}</th>
+            <th>{% trans "Contents" %}</th>
+            <th class="row-actions-td">{% trans "Actions" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for item in backups %}
+              <tr>
+                <td><span class="mod-type">{% if item.kind == 'startup' %}{% trans "Startup" %}{% else %}{% trans "Version" %}{% endif %}</span></td>
+                <td><code>{{ item.name }}</code></td>
+                <td class="muted small">{{ item.updated }}</td>
+                <td>{{ item.size|filesizeformat }}</td>
+                <td class="backup-contents">
+                  {% if item.has_db %}<span class="badge">{% trans "Database" %}</span>{% endif %}
+                  {% if item.has_server %}<span class="badge">{% trans "Server" %}</span>{% endif %}
+                  {% if item.has_saves %}<span class="badge">{% trans "Saves" %}</span>{% endif %}
+                  <span class="muted small">{{ item.files }} {% trans "files" %}</span>
+                </td>
+                <td class="row-actions-td">
+                  <div class="row-actions">
+                    <a class="btn btn-ghost btn-sm" href="{% url 'server:backups-download' item.kind item.name %}">{% trans "Download" %}</a>
+                    <form method="post" action="{% url 'server:backups-restore' item.kind item.name %}"
+                          data-confirm="{% trans 'Restore this backup? The current world, database and server config will be replaced.' %}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-danger btn-sm" {% if server_busy %}disabled{% endif %}>{% trans "Restore" %}</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">{% trans "No backups found. Project Zomboid creates them on server start/version changes according to its backup settings." %}</p>
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    (function () {
+      document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+          if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+        });
+      });
+    })();
+  </script>
+{% endblock %}

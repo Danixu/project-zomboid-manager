@@ -112,21 +112,59 @@ def pz_restart(request):
     return _redirect_after(request)
 
 
+_LOG_SOURCE_LABELS = {
+    'console': _('Manager log'),
+    'debug': _('Diagnostics'),
+    'admin': _('Admin actions'),
+    'chat': _('Chat'),
+    'cmd': _('Client commands'),
+    'client_actions': _('Client actions'),
+    'perk': _('Perks'),
+    'pvp': _('PvP'),
+}
+
+
+def _log_sources():
+    from . import pz_logs
+
+    sources = []
+    for item in pz_logs.list_sources():
+        item = dict(item)
+        item['label'] = _LOG_SOURCE_LABELS.get(item['key'], item['key'])
+        sources.append(item)
+    return sources
+
+
+def _read_log_source(source: str, lines: int):
+    from . import pz_logs
+
+    try:
+        path = pz_logs.source_file(source)
+        total, log_lines = pz_logs.read_tail(source, lines)
+        return path, total, log_lines
+    except pz_logs.LogSourceError:
+        return None, 0, []
+
+
 @login_required
 @permission_required('server.view_server_logs', raise_exception=False)
 def pz_logs(request):
-    """Show the tail of the PZ subprocess log (run/pz-server.log).
+    """Show the tail of a PZ log source.
 
-    ``?lines=N`` selects how many trailing lines to start with (default 50).
+    ``?source=console|debug|admin|...`` selects the logger (default manager
+    console log). ``?lines=N`` selects how many trailing lines to start with.
     The page polls ``pz_logs_feed`` for live updates and can load more.
     """
+    from . import pz_logs
+
+    source = pz_logs.normalize_source(request.GET.get('source'))
     try:
         lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
     except (TypeError, ValueError):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    total, log_lines = pz_server.read_log_tail(lines)
+    path, total, log_lines = _read_log_source(source, lines)
     context = {
         'log_lines': log_lines,
         'lines': lines,
@@ -136,7 +174,9 @@ def pz_logs(request):
         'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
         'step': pz_server.LOG_STEP,
         'max_lines': pz_server.MAX_LOG_LINES,
-        'log_path': str(pz_server.log_file()),
+        'log_path': str(path) if path else '',
+        'source': source,
+        'sources': _log_sources(),
     }
     return render(request, 'server/logs.html', context)
 
@@ -144,12 +184,17 @@ def pz_logs(request):
 @login_required
 @permission_required('server.view_server_logs', raise_exception=True)
 def pz_logs_download(request):
-    """Download the raw PZ subprocess log as a file."""
-    path = pz_server.log_file()
-    if not path.is_file():
+    """Download the raw selected PZ log as a file."""
+    from . import pz_logs
+
+    source = pz_logs.normalize_source(request.GET.get('source'))
+    try:
+        path = pz_logs.source_file(source)
+        handle = open(path, 'rb')
+    except (pz_logs.LogSourceError, OSError):
         raise Http404(_('No log file yet.'))
     return FileResponse(
-        open(path, 'rb'), as_attachment=True, filename='pz-server.log',
+        handle, as_attachment=True, filename=path.name,
     )
 
 
@@ -160,20 +205,25 @@ def pz_logs_feed(request):
 
     GET + login (same clamping as `pz_logs`). Returns the last N lines.
     """
+    from . import pz_logs
+
+    source = pz_logs.normalize_source(request.GET.get('source'))
     try:
         lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
     except (TypeError, ValueError):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    total, log_lines = pz_server.read_log_tail(lines)
+    path, total, log_lines = _read_log_source(source, lines)
     return JsonResponse({
         'lines': log_lines,
         'total': total,
         'shown': len(log_lines),
         'has_more': total > lines,
         'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
-        'log_path': str(pz_server.log_file()),
+        'log_path': str(path) if path else '',
+        'source': source,
+        'available': path is not None,
         'pz_running': pz_server.is_running(),
         'pz_version': pz_server.get_pz_version(),
     })
@@ -729,6 +779,279 @@ def pz_user_action(request):
         'transport': result['transport'], 'confirmed': result['confirmed'],
         'users': users, 'bans': bans, 'lock': lock,
     })
+
+
+# --- PZ live statistics (RCON stats) ------------------------------------
+
+PZ_STATUS_PERM = 'server.view_server_status'
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_status(request):
+    """Live Project Zomboid metrics and runtime controls."""
+    return render(request, 'server/pz_status.html', {
+        'pz_version': pz_server.get_pz_version(),
+        'can_config': request.user.has_perm('server.change_server_config'),
+    })
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_status_data(request):
+    """JSON snapshot of PZ's native RCON statistics."""
+    from . import pz_stats
+
+    payload = pz_stats.collect_summary(include_worldgen=True)
+    if not payload.get('ok'):
+        if pz_server.is_starting():
+            payload['error'] = 'starting'
+        elif pz_server.is_stopping():
+            payload['error'] = 'stopping'
+    payload['running'] = pz_server.is_running()
+    payload['version'] = pz_server.get_pz_version()
+    return JsonResponse(payload)
+
+
+_PZ_SERIES_KEYS = (
+    'players', 'zombies', 'fps', 'mem', 'tx', 'rx', 'packet_loss',
+)
+
+
+def _downsample_pz(rows: list[dict], max_points: int) -> list[dict]:
+    total = len(rows)
+    if total <= max_points:
+        return rows
+    bucket = total / float(max_points)
+    out: list[dict] = []
+    for index in range(max_points):
+        start = int(index * bucket)
+        end = max(start + 1, int((index + 1) * bucket))
+        chunk = rows[start:end]
+        if not chunk:
+            continue
+        point = {'t': chunk[-1]['t']}
+        for key in _PZ_SERIES_KEYS:
+            values = [row[key] for row in chunk if row.get(key) is not None]
+            point[key] = round(sum(values) / len(values), 3) if values else None
+        out.append(point)
+    return out
+
+
+def _pz_series_stats(rows: list[dict]) -> dict:
+    stats = {}
+    for key in _PZ_SERIES_KEYS:
+        values = [row[key] for row in rows if row.get(key) is not None]
+        if not values:
+            stats[key] = None
+            continue
+        stats[key] = {
+            'min': round(min(values), 3),
+            'avg': round(sum(values) / len(values), 3),
+            'max': round(max(values), 3),
+        }
+    return stats
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_status_history(request):
+    """Time series for the PZ Status graphs."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from . import pz_users
+    from .models import PzMetricSample
+
+    try:
+        minutes = int(request.GET.get('minutes', 60))
+    except (TypeError, ValueError):
+        minutes = 60
+    minutes = max(1, min(minutes, 1440))
+    try:
+        points = int(request.GET.get('points', 180))
+    except (TypeError, ValueError):
+        points = 180
+    points = max(20, min(points, 1000))
+
+    servername = pz_server.active_server_name() or pz_users.selected_server_name()
+    since = timezone.now() - timedelta(minutes=minutes)
+    raw: list[dict] = []
+    try:
+        qs = PzMetricSample.objects.filter(timestamp__gte=since)
+        if servername:
+            qs = qs.filter(servername=servername)
+        raw = [
+            {
+                't': row.timestamp.timestamp(),
+                'players': row.players,
+                'zombies': row.zombies_total,
+                'fps': row.fps,
+                'mem': row.memory_used_mb,
+                'tx': row.net_tx_bps,
+                'rx': row.net_rx_bps,
+                'packet_loss': row.packet_loss,
+            }
+            for row in qs.order_by('timestamp').iterator()
+        ]
+    except Exception:  # noqa: BLE001 - table not migrated yet
+        raw = []
+    from . import pz_stats_sampler
+
+    return JsonResponse({
+        'minutes': minutes,
+        'servername': servername or '',
+        'interval_seconds': pz_stats_sampler.sample_interval(),
+        'series': _downsample_pz(raw, points),
+        'stats': _pz_series_stats(raw),
+        'samples': len(raw),
+        'points': points,
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def pz_status_options(request):
+    """PZ's effective runtime options (read-only, secrets masked)."""
+    from . import pz_stats
+
+    try:
+        options = pz_stats.effective_options()
+    except pz_stats.PzStatsError as exc:
+        return JsonResponse(
+            {'ok': False, 'error': exc.kind, 'message': str(exc)}, status=409
+        )
+
+    secret = re.compile(r'(password|token|secret|webhook)', re.IGNORECASE)
+    for option in options:
+        if secret.search(option['key']):
+            option['value'] = '••••••'
+    return JsonResponse({'ok': True, 'options': options})
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def pz_status_check_mods(request):
+    """Ask PZ to check Workshop mod updates (answer is written to logs/chat)."""
+    from . import pz_stats
+
+    try:
+        pz_stats.check_mods_update()
+    except pz_stats.PzStatsError as exc:
+        status = 409 if exc.kind in ('offline', 'disabled') else 502
+        return JsonResponse(
+            {'ok': False, 'error': exc.kind, 'message': str(exc)}, status=status
+        )
+    return JsonResponse({
+        'ok': True,
+        'message': _('Mod update check started. The result is written to the Chat/Diagnostics logs.'),
+    })
+
+
+# --- PZ moderation / anti-cheat ----------------------------------------
+
+@login_required
+@permission_required(PZU_PERM, raise_exception=True)
+def pz_moderation(request):
+    """Read-only moderation, anti-cheat history and help tickets."""
+    from . import pz_users
+
+    lock = pz_users.profile_lock()
+    servername = lock['active'] or lock['selected']
+    summary = tickets = bans = None
+    error = None
+    try:
+        summary = pz_users.moderation_summary(servername=servername)
+        tickets = pz_users.list_tickets(servername=servername)
+        bans = pz_users.list_bans(servername=servername)
+    except pz_users.PzDbError as exc:
+        error = str(exc)
+
+    if summary:
+        labels = {
+            'AdminLog': _('Admin note'),
+            'Kicked': _('Kicked'),
+            'Banned': _('Banned'),
+            'DupeItem': _('Duplicated item'),
+            'LuaChecksum': _('Lua checksum'),
+            'WarningPoint': _('Warning point'),
+            'UnauthorizedPacket': _('Unauthorized packet'),
+            'SuspiciousActivity': _('Suspicious activity'),
+        }
+        for event in summary['events']:
+            event['type_label'] = labels.get(event['type'], event['type'] or '—')
+    return render(request, 'server/pz_moderation.html', {
+        'lock': lock,
+        'servername': servername,
+        'summary': summary,
+        'tickets': tickets,
+        'bans': bans,
+        'error': error,
+    })
+
+
+# --- Backups ------------------------------------------------------------
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def backups_page(request):
+    """List PZ's automatic startup/version backups."""
+    from . import backups
+
+    error = None
+    try:
+        items = backups.list_backups()
+    except Exception:  # noqa: BLE001 - a broken backup dir must not break the page
+        logger.exception('Could not list backups')
+        items = []
+        error = _('Could not read the backup folder.')
+    return render(request, 'server/backups.html', {
+        'backups': items,
+        'error': error,
+        'backups_root': str(backups.backups_root()),
+        'server_busy': (
+            pz_server.is_running() or pz_server.is_starting()
+            or pz_server.is_stopping()
+        ),
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def backups_download(request, kind: str, name: str):
+    from . import backups
+
+    try:
+        path = backups.backup_path(kind, name)
+        handle = open(path, 'rb')
+    except (backups.BackupError, OSError):
+        raise Http404(_('Backup not found.'))
+    return FileResponse(
+        handle, as_attachment=True, filename=path.name,
+    )
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def backups_restore(request, kind: str, name: str):
+    from . import backups
+
+    try:
+        result = backups.restore_backup(kind, name)
+    except backups.BackupError as exc:
+        messages.error(request, str(exc))
+    else:
+        from django.utils.translation import gettext
+
+        messages.success(
+            request,
+            gettext('Backup restored (%(count)s files). Restart the server to load it.')
+            % {'count': result['restored']},
+        )
+    return redirect(reverse('server:backups'))
 
 
 # --- Steam Workshop search ------------------------------------------------

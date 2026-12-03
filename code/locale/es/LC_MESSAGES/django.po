@@ -1896,3 +1896,294 @@ msgstr "Info"
 
 msgid "Warning"
 msgstr "Advertencia"
+
+msgid "Active options"
+msgstr "Opciones activas"
+
+msgid "Active server options"
+msgstr "Opciones activas del servidor"
+
+msgid "Admin actions"
+msgstr "Acciones de administración"
+
+msgid "Admin note"
+msgstr "Nota de administrador"
+
+msgid "Amount"
+msgstr "Cantidad"
+
+msgid "Answer"
+msgstr "Respuesta"
+
+msgid "Answered tickets (%(count)s)"
+msgstr "Tickets respondidos (%(count)s)"
+
+msgid "Automatic ZIP backups created by Project Zomboid. Restoring replaces the current <code>options.ini</code>, database, server config and saves."
+msgstr "Copias ZIP automáticas creadas por Project Zomboid. Restaurar reemplaza el <code>options.ini</code>, la base de datos, la configuración del servidor y las partidas guardadas actuales."
+
+msgid "Backup"
+msgstr "Copia"
+
+msgid "Backup not found."
+msgstr "No se encontró la copia de seguridad."
+
+msgid "Backup restored (%(count)s files). Restart the server to load it."
+msgstr "Copia restaurada (%(count)s archivos). Reinicia el servidor para cargarla."
+
+msgid "Backups"
+msgstr "Copias de seguridad"
+
+msgid "Burned corpses today"
+msgstr "Cadáveres quemados hoy"
+
+msgid "By"
+msgstr "Por"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Check mod updates"
+msgstr "Comprobar actualizaciones de mods"
+
+msgid "Checking mods…"
+msgstr "Comprobando mods…"
+
+msgid "Client actions"
+msgstr "Acciones de clientes"
+
+msgid "Client commands"
+msgstr "Comandos de clientes"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Contents"
+msgstr "Contenido"
+
+msgid "Could not check mods."
+msgstr "No se pudieron comprobar los mods."
+
+msgid "Could not load PZ statistics."
+msgstr "No se pudieron cargar las estadísticas de PZ."
+
+msgid "Could not read the backup folder."
+msgstr "No se pudo leer la carpeta de copias de seguridad."
+
+msgid "Created"
+msgstr "Creada"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+msgid "Duplicated item"
+msgstr "Objeto duplicado"
+
+msgid "Filter options…"
+msgstr "Filtrar opciones…"
+
+msgid "Heap memory"
+msgstr "Memoria heap"
+
+msgid "Help tickets"
+msgstr "Tickets de ayuda"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "Kicked"
+msgstr "Expulsado"
+
+msgid "Kicks"
+msgstr "Expulsiones"
+
+msgid "Last event"
+msgstr "Último evento"
+
+msgid "Loaded cells"
+msgstr "Celdas cargadas"
+
+msgid "Log source"
+msgstr "Origen del registro"
+
+msgid "Lua checksum"
+msgstr "Checksum de Lua"
+
+msgid "Manager log"
+msgstr "Registro del gestor"
+
+msgid "Mod update check started. The result is written to the Chat/Diagnostics logs."
+msgstr "Comprobación de mods iniciada. El resultado se escribe en los registros de Chat/Diagnóstico."
+
+msgid "Moderation"
+msgstr "Moderación"
+
+msgid "Moderation & anti-cheat"
+msgstr "Moderación y anti-cheat"
+
+msgid "Moderation history"
+msgstr "Historial de moderación"
+
+msgid "Native RCON stats: players, zombies, world load, FPS, heap and network."
+msgstr "Estadísticas nativas por RCON: jugadores, zombis, carga del mundo, FPS, memoria y red."
+
+msgid "No backups found. Project Zomboid creates them on server start/version changes according to its backup settings."
+msgstr "No se encontraron copias de seguridad. Project Zomboid las crea al arrancar o al cambiar de versión según su configuración de copias."
+
+msgid "No moderation events."
+msgstr "No hay eventos de moderación."
+
+msgid "No options match the filter."
+msgstr "Ninguna opción coincide con el filtro."
+
+msgid "No pending tickets."
+msgstr "No hay tickets pendientes."
+
+msgid "No tickets."
+msgstr "No hay tickets."
+
+msgid "Option"
+msgstr "Opción"
+
+msgid "PZ Status"
+msgstr "Estado de PZ"
+
+msgid "Packet loss"
+msgstr "Pérdida de paquetes"
+
+msgid "Pending tickets"
+msgstr "Tickets pendientes"
+
+msgid "Perks"
+msgstr "Habilidades"
+
+msgid "Player deaths today"
+msgstr "Muertes de jugadores hoy"
+
+msgid "Players"
+msgstr "Jugadores"
+
+msgid "Players at risk"
+msgstr "Jugadores en riesgo"
+
+msgid "Project Zomboid backups"
+msgstr "Copias de seguridad de Project Zomboid"
+
+msgid "Project Zomboid live statistics"
+msgstr "Estadísticas en vivo de Project Zomboid"
+
+msgid "Project Zomboid log output, appended to"
+msgstr "Salida del registro de Project Zomboid, añadida a"
+
+msgid "PvP"
+msgstr "PvP"
+
+msgid "Read-only audit from PZ's <code>userlog</code> and <code>tickets</code> tables. Warning and suspicion points come from PZ's own anti-cheat/moderation entries."
+msgstr "Auditoría de solo lectura de las tablas <code>userlog</code> y <code>tickets</code> de PZ. Los puntos de advertencia y sospecha provienen de los registros de moderación/anti-cheat del propio PZ."
+
+msgid "Reason / detail"
+msgstr "Motivo / detalle"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Restore this backup? The current world, database and server config will be replaced."
+msgstr "¿Restaurar esta copia? Se reemplazarán el mundo, la base de datos y la configuración del servidor actuales."
+
+msgid "Runtime"
+msgstr "Entorno de ejecución"
+
+msgid "Sampling"
+msgstr "Muestreo"
+
+msgid "Saves"
+msgstr "Partidas"
+
+msgid "Server FPS"
+msgstr "FPS del servidor"
+
+msgid "Simulated zombies"
+msgstr "Zombis simulados"
+
+msgid "Stop the Project Zomboid server before restoring a backup. You can still download backups while it is running."
+msgstr "Detén el servidor de Project Zomboid antes de restaurar una copia. Aún puedes descargar copias mientras está en marcha."
+
+msgid "Suspicion"
+msgstr "Sospecha"
+
+msgid "Suspicion points"
+msgstr "Puntos de sospecha"
+
+msgid "Suspicious activity"
+msgstr "Actividad sospechosa"
+
+msgid "The selected profile is “%(selected)s” but the running server uses “%(active)s”. These numbers may belong to a different profile."
+msgstr "El perfil seleccionado es «%(selected)s», pero el servidor en marcha usa «%(active)s». Estas cifras pueden pertenecer a otro perfil."
+
+msgid "Unauthorized packet"
+msgstr "Paquete no autorizado"
+
+msgid "Unread"
+msgstr "Sin leer"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "Values currently loaded by Project Zomboid. Passwords, tokens and webhooks are hidden."
+msgstr "Valores cargados actualmente por Project Zomboid. Las contraseñas, tokens y webhooks están ocultos."
+
+msgid "Viewed"
+msgstr "Leído"
+
+msgid "Warning point"
+msgstr "Punto de advertencia"
+
+msgid "Warning points"
+msgstr "Puntos de advertencia"
+
+msgid "World generation"
+msgstr "Generación del mundo"
+
+msgid "Zombies"
+msgstr "Zombis"
+
+msgid "Zombies killed today"
+msgstr "Zombis eliminados hoy"
+
+msgid "Zombified today"
+msgstr "Jugadores zombificados hoy"
+
+msgid "animals"
+msgstr "animales"
+
+msgid "cells"
+msgstr "celdas"
+
+msgid "files"
+msgstr "archivos"
+
+msgid "loaded"
+msgstr "cargados"
+
+msgid "simulated"
+msgstr "simulados"
+
+msgid "Unknown backup type."
+msgstr "Tipo de copia de seguridad desconocido."
+
+msgid "Invalid backup name."
+msgstr "Nombre de copia de seguridad no válido."
+
+msgid "Invalid backup path."
+msgstr "Ruta de copia de seguridad no válida."
+
+msgid "Backup contains an unsafe path."
+msgstr "La copia contiene una ruta no segura."
+
+msgid "The backup ZIP is invalid."
+msgstr "El ZIP de la copia no es válido."
+
+msgid "Could not restore the backup."
+msgstr "No se pudo restaurar la copia de seguridad."

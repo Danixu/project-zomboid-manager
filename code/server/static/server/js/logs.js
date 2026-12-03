@@ -19,6 +19,10 @@
   };
 
   var feedUrl = ds.feedUrl;
+  var downloadUrl = ds.downloadUrl || '';
+  var sourceSelect = document.getElementById('logs-source');
+  var logPathEl = document.getElementById('log-path');
+  var downloadLink = document.getElementById('logs-download');
   var countEl = document.getElementById('logs-count');
   var liveEl = document.getElementById('logs-live');
   var liveLabel = document.getElementById('logs-live-label');
@@ -35,6 +39,7 @@
 
   var initialText = pre.textContent.replace(/\n$/, '');
   var state = {
+    source: ds.source || 'console',
     lines: initialText ? initialText.split('\n') : [],
     total: Number(ds.total) || 0,
     linesTarget: Number(ds.lines) || 300,
@@ -114,7 +119,9 @@
   async function loadFeed(force) {
     if (!force && (!state.live || document.hidden)) return;
     try {
-      var res = await fetch(feedUrl + '?lines=' + encodeURIComponent(state.linesTarget), {
+      var url = feedUrl + '?lines=' + encodeURIComponent(state.linesTarget) +
+        '&source=' + encodeURIComponent(state.source);
+      var res = await fetch(url, {
         credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
@@ -127,6 +134,7 @@
       state.total = Number(data.total) || 0;
       state.hasMore = !!data.has_more;
       if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+      if (logPathEl && data.log_path !== undefined) logPathEl.textContent = data.log_path || '—';
       if (key !== state.lastKey || force) {
         state.lines = lines;
         state.lastKey = key;
@@ -182,6 +190,28 @@
     );
     loadFeed(true).finally(function () { moreBtn.disabled = false; });
   });
+
+  if (sourceSelect) {
+    sourceSelect.addEventListener('change', function () {
+      state.source = sourceSelect.value;
+      state.lines = [];
+      state.total = 0;
+      state.hasMore = false;
+      state.linesTarget = Number(ds.lines) || 300;
+      state.nextLines = state.linesTarget;
+      state.lastKey = null;
+      pre.textContent = '';
+      if (downloadLink && downloadUrl) {
+        downloadLink.href = downloadUrl + '?source=' + encodeURIComponent(state.source);
+      }
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set('source', state.source);
+        window.history.replaceState({}, '', url.toString());
+      } catch (e) { /* ignore */ }
+      loadFeed(true);
+    });
+  }
 
   var searchTimer = null;
   searchInput.addEventListener('input', function () {

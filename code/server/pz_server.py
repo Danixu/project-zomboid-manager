@@ -774,6 +774,18 @@ def _prepare_runtime_permissions(user) -> None:
                 user.pw_name, user.pw_uid, user.pw_gid)
 
 
+def chown_cache_to_run_user() -> None:
+    """Restore cache ownership after the manager writes files as root.
+
+    Used after backup restoration: extracted files are created by the web
+    process (normally root) and PZ (running as ``steam``) must be able to
+    read/write them. No-op when not root or when PZ runs as the current user.
+    """
+    user = _resolve_pz_user()
+    if user is not None:
+        _prepare_runtime_permissions(user)
+
+
 def _launch_once(
     binary: Path,
     args: list[str],

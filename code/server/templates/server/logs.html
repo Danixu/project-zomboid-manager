@@ -11,6 +11,8 @@
 {% block content %}
   <div class="card logs-card" id="logs-page"
        data-feed-url="{% url 'server:pz-logs-feed' %}"
+       data-download-url="{% url 'server:pz-logs-download' %}"
+       data-source="{{ source }}"
        data-lines="{{ lines }}"
        data-max-lines="{{ max_lines }}"
        data-step="{{ step }}"
@@ -30,7 +32,7 @@
       <div class="logs-title">
         <h1><span class="card-title-ico" aria-hidden="true">{% icon 'logs' %}</span>{% trans "Server Logs" %}</h1>
         <p class="muted small">
-          {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
+          {% blocktrans %}Project Zomboid log output, appended to{% endblocktrans %}
           <code class="log-path" id="log-path">{{ log_path }}</code>.
         </p>
       </div>
@@ -43,6 +45,11 @@
     </header>
 
     <div class="logs-toolbar" role="toolbar" aria-label="{% trans 'Log controls' %}">
+      <select id="logs-source" class="logs-source" aria-label="{% trans 'Log source' %}">
+        {% for item in sources %}
+          <option value="{{ item.key }}" {% if item.key == source %}selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
       <div class="logs-search">
         <input type="search" id="logs-search" placeholder="{% trans 'Filter lines…' %}"
                aria-label="{% trans 'Filter lines' %}" autocomplete="off">
@@ -59,7 +66,7 @@
       <button type="button" class="btn btn-ghost" id="logs-pause">{% trans "Pause" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-copy">{% trans "Copy" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-refresh">{% trans "Refresh" %}</button>
-      <a class="btn btn-ghost" id="logs-download" href="{% url 'server:pz-logs-download' %}"
+      <a class="btn btn-ghost" id="logs-download" href="{% url 'server:pz-logs-download' %}?source={{ source }}"
          title="{% trans 'Download the raw log file' %}">{% trans "Download" %}</a>
       <button type="button" class="btn btn-ghost" id="logs-more" {% if not has_more %}hidden{% endif %}>
         {% trans "Load more" %}

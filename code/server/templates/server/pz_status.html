@@ -1,0 +1,168 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+{% load pz_icons %}
+
+{% block title %}{% trans "PZ Status" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "PZ Status" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-status" id="pz-status"
+    data-data-url="{% url 'server:pz-status-data' %}"
+    data-history-url="{% url 'server:pz-status-history' %}"
+    data-options-url="{% url 'server:pz-status-options' %}"
+    data-check-mods-url="{% url 'server:pz-status-check-mods' %}"
+    data-i18n-offline="{% trans 'Server stopped.' %}"
+    data-i18n-starting="{% trans 'Server starting…' %}"
+    data-i18n-stopping="{% trans 'Server stopping…' %}"
+    data-i18n-disabled="{% trans 'RCON is disabled.' %}"
+    data-i18n-auth="{% trans 'RCON authentication failed.' %}"
+    data-i18n-rcon="{% trans 'RCON error.' %}"
+    data-i18n-live="{% trans 'Live' %}"
+    data-i18n-updated="{% trans 'updated' %}"
+    data-i18n-no-data="{% trans 'No samples yet.' %}"
+    data-i18n-samples="{% trans 'samples' %}"
+    data-i18n-error="{% trans 'Could not load PZ statistics.' %}"
+    data-i18n-checking="{% trans 'Checking mods…' %}"
+    data-i18n-failed="{% trans 'Could not check mods.' %}"
+    data-i18n-no-options="{% trans 'No options match the filter.' %}"
+    data-i18n-15min="{% trans '15 min' %}"
+    data-i18n-1hour="{% trans '1 hour' %}"
+    data-i18n-6hours="{% trans '6 hours' %}"
+    data-i18n-24hours="{% trans '24 hours' %}"
+    data-i18n-cells="{% trans 'cells' %}"
+    data-i18n-simulated="{% trans 'simulated' %}"
+    data-i18n-animals="{% trans 'animals' %}"
+    data-i18n-loaded="{% trans 'loaded' %}"
+    data-i18n-of="{% trans 'of' %}">
+
+    <header class="card-head metrics-head">
+      <div>
+        <h2 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "Project Zomboid live statistics" %}</h2>
+        <p class="muted small">{% trans "Native RCON stats: players, zombies, world load, FPS, heap and network." %}</p>
+      </div>
+      <div class="metrics-head-meta">
+        <span class="badge" id="pz-live-badge"><span class="dot" aria-hidden="true"></span><span id="pz-live-label">…</span></span>
+        <span class="muted small" id="pz-updated"></span>
+      </div>
+    </header>
+
+    <div class="metrics-grid" id="pz-metrics-grid">
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Players" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-players-value">—</span></div>
+        <div class="metric-sub" id="pz-players-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Zombies" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-zombies-value">—</span></div>
+        <div class="metric-sub" id="pz-zombies-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Loaded cells" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-cells-value">—</span></div>
+        <div class="metric-sub" id="pz-cells-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Server FPS" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-fps-value">—</span></div>
+        <div class="metric-sub" id="pz-fps-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Heap memory" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-mem-value">—</span><span class="metric-unit">MB</span></div>
+        <div class="metric-sub" id="pz-mem-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Network" %}</div>
+        <div class="metric-value-row metric-net-row">
+          <span class="metric-net-sep" aria-hidden="true">↓</span><span class="metric-value" id="pz-net-rx">—</span>
+          <span class="metric-net-sep" aria-hidden="true">↑</span><span class="metric-value" id="pz-net-tx">—</span>
+        </div>
+        <div class="metric-sub" id="pz-net-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Packet loss" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-loss-value">—</span><span class="metric-unit">pkt</span></div>
+        <div class="metric-sub" id="pz-loss-sub"></div>
+      </article>
+      <article class="metric-tile">
+        <div class="metric-name">{% trans "Simulated zombies" %}</div>
+        <div class="metric-value-row"><span class="metric-value" id="pz-zsim-value">—</span></div>
+        <div class="metric-sub" id="pz-zsim-sub"></div>
+      </article>
+    </div>
+
+    <div class="pz-daily-grid">
+      <div class="pz-daily-stat"><span class="pz-daily-val" id="pz-kills">—</span><span class="pz-daily-label">{% trans "Zombies killed today" %}</span></div>
+      <div class="pz-daily-stat"><span class="pz-daily-val" id="pz-deaths">—</span><span class="pz-daily-label">{% trans "Player deaths today" %}</span></div>
+      <div class="pz-daily-stat"><span class="pz-daily-val" id="pz-zombified">—</span><span class="pz-daily-label">{% trans "Zombified today" %}</span></div>
+      <div class="pz-daily-stat"><span class="pz-daily-val" id="pz-burned">—</span><span class="pz-daily-label">{% trans "Burned corpses today" %}</span></div>
+    </div>
+
+    <div class="pz-history">
+      <div class="pz-history-head">
+        <h3>{% trans "History" %}</h3>
+        <div class="metrics-head-meta">
+          <label class="metrics-range-label" for="pz-history-range">{% trans "Range" %}</label>
+          <select id="pz-history-range" class="metrics-range">
+            <option value="15">{% trans "15 min" %}</option>
+            <option value="60" selected>{% trans "1 hour" %}</option>
+            <option value="360">{% trans "6 hours" %}</option>
+            <option value="1440">{% trans "24 hours" %}</option>
+          </select>
+        </div>
+      </div>
+      <div class="pz-spark-grid">
+        <div class="pz-spark-tile"><span class="pz-spark-label">{% trans "Players" %}</span><svg class="metric-spark" id="pz-spark-players" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Players' %}"></svg></div>
+        <div class="pz-spark-tile"><span class="pz-spark-label">{% trans "Zombies" %}</span><svg class="metric-spark" id="pz-spark-zombies" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Zombies' %}"></svg></div>
+        <div class="pz-spark-tile"><span class="pz-spark-label">{% trans "Server FPS" %}</span><svg class="metric-spark" id="pz-spark-fps" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Server FPS' %}"></svg></div>
+        <div class="pz-spark-tile"><span class="pz-spark-label">{% trans "Heap memory" %}</span><svg class="metric-spark" id="pz-spark-mem" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Heap memory' %}"></svg></div>
+      </div>
+      <p class="muted small" id="pz-history-foot">{% trans "Collecting data…" %}</p>
+    </div>
+
+    {% if can_config %}
+    <div class="pz-runtime">
+      <div class="pz-runtime-head">
+        <h3>{% trans "Runtime" %}</h3>
+        <div class="pz-runtime-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="pz-check-mods">{% trans "Check mod updates" %}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="pz-show-options">{% trans "Active options" %}</button>
+        </div>
+      </div>
+      <div class="pz-runtime-grid">
+        <div><span class="pz-runtime-label">{% trans "Version" %}</span><span class="pz-runtime-val">{{ pz_version }}</span></div>
+        <div><span class="pz-runtime-label">{% trans "World generation" %}</span><span class="pz-runtime-val" id="pz-worldgen">—</span></div>
+        <div><span class="pz-runtime-label">{% trans "Sampling" %}</span><span class="pz-runtime-val" id="pz-sampling">—</span></div>
+      </div>
+      <p class="muted small" id="pz-runtime-note"></p>
+    </div>
+    {% endif %}
+  </section>
+
+  <form id="pz-csrf" style="display:none">{% csrf_token %}</form>
+
+  <dialog id="pz-options-dialog" class="modal pz-options-dialog">
+    <form method="dialog" class="stack">
+      <div class="pz-options-head">
+        <h3>{% trans "Active server options" %}</h3>
+        <input type="search" id="pz-options-search" placeholder="{% trans 'Filter options…' %}" autocomplete="off">
+      </div>
+      <p class="muted small">{% trans "Values currently loaded by Project Zomboid. Passwords, tokens and webhooks are hidden." %}</p>
+      <div class="pz-options-wrap">
+        <table class="table pz-options-table">
+          <thead><tr><th>{% trans "Option" %}</th><th>{% trans "Value" %}</th></tr></thead>
+          <tbody id="pz-options-body"><tr><td colspan="2" class="muted">…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">{% trans "Close" %}</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'server/js/pz_status.js' %}"></script>
+{% endblock %}

@@ -104,3 +104,46 @@ class SystemMetricSample(models.Model):
 
     def __str__(self) -> str:
         return f'metrics @ {self.timestamp.isoformat()}'
+
+
+class PzMetricSample(models.Model):
+    """One Project Zomboid RCON statistics sample.
+
+    Written by ``server.pz_stats_sampler`` from the native RCON ``stats``
+    command. Kept separate from container/system metrics because these are
+    game-world numbers (players, zombies, cells, FPS, heap, network) and only
+    exist while the PZ server is running.
+    """
+
+    timestamp = models.DateTimeField(db_index=True)
+    servername = models.CharField(max_length=64, blank=True, default='')
+
+    players = models.IntegerField(default=0)
+    zombies_total = models.IntegerField(default=0)
+    zombies_simulated = models.IntegerField(default=0)
+    zombies_loaded = models.IntegerField(default=0)
+    loaded_cells = models.IntegerField(default=0)
+    animals_instances = models.IntegerField(default=0)
+
+    fps = models.FloatField(default=0.0)
+    memory_used_mb = models.FloatField(default=0.0)
+    memory_max_mb = models.FloatField(default=0.0)
+    update_period_ms = models.FloatField(default=0.0)
+
+    net_tx_bps = models.FloatField(default=0.0)
+    net_rx_bps = models.FloatField(default=0.0)
+    packet_loss = models.FloatField(default=0.0)
+
+    kills_today = models.IntegerField(default=0)
+    player_deaths_today = models.IntegerField(default=0)
+    zombified_today = models.IntegerField(default=0)
+    burned_corpses_today = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['timestamp']
+        indexes = [
+            models.Index(fields=['servername', 'timestamp']),
+        ]
+
+    def __str__(self) -> str:
+        return f'pz metrics @ {self.timestamp.isoformat()}'

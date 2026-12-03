@@ -27,6 +27,12 @@
          href="{% url 'server:home' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'home' %}</span> {% trans "Home" %}
       </a>
+      {% if perms.server.view_server_status %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-status' %}is-active{% endif %}"
+         href="{% url 'server:pz-status' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "PZ Status" %}
+      </a>
+      {% endif %}
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'workshop' %}is-active{% endif %}" href="{% url 'server:workshop' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'workshop' %}</span> {% trans "Workshop" %}
@@ -44,9 +50,18 @@
         <span class="nav-ico" aria-hidden="true">{% icon 'users' %}</span> {% trans "PZ Users" %}
       </a>
       {% endif %}
+      {% if perms.server.manage_pz_users %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-moderation' %}is-active{% endif %}"
+         href="{% url 'server:pz-moderation' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'shield' %}</span> {% trans "Moderation" %}
+      </a>
+      {% endif %}
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'server-config' %}is-active{% endif %}" href="{% url 'server:server-config' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'settings' %}</span> {% trans "Server settings" %}
+      </a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'backups' %}is-active{% endif %}" href="{% url 'server:backups' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'disk' %}</span> {% trans "Backups" %}
       </a>
       {% endif %}
       {% if perms.server.view_server_logs %}

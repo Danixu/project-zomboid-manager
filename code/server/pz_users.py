@@ -406,6 +406,181 @@ def available_transport(servername: str | None = None) -> str:
     return ''
 
 
+# ---------------------------------------------------------------------------
+# Moderation / anti-cheat read-only views
+# ---------------------------------------------------------------------------
+
+# PZ `userlog.type` values (zombie.network.Userlog$UserlogType).
+USERLOG_TYPES = (
+    'AdminLog', 'Kicked', 'Banned', 'DupeItem', 'LuaChecksum',
+    'WarningPoint', 'UnauthorizedPacket', 'SuspiciousActivity',
+)
+
+
+def list_userlog(servername: str | None = None, limit: int = 500) -> list[dict]:
+    """Read the PZ moderation/anti-cheat audit log (newest first).
+
+    `amount` is PZ's warning/suspicion-point quantity for `WarningPoint` and
+    `SuspiciousActivity`; for other types it is usually a counter.
+    """
+    try:
+        limit = max(1, min(int(limit), 5000))
+    except (TypeError, ValueError):
+        limit = 500
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        rows = conn.execute(
+            'SELECT id, username, type, text, issuedBy, amount, lastUpdate '
+            'FROM userlog ORDER BY id DESC LIMIT ?',
+            (limit,),
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read userlog: {exc}') from exc
+    finally:
+        conn.close()
+    return [
+        {
+            'id': r['id'],
+            'username': (r['username'] or '').strip(),
+            'type': (r['type'] or '').strip(),
+            'text': (r['text'] or '').strip(),
+            'issued_by': (r['issuedBy'] or '').strip(),
+            'amount': int(r['amount'] or 0),
+            'last_update': (r['lastUpdate'] or '').strip(),
+        }
+        for r in rows
+    ]
+
+
+def moderation_summary(servername: str | None = None) -> dict:
+    """Per-user warning/suspicion/ban/kick totals plus global counters."""
+    events = list_userlog(servername=servername, limit=5000)
+    users = list_users(servername=servername)
+    by_name: dict[str, dict] = {}
+    for user in users:
+        name = (user.get('username') or '').strip()
+        if not name:
+            continue
+        by_name[name] = {
+            'username': name,
+            'role_name': user.get('role_name') or '',
+            'steamid': user.get('steamid') or '',
+            'last_connection': user.get('lastConnection') or '',
+            'warning_points': 0,
+            'suspicion_points': 0,
+            'kicks': 0,
+            'bans': 0,
+            'notes': 0,
+            'suspicious_events': 0,
+            'dupe_items': 0,
+            'lua_checksum': 0,
+            'unauthorized_packets': 0,
+            'total_events': 0,
+            'last_update': '',
+        }
+
+    totals = {name: 0 for name in USERLOG_TYPES}
+    for event in events:
+        name = event['username']
+        kind = event['type']
+        amount = max(0, event['amount'])
+        totals[kind] = totals.get(kind, 0) + 1
+        if not name:
+            continue
+        row = by_name.setdefault(name, {
+            'username': name, 'role_name': '', 'steamid': '',
+            'last_connection': '', 'warning_points': 0,
+            'suspicion_points': 0, 'kicks': 0, 'bans': 0, 'notes': 0,
+            'suspicious_events': 0, 'dupe_items': 0, 'lua_checksum': 0,
+            'unauthorized_packets': 0, 'total_events': 0, 'last_update': '',
+        })
+        row['total_events'] += 1
+        if event['last_update'] and not row['last_update']:
+            row['last_update'] = event['last_update']
+        if kind == 'WarningPoint':
+            row['warning_points'] += amount
+        elif kind == 'SuspiciousActivity':
+            row['suspicion_points'] += amount
+            row['suspicious_events'] += 1
+        elif kind == 'Kicked':
+            row['kicks'] += 1
+        elif kind == 'Banned':
+            row['bans'] += 1
+        elif kind == 'AdminLog':
+            row['notes'] += 1
+        elif kind == 'DupeItem':
+            row['dupe_items'] += 1
+        elif kind == 'LuaChecksum':
+            row['lua_checksum'] += 1
+        elif kind == 'UnauthorizedPacket':
+            row['unauthorized_packets'] += 1
+
+    ranked = sorted(
+        by_name.values(),
+        key=lambda r: (
+            -(r['warning_points'] + r['suspicion_points']),
+            -r['bans'], -r['kicks'], r['username'].lower(),
+        ),
+    )
+    return {
+        'users': ranked,
+        'events': events,
+        'types': totals,
+        'totals': {
+            'warning_points': sum(r['warning_points'] for r in ranked),
+            'suspicion_points': sum(r['suspicion_points'] for r in ranked),
+            'kicks': sum(r['kicks'] for r in ranked),
+            'bans': sum(r['bans'] for r in ranked),
+            'users_at_risk': sum(
+                1 for r in ranked
+                if r['warning_points'] or r['suspicion_points'] or r['bans']
+            ),
+        },
+    }
+
+
+def list_tickets(servername: str | None = None) -> dict:
+    """Read PZ help tickets. Roots are rows with ``answeredID IS NULL``.
+
+    Answers are separate rows whose ``answeredID`` points to the root ticket.
+    """
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        rows = conn.execute(
+            'SELECT id, message, author, answeredID, viewed FROM tickets ORDER BY id'
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read tickets: {exc}') from exc
+    finally:
+        conn.close()
+
+    roots: list[dict] = []
+    answers: dict[int, dict] = {}
+    for r in rows:
+        item = {
+            'id': r['id'],
+            'author': (r['author'] or '').strip(),
+            'message': (r['message'] or '').strip(),
+            'viewed': bool(r['viewed']),
+            'answered_id': r['answeredID'],
+            'answer': None,
+        }
+        if r['answeredID'] is None:
+            roots.append(item)
+        else:
+            answers[int(r['answeredID'])] = item
+    for root in roots:
+        root['answer'] = answers.get(root['id'])
+    pending = [t for t in roots if not t['answer']]
+    answered = [t for t in roots if t['answer']]
+    return {
+        'all': roots,
+        'pending': pending,
+        'answered': answered,
+        'unread': sum(1 for t in roots if not t['viewed']),
+    }
+
+
 def execute_command(command: str, *, servername: str | None = None) -> dict:
     """Deliver one user-management command via RCON or the console FIFO.
 

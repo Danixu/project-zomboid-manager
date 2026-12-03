@@ -1,0 +1,314 @@
+/* PZ Status page: native RCON stats, history sparklines and runtime tools. */
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var CURRENT_POLL_MS = 10000;
+  var HISTORY_POLL_MS = 30000;
+
+  function el(id) { return document.getElementById(id); }
+  function setText(id, text) { var node = el(id); if (node) node.textContent = text; }
+  function fmtNum(value) {
+    if (value === null || value === undefined || isNaN(value)) return '—';
+    return Number(value).toLocaleString();
+  }
+  function fmtBytes(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    var units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    var i = 0; n = Math.abs(n);
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    var digits = n >= 100 ? 0 : (n >= 10 ? 1 : 2);
+    return n.toFixed(digits) + ' ' + units[i];
+  }
+  function fmtRate(n) { return fmtBytes(n) + '/s'; }
+
+  var T = {};
+  function loadText() {
+    var root = el('pz-status');
+    var ds = root ? root.dataset : {};
+    T = {
+      offline: ds.i18nOffline || 'Server stopped.',
+      starting: ds.i18nStarting || 'Server starting…',
+      stopping: ds.i18nStopping || 'Server stopping…',
+      disabled: ds.i18nDisabled || 'RCON is disabled.',
+      auth: ds.i18nAuth || 'RCON authentication failed.',
+      rcon: ds.i18nRcon || 'RCON error.',
+      live: ds.i18nLive || 'Live',
+      updated: ds.i18nUpdated || 'updated',
+      noData: ds.i18nNoData || 'No samples yet.',
+      samples: ds.i18nSamples || 'samples',
+      error: ds.i18nError || 'Could not load PZ statistics.',
+      checking: ds.i18nChecking || 'Checking mods…',
+      failed: ds.i18nFailed || 'Could not check mods.',
+      noOptions: ds.i18nNoOptions || 'No options match the filter.'
+    };
+  }
+
+  // ---------- sparkline ----------
+  function svgNode(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) node.setAttribute(key, attrs[key]);
+    }
+    return node;
+  }
+
+  function drawSpark(svg, values, id) {
+    if (!svg) return;
+    var W = 100, H = 32, pad = 2;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var points = (values || []).filter(function (v) { return v !== null && !isNaN(v); });
+    if (!points.length) return;
+    var min = Math.min.apply(null, points);
+    var max = Math.max.apply(null, points);
+    if (max === min) { max = min + 1; min = min - 1; }
+    var range = max - min;
+    function x(i, n) { return n <= 1 ? W / 2 : pad + (i / (n - 1)) * (W - 2 * pad); }
+    function y(v) { return H - pad - ((v - min) / range) * (H - 2 * pad); }
+
+    var gradId = 'pz-spark-grad-' + id;
+    var defs = svgNode('defs');
+    var grad = svgNode('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' });
+    grad.appendChild(svgNode('stop', { offset: '0%', 'stop-color': 'currentColor', 'stop-opacity': '0.28' }));
+    grad.appendChild(svgNode('stop', { offset: '100%', 'stop-color': 'currentColor', 'stop-opacity': '0' }));
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+    svg.appendChild(svgNode('line', { x1: '0', x2: W, y1: H - pad, y2: H - pad, 'class': 'spark-baseline' }));
+
+    var n = points.length;
+    var line = points.map(function (v, i) { return x(i, n).toFixed(2) + ',' + y(v).toFixed(2); });
+    var d = 'M' + line.join(' L');
+    svg.appendChild(svgNode('path', {
+      d: d + ' L' + x(n - 1, n).toFixed(2) + ',' + (H - pad) +
+        ' L' + x(0, n).toFixed(2) + ',' + (H - pad) + ' Z',
+      'class': 'spark-area', fill: 'url(#' + gradId + ')', stroke: 'none'
+    }));
+    svg.appendChild(svgNode('path', { d: d, 'class': 'spark-line', fill: 'none' }));
+    svg.appendChild(svgNode('circle', {
+      cx: x(n - 1, n).toFixed(2), cy: y(points[n - 1]).toFixed(2),
+      r: '1.4', 'class': 'spark-line spark-dot', fill: 'currentColor', stroke: 'none'
+    }));
+  }
+
+  function series(rows, key) {
+    return (rows || []).map(function (row) { return row[key]; });
+  }
+
+  // ---------- rendering ----------
+  function setBadge(kind, label) {
+    var badge = el('pz-live-badge');
+    var text = el('pz-live-label');
+    if (badge) badge.className = 'badge ' + kind;
+    if (text) text.textContent = label;
+  }
+
+  function renderCurrent(payload) {
+    var root = el('pz-status');
+    if (!root) return;
+    if (!payload || !payload.ok) {
+      var code = (payload && payload.error) || 'rcon';
+      var message = T[code] || T.rcon;
+      var kind = (code === 'starting' || code === 'stopping' || code === 'disabled') ? 'warn' : 'danger';
+      setBadge(kind, message);
+      setText('pz-updated', '');
+      return;
+    }
+    var s = payload.summary || {};
+    setBadge('ok', T.live);
+    setText('pz-updated', T.updated + ' ' + new Date().toLocaleTimeString());
+
+    setText('pz-players-value', fmtNum(s.players));
+    setText('pz-players-sub', '');
+    setText('pz-zombies-value', fmtNum(s.zombies_total));
+    setText('pz-zombies-sub', fmtNum(s.zombies_simulated) + ' ' + (root.dataset.i18nSimulated || 'simulated'));
+    setText('pz-cells-value', fmtNum(s.loaded_cells));
+    setText('pz-cells-sub', fmtNum(s.animals_instances) + ' ' + (root.dataset.i18nAnimals || 'animals'));
+    setText('pz-fps-value', (Math.round((s.fps || 0) * 10) / 10).toString());
+    setText('pz-fps-sub', (Math.round((s.update_period_ms || 0) * 100) / 100) + ' ms');
+    setText('pz-mem-value', fmtNum(Math.round(s.memory_used_mb || 0)));
+    setText('pz-mem-sub', (root.dataset.i18nOf || 'of') + ' ' + fmtNum(Math.round(s.memory_max_mb || 0)) + ' MB');
+    setText('pz-net-rx', fmtRate(s.net_rx_bps));
+    setText('pz-net-tx', fmtRate(s.net_tx_bps));
+    setText('pz-net-sub', '↓ ' + fmtBytes(s.net_rx_bps) + '/s · ↑ ' + fmtBytes(s.net_tx_bps) + '/s');
+    setText('pz-loss-value', (Math.round((s.packet_loss || 0) * 100) / 100).toString());
+    setText('pz-loss-sub', '');
+    setText('pz-zsim-value', fmtNum(s.zombies_simulated));
+    setText('pz-zsim-sub', fmtNum(s.zombies_loaded) + ' ' + (root.dataset.i18nLoaded || 'loaded'));
+
+    setText('pz-kills', fmtNum(s.kills_today));
+    setText('pz-deaths', fmtNum(s.player_deaths_today));
+    setText('pz-zombified', fmtNum(s.zombified_today));
+    setText('pz-burned', fmtNum(s.burned_corpses_today));
+
+    var worldgen = el('pz-worldgen');
+    if (worldgen) worldgen.textContent = payload.worldgen || '—';
+  }
+
+  function renderHistory(payload) {
+    var rows = (payload && payload.series) || [];
+    drawSpark(el('pz-spark-players'), series(rows, 'players'), 'players');
+    drawSpark(el('pz-spark-zombies'), series(rows, 'zombies'), 'zombies');
+    drawSpark(el('pz-spark-fps'), series(rows, 'fps'), 'fps');
+    drawSpark(el('pz-spark-mem'), series(rows, 'mem'), 'mem');
+    var foot = el('pz-history-foot');
+    var sampling = el('pz-sampling');
+    if (sampling && payload) sampling.textContent = (payload.interval_seconds || '—') + ' s';
+    if (foot) {
+      if (!rows.length) {
+        foot.textContent = T.noData;
+      } else {
+        foot.textContent = (payload.minutes || 60) + ' min · ' +
+          (payload.samples || rows.length) + ' ' + (T.samples || 'samples') +
+          ' · ' + new Date().toLocaleTimeString();
+      }
+    }
+  }
+
+  // ---------- fetch ----------
+  function fetchJSON(url, options) {
+    return fetch(url, Object.assign({
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }, options || {})).then(function (res) {
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.json();
+    });
+  }
+
+  function refreshCurrent() {
+    var root = el('pz-status');
+    if (!root || document.hidden) return;
+    fetchJSON(root.dataset.dataUrl).then(renderCurrent).catch(function () {
+      setBadge('danger', T.error);
+    });
+  }
+
+  function refreshHistory() {
+    var root = el('pz-status');
+    if (!root) return;
+    var range = el('pz-history-range');
+    var minutes = range ? (parseInt(range.value, 10) || 60) : 60;
+    fetchJSON(root.dataset.historyUrl + '?minutes=' + minutes + '&points=180')
+      .then(renderHistory)
+      .catch(function () { /* keep last graph */ });
+  }
+
+  // ---------- options dialog ----------
+  var optionsLoaded = false;
+  var optionsData = [];
+
+  function renderOptions() {
+    var search = (el('pz-options-search') && el('pz-options-search').value || '').toLowerCase();
+    var body = el('pz-options-body');
+    if (!body) return;
+    while (body.firstChild) body.removeChild(body.firstChild);
+    var rows = optionsData.filter(function (item) {
+      return !search || item.key.toLowerCase().indexOf(search) !== -1 ||
+        item.value.toLowerCase().indexOf(search) !== -1;
+    });
+    if (!rows.length) {
+      var empty = document.createElement('tr');
+      var cell = document.createElement('td');
+      cell.colSpan = 2;
+      cell.className = 'muted';
+      cell.textContent = T.noOptions;
+      empty.appendChild(cell);
+      body.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (item) {
+      var tr = document.createElement('tr');
+      var key = document.createElement('td');
+      key.className = 'pz-option-key';
+      key.textContent = item.key;
+      var value = document.createElement('td');
+      value.className = 'pz-option-value';
+      value.textContent = item.value;
+      tr.appendChild(key);
+      tr.appendChild(value);
+      body.appendChild(tr);
+    });
+  }
+
+  function openOptions() {
+    var dialog = el('pz-options-dialog');
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', 'open');
+    if (optionsLoaded) return;
+    var root = el('pz-status');
+    fetchJSON(root.dataset.optionsUrl).then(function (payload) {
+      if (payload.ok) {
+        optionsLoaded = true;
+        optionsData = payload.options || [];
+        renderOptions();
+      } else {
+        optionsData = [];
+        renderOptions();
+        var note = el('pz-runtime-note');
+        if (note) note.textContent = T[payload.error] || T.error;
+      }
+    }).catch(function () {
+      var note = el('pz-runtime-note');
+      if (note) note.textContent = T.error;
+    });
+  }
+
+  function checkMods() {
+    var root = el('pz-status');
+    var button = el('pz-check-mods');
+    var note = el('pz-runtime-note');
+    if (!root || !button) return;
+    button.disabled = true;
+    var old = button.textContent;
+    button.textContent = T.checking;
+    if (note) note.textContent = '';
+    var form = el('pz-csrf');
+    var token = form ? form.querySelector('input[name="csrfmiddlewaretoken"]') : null;
+    fetchJSON(root.dataset.checkModsUrl, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': token ? token.value : '',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    }).then(function (payload) {
+      if (note) note.textContent = payload.message || '';
+    }).catch(function () {
+      if (note) note.textContent = T.failed;
+    }).finally(function () {
+      button.disabled = false;
+      button.textContent = old;
+    });
+  }
+
+  function init() {
+    var root = el('pz-status');
+    if (!root) return;
+    loadText();
+    var range = el('pz-history-range');
+    if (range) range.addEventListener('change', refreshHistory);
+    var optionsBtn = el('pz-show-options');
+    if (optionsBtn) optionsBtn.addEventListener('click', openOptions);
+    var checkBtn = el('pz-check-mods');
+    if (checkBtn) checkBtn.addEventListener('click', checkMods);
+    var search = el('pz-options-search');
+    if (search) {
+      search.addEventListener('input', renderOptions);
+      search.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') event.preventDefault();
+      });
+    }
+
+    setText('pz-history-foot', '…');
+    refreshCurrent();
+    refreshHistory();
+    window.setInterval(refreshCurrent, CURRENT_POLL_MS);
+    window.setInterval(refreshHistory, HISTORY_POLL_MS);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

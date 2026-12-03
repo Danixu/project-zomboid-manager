@@ -26,3 +26,13 @@ class ServerConfig(AppConfig):
             import logging
 
             logging.getLogger(__name__).exception('metrics sampler failed to start')
+
+        # Start the Project Zomboid stats sampler (players/zombies/FPS/...).
+        from . import pz_stats_sampler
+
+        try:
+            pz_stats_sampler.start()
+        except Exception:  # noqa: BLE001 - metrics must never block startup
+            import logging
+
+            logging.getLogger(__name__).exception('PZ stats sampler failed to start')

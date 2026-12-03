@@ -101,7 +101,7 @@ body::before {
   padding: 1.1rem .9rem;
   background: linear-gradient(180deg, var(--panel), var(--bg-2));
   border-right: 1px solid var(--border);
-  position: sticky; top: 0; height: 100vh;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
 
 .brand {
@@ -987,3 +987,59 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .perm-select-label input { width: auto; }
 .perm-count { font-size: .68rem; }
 dialog.modal .modal-actions { justify-content: flex-end; }
+
+/* ------------------------- PZ live statistics -------------------------- */
+.pz-status .card-head { margin-bottom: .9rem; }
+.pz-status .metrics-grid { margin-bottom: .75rem; }
+.pz-daily-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; margin: .6rem 0 1rem; }
+.pz-daily-stat { display: flex; flex-direction: column; padding: .55rem .7rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.pz-daily-val { font-size: 1.3rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pz-daily-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); font-weight: 700; }
+.pz-history { border-top: 1px solid var(--border); padding-top: .8rem; }
+.pz-history-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.pz-history-head h3 { margin: 0; }
+.pz-spark-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .55rem; margin: .6rem 0 .4rem; }
+.pz-spark-tile { padding: .5rem .6rem .35rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--accent-2); }
+.pz-spark-label { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); font-weight: 700; margin-bottom: .2rem; }
+.pz-spark-tile .metric-spark { height: 32px; width: 100%; display: block; }
+.pz-runtime { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .8rem; }
+.pz-runtime-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.pz-runtime-head h3 { margin: 0; }
+.pz-runtime-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+.pz-runtime-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem; margin: .6rem 0; }
+.pz-runtime-label { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); font-weight: 700; }
+.pz-runtime-val { display: block; font-size: .9rem; overflow-wrap: anywhere; }
+.pz-options-dialog { max-width: min(54rem, 96vw); }
+.pz-options-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.pz-options-head h3 { margin: 0; }
+.pz-options-head input { flex: 1 1 14rem; min-width: 10rem; }
+.pz-options-wrap { max-height: 55vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.pz-options-table { margin: 0; }
+.pz-options-table th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.pz-option-key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; white-space: nowrap; }
+.pz-option-value { word-break: break-word; overflow-wrap: anywhere; font-size: .82rem; }
+.logs-source { flex: 0 0 auto; min-width: 9rem; }
+
+/* --------------------------- Moderation page --------------------------- */
+.pz-moderation .card-head { margin-bottom: .6rem; }
+.mod-section { margin-top: 1.1rem; }
+.mod-section h2 { margin: 0 0 .45rem; font-size: 1rem; }
+.mod-table td, .mod-table th { vertical-align: top; }
+.mod-type { display: inline-block; padding: .1rem .4rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--panel-3); font-size: .7rem; font-weight: 700; white-space: nowrap; }
+.mod-type-banned, .mod-type-suspiciousactivity, .mod-type-luachecksum, .mod-type-unauthorizedpacket { color: var(--danger, #e5484d); border-color: currentColor; }
+.mod-type-kicked, .mod-type-warningpoint, .mod-type-dupeitem { color: var(--warn, #f5a524); border-color: currentColor; }
+.mod-reason { max-width: 34rem; white-space: normal; overflow-wrap: anywhere; }
+.mod-history-wrap { max-height: 30rem; overflow: auto; }
+.mod-ticket-list { display: flex; flex-direction: column; gap: .5rem; }
+.mod-ticket { padding: .6rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); }
+.mod-ticket header { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-bottom: .25rem; }
+.mod-ticket p { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mod-answer { border-top: 1px dashed var(--border); padding-top: .35rem; }
+.mod-answered { margin-top: .8rem; }
+.mod-answered summary { cursor: pointer; color: var(--text-muted); font-weight: 600; }
+
+/* ----------------------------- Backups page ---------------------------- */
+.backups-page .card-head { margin-bottom: .8rem; }
+.backups-table td, .backups-table th { vertical-align: middle; }
+.backup-contents { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.backup-contents .badge { font-size: .65rem; }

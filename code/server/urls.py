@@ -50,6 +50,18 @@ urlpatterns = [
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
     path('logs/download/', views.pz_logs_download, name='pz-logs-download'),
+    # PZ live statistics + runtime options.
+    path('pz-status/', views.pz_status, name='pz-status'),
+    path('pz-status/data/', views.pz_status_data, name='pz-status-data'),
+    path('pz-status/history/', views.pz_status_history, name='pz-status-history'),
+    path('pz-status/options/', views.pz_status_options, name='pz-status-options'),
+    path('pz-status/check-mods/', views.pz_status_check_mods, name='pz-status-check-mods'),
+    # PZ moderation / anti-cheat / tickets.
+    path('pz-moderation/', views.pz_moderation, name='pz-moderation'),
+    # PZ automatic backups.
+    path('backups/', views.backups_page, name='backups'),
+    path('backups/download/<str:kind>/<str:name>/', views.backups_download, name='backups-download'),
+    path('backups/restore/<str:kind>/<str:name>/', views.backups_restore, name='backups-restore'),
     path('server-status/', views.pz_server_status, name='pz-server-status'),
     # System performance metrics (CPU/RAM/disk/network; JSON).
     path('server-metrics/', views.system_metrics, name='system-metrics'),

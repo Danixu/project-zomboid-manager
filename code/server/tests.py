@@ -2352,3 +2352,281 @@ class ProfilePageTests(TestCase):
         self.assertContains(response, 'settings-savebar')
         self.assertContains(response, 'settings_dirty.js')
         self.assertContains(response, 'avatar-file')
+
+
+# ---------------------------------------------------------------------------
+# Phase 1: PZ live stats, moderation, log sources, backups
+# ---------------------------------------------------------------------------
+
+from . import pz_stats, pz_stats_sampler, pz_logs, backups  # noqa: E402
+from .models import PzMetricSample  # noqa: E402
+
+
+class PzStatsParsingTests(TestCase):
+    def test_parse_stats_output(self):
+        text = 'players: 2.0\nzombies-total: 123.0\nbroken line\nkey: nope\nname: 1.5'
+        self.assertEqual(
+            pz_stats.parse_stats_output(text),
+            {'players': 2.0, 'zombies-total': 123.0, 'name': 1.5},
+        )
+
+    def test_summary_computes_daily_deaths(self):
+        stats = pz_stats.PzStats(groups={
+            'game': {'players': 2, 'zombies-total': 10, 'zombies-simulated': 4,
+                     'zombies-loaded': 8, 'loaded-cells': 3, 'animals-instances': 7},
+            'performance': {'fps': 100, 'memory-used': 512, 'memory-max': 2048,
+                            'avg-update-period': 10},
+            'connection': {'players-killed-by-fire-today': 1,
+                           'players-killed-by-zombie-today': 2,
+                           'players-killed-by-player-today': 3,
+                           'zombies-killed-today': 9,
+                           'zombified-players-today': 4,
+                           'burned-corpses-today': 5},
+            'network': {'sent-bps': 1000, 'received-bps': 2000,
+                        'packet-loss-total': 0.5},
+        })
+        summary = stats.summary()
+        self.assertEqual(summary['players'], 2)
+        self.assertEqual(summary['zombies_total'], 10)
+        self.assertEqual(summary['player_deaths_today'], 6)
+        self.assertEqual(summary['kills_today'], 9)
+        self.assertEqual(summary['net_tx_bps'], 1000)
+        self.assertEqual(summary['packet_loss'], 0.5)
+
+    def test_parse_options_output(self):
+        text = '* PublicName=My Server\n* RCONPort=27015\nnot an option\n'
+        self.assertEqual(
+            pz_stats.parse_options_output(text),
+            [
+                {'key': 'PublicName', 'value': 'My Server'},
+                {'key': 'RCONPort', 'value': '27015'},
+            ],
+        )
+
+
+class PzStatsSamplerTests(TestCase):
+    def test_record_once_stores_summary(self):
+        stats = pz_stats.PzStats(
+            servername='servertest',
+            groups={
+                'game': {'players': 2, 'zombies-total': 10},
+                'performance': {'fps': 100, 'memory-used': 512, 'memory-max': 2048},
+                'connection': {'zombies-killed-today': 3},
+                'network': {'sent-bps': 10, 'received-bps': 20},
+            },
+        )
+        with mock.patch('server.pz_stats_sampler.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_stats_sampler.pz_stats.collect', return_value=stats):
+            self.assertTrue(pz_stats_sampler.record_once())
+        row = PzMetricSample.objects.get()
+        self.assertEqual(row.players, 2)
+        self.assertEqual(row.zombies_total, 10)
+        self.assertEqual(row.kills_today, 3)
+
+
+class PzStatusViewTests(TestCase):
+    def _user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        return user
+
+    def test_page_and_data(self):
+        self.client.force_login(self._user('pzstatus1'))
+        self.assertEqual(self.client.get(reverse('server:pz-status')).status_code, 200)
+        payload = {'ok': True, 'error': None, 'summary': {'players': 1}, 'worldgen': '', 'fetched_at': None}
+        with mock.patch('server.pz_stats.collect_summary', return_value=payload):
+            response = self.client.get(reverse('server:pz-status-data'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+
+    def test_history_returns_series(self):
+        self.client.force_login(self._user('pzstatus2'))
+        PzMetricSample.objects.create(
+            timestamp=timezone.now(), servername='servertest', players=2,
+            zombies_total=10, fps=100, memory_used_mb=512,
+            net_tx_bps=100, net_rx_bps=200,
+        )
+        with mock.patch('server.pz_users.selected_server_name', return_value='servertest'), \
+             mock.patch('server.pz_server.active_server_name', return_value='servertest'):
+            response = self.client.get(reverse('server:pz-status-history'))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['samples'], 1)
+        self.assertEqual(data['series'][0]['players'], 2)
+
+    def test_options_masks_secrets(self):
+        user = get_user_model().objects.create_user(username='pzstatus3', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        options = [
+            {'key': 'PublicName', 'value': 'My server'},
+            {'key': 'RCONPassword', 'value': 'secret'},
+            {'key': 'DiscordToken', 'value': 'token'},
+        ]
+        with mock.patch('server.pz_stats.effective_options', return_value=options):
+            response = self.client.get(reverse('server:pz-status-options'))
+        self.assertEqual(response.status_code, 200)
+        values = {o['key']: o['value'] for o in response.json()['options']}
+        self.assertEqual(values['PublicName'], 'My server')
+        self.assertEqual(values['RCONPassword'], '••••••')
+        self.assertEqual(values['DiscordToken'], '••••••')
+
+    def test_check_mods_endpoint(self):
+        user = get_user_model().objects.create_user(username='pzstatus4', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_stats.check_mods_update', return_value='Checking started.'):
+            response = self.client.post(reverse('server:pz-status-check-mods'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+
+
+class ModerationReadTests(TestCase):
+    def _mk_db(self):
+        import sqlite3
+        directory = tempfile.mkdtemp()
+        db = os.path.join(directory, 'x.db')
+        conn = sqlite3.connect(db)
+        conn.executescript("""
+        CREATE TABLE role(id INTEGER PRIMARY KEY,name TEXT,description TEXT,colorR REAL,colorG REAL,colorB REAL,readonly BOOLEAN,position INTEGER);
+        CREATE TABLE whitelist(id INTEGER PRIMARY KEY,world TEXT,username TEXT,password TEXT,lastConnection TEXT,role INTEGER,authType INTEGER,googleKey TEXT,steamid TEXT,ownerid TEXT,displayName TEXT);
+        CREATE TABLE userlog(id INTEGER PRIMARY KEY,username TEXT,type TEXT,text TEXT,issuedBy TEXT,amount INTEGER,lastUpdate TEXT);
+        CREATE TABLE tickets(id INTEGER PRIMARY KEY,message TEXT,author TEXT,answeredID INTEGER,viewed BOOLEAN);
+        CREATE TABLE bannedid(steamid TEXT,reason TEXT);
+        CREATE TABLE bannedip(ip TEXT,username TEXT,reason TEXT);
+        INSERT INTO role VALUES(1,'banned','',0,0,0,1,1000),(2,'user','',0,0,0,1,2000);
+        INSERT INTO whitelist(id,world,username,role,authType,steamid) VALUES(1,'w','alice',2,1,'7656'),(2,'w','bob',2,1,'7657');
+        INSERT INTO userlog VALUES(1,'alice','WarningPoint','spam','admin',2,'2026-01-01 10:00:00');
+        INSERT INTO userlog VALUES(2,'alice','Kicked','','admin',1,'2026-01-01 10:01:00');
+        INSERT INTO userlog VALUES(3,'bob','SuspiciousActivity','aimbot','System',5,'2026-01-01 10:02:00');
+        INSERT INTO tickets VALUES(1,'help me','alice',NULL,0);
+        INSERT INTO tickets VALUES(2,'answer','admin',1,1);
+        INSERT INTO tickets VALUES(3,'still waiting','bob',NULL,0);
+        """)
+        conn.commit()
+        conn.close()
+        return db
+
+    def test_moderation_summary_and_tickets(self):
+        from pathlib import Path
+        db = Path(self._mk_db())
+        with mock.patch('server.pz_users.pz_db_path', return_value=db):
+            summary = pz_users.moderation_summary()
+            tickets = pz_users.list_tickets()
+        self.assertEqual(summary['totals']['warning_points'], 2)
+        self.assertEqual(summary['totals']['suspicion_points'], 5)
+        alice = next(u for u in summary['users'] if u['username'] == 'alice')
+        self.assertEqual(alice['warning_points'], 2)
+        self.assertEqual(alice['kicks'], 1)
+        self.assertEqual(alice['last_update'], '2026-01-01 10:01:00')
+        self.assertEqual(len(tickets['pending']), 1)
+        root1 = next(t for t in tickets['all'] if t['id'] == 1)
+        self.assertEqual(root1['answer']['message'], 'answer')
+
+    def test_moderation_page_renders(self):
+        user = get_user_model().objects.create_user(username='mod1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_users.moderation_summary', return_value={
+                'users': [], 'events': [], 'types': {}, 'totals': {
+                    'warning_points': 0, 'suspicion_points': 0,
+                    'kicks': 0, 'bans': 0, 'users_at_risk': 0,
+                },
+             }), \
+             mock.patch('server.pz_users.list_tickets', return_value={
+                 'all': [], 'pending': [], 'answered': [], 'unread': 0,
+             }), \
+             mock.patch('server.pz_users.list_bans', return_value={'entries': []}):
+            response = self.client.get(reverse('server:pz-moderation'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Moderación')
+
+
+class LogSourceTests(TestCase):
+    def test_latest_and_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            run = cache / 'Logs' / 'logs_2026-01-01_00-00'
+            run.mkdir(parents=True)
+            (run / '2026-01-01_00-00_admin.txt').write_text('a\nb\n')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                path = pz_logs.source_file('admin')
+                total, lines = pz_logs.read_tail('admin', 1)
+        self.assertEqual(path.name, '2026-01-01_00-00_admin.txt')
+        self.assertEqual(total, 2)
+        self.assertEqual(lines, ['b'])
+
+    def test_unknown_source(self):
+        with self.assertRaises(pz_logs.LogSourceError):
+            pz_logs.source_file('../etc/passwd')
+
+
+class BackupsTests(TestCase):
+    def _zip(self, target, content='hello'):
+        import zipfile
+        with zipfile.ZipFile(target, 'w') as archive:
+            archive.writestr('db/test.db', content)
+            archive.writestr('Server/test.ini', 'x=1')
+            archive.writestr('Saves/Multiplayer/servertest/world.bin', content)
+
+    def test_list_and_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            self._zip(startup / 'backup_1.zip')
+            stale = cache / 'Saves' / 'Multiplayer' / 'servertest' / 'stale.bin'
+            stale.parent.mkdir(parents=True)
+            stale.write_text('old')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                items = backups.list_backups()
+                self.assertEqual(len(items), 1)
+                self.assertTrue(items[0]['has_db'])
+                self.assertTrue(items[0]['has_server'])
+                self.assertTrue(items[0]['has_saves'])
+                with mock.patch('server.pz_server.is_running', return_value=False), \
+                     mock.patch('server.pz_server.is_starting', return_value=False), \
+                     mock.patch('server.pz_server.is_stopping', return_value=False), \
+                     mock.patch('server.pz_server.chown_cache_to_run_user'):
+                    backups.restore_backup('startup', 'backup_1.zip')
+            self.assertEqual((cache / 'db' / 'test.db').read_text(), 'hello')
+            self.assertTrue((cache / 'Saves' / 'Multiplayer' / 'servertest' / 'world.bin').is_file())
+            self.assertFalse(stale.exists())
+
+    def test_traversal_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch('server.pz_config._cache_dir', return_value=Path(tmp)):
+                with self.assertRaises(backups.BackupError):
+                    backups.backup_path('startup', '../evil.zip')
+
+    def test_restore_refused_while_running(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            self._zip(startup / 'backup_1.zip')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_server.is_running', return_value=True):
+                with self.assertRaises(backups.BackupError):
+                    backups.restore_backup('startup', 'backup_1.zip')
+
+
+class BackupsViewTests(TestCase):
+    def test_page_and_download(self):
+        user = get_user_model().objects.create_user(username='backup1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            import zipfile
+            with zipfile.ZipFile(startup / 'backup_1.zip', 'w') as archive:
+                archive.writestr('db/test.db', 'hello')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_server.is_running', return_value=False):
+                page = self.client.get(reverse('server:backups'))
+                download = self.client.get(reverse('server:backups-download', args=['startup', 'backup_1.zip']))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'backup_1.zip')
+        self.assertEqual(download.status_code, 200)

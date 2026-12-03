@@ -1,0 +1,160 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Moderation" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Moderation" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-moderation">
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'shield' %}</span> {% trans "Moderation & anti-cheat" %}</h1>
+        <p class="muted small">
+          {% blocktrans %}Read-only audit from PZ's <code>userlog</code> and <code>tickets</code> tables. Warning and suspicion points come from PZ's own anti-cheat/moderation entries.{% endblocktrans %}
+        </p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-moderation' %}"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
+    </header>
+
+    {% if lock.locked and lock.running %}
+      <ul class="messages">
+        <li class="warning">
+          {% blocktrans with selected=lock.selected active=lock.active %}The selected profile is “{{ selected }}” but the running server uses “{{ active }}”. These numbers may belong to a different profile.{% endblocktrans %}
+        </li>
+      </ul>
+    {% endif %}
+    {% if error %}
+      <ul class="messages"><li class="error">{{ error }}</li></ul>
+    {% endif %}
+
+    {% if summary %}
+    <div class="pzu-stats">
+      <div class="pzu-stat"><span class="pzu-stat-val" id="mod-warning">{{ summary.totals.warning_points }}</span><span class="pzu-stat-label">{% trans "Warning points" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val" id="mod-suspicion">{{ summary.totals.suspicion_points }}</span><span class="pzu-stat-label">{% trans "Suspicion points" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val" id="mod-tickets">{% if tickets %}{{ tickets.pending|length }}{% else %}—{% endif %}</span><span class="pzu-stat-label">{% trans "Pending tickets" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val" id="mod-bans">{% if bans %}{{ bans.entries|length }}{% else %}—{% endif %}</span><span class="pzu-stat-label">{% trans "Bans" %}</span></div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "Players at risk" %}</h2>
+      <div class="table-wrap">
+        <table class="table mod-table">
+          <thead><tr>
+            <th>{% trans "User" %}</th>
+            <th>{% trans "Role" %}</th>
+            <th>{% trans "Warning" %}</th>
+            <th>{% trans "Suspicion" %}</th>
+            <th>{% trans "Kicks" %}</th>
+            <th>{% trans "Bans" %}</th>
+            <th>{% trans "Last event" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for user in summary.users %}
+              {% if user.warning_points or user.suspicion_points or user.kicks or user.bans or user.notes or user.suspicious_events or user.dupe_items or user.lua_checksum or user.unauthorized_packets %}
+                <tr>
+                  <td><span class="pzu-username">{{ user.username }}</span>{% if user.steamid %}<span class="muted small"> · {{ user.steamid }}</span>{% endif %}</td>
+                  <td>{{ user.role_name|default:"—" }}</td>
+                  <td>{% if user.warning_points %}<span class="badge danger">{{ user.warning_points }}</span>{% else %}0{% endif %}</td>
+                  <td>{% if user.suspicion_points %}<span class="badge warn">{{ user.suspicion_points }}</span>{% else %}0{% endif %}</td>
+                  <td>{{ user.kicks }}</td>
+                  <td>{{ user.bans }}</td>
+                  <td class="muted small">{{ user.last_update|default:"—" }}</td>
+                </tr>
+              {% endif %}
+            {% empty %}
+              <tr><td colspan="7" class="muted">{% trans "No moderation events." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "Moderation history" %}</h2>
+      <div class="table-wrap mod-history-wrap">
+        <table class="table mod-table">
+          <thead><tr>
+            <th>{% trans "Date" %}</th>
+            <th>{% trans "User" %}</th>
+            <th>{% trans "Type" %}</th>
+            <th>{% trans "Reason / detail" %}</th>
+            <th>{% trans "By" %}</th>
+            <th>{% trans "Amount" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for event in summary.events %}
+              <tr>
+                <td class="muted small">{{ event.last_update|default:"—" }}</td>
+                <td>{{ event.username|default:"—" }}</td>
+                <td><span class="mod-type mod-type-{{ event.type|lower }}">{{ event.type_label }}</span></td>
+                <td class="mod-reason">{{ event.text|default:"—" }}</td>
+                <td class="muted small">{{ event.issued_by|default:"—" }}</td>
+                <td>{{ event.amount }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="muted">{% trans "No moderation events." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="mod-section">
+      <h2>{% trans "Help tickets" %}</h2>
+      {% if tickets %}
+        {% if tickets.pending %}
+          <div class="mod-ticket-list">
+            {% for ticket in tickets.pending %}
+              <article class="mod-ticket">
+                <header><strong>{{ ticket.author }}</strong><span class="muted small">#{{ ticket.id }} · {% if ticket.viewed %}{% trans "Viewed" %}{% else %}{% trans "Unread" %}{% endif %}</span></header>
+                <p>{{ ticket.message }}</p>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted small">{% trans "No pending tickets." %}</p>
+        {% endif %}
+        {% if tickets.answered %}
+          <details class="mod-answered">
+            <summary>{% blocktrans with count=tickets.answered|length %}Answered tickets ({{ count }}){% endblocktrans %}</summary>
+            <div class="mod-ticket-list">
+              {% for ticket in tickets.answered %}
+                <article class="mod-ticket">
+                  <header><strong>{{ ticket.author }}</strong><span class="muted small">#{{ ticket.id }}</span></header>
+                  <p>{{ ticket.message }}</p>
+                  <p class="mod-answer"><strong>{% trans "Answer" %}:</strong> {{ ticket.answer.message }}</p>
+                </article>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      {% else %}
+        <p class="muted small">{% trans "No tickets." %}</p>
+      {% endif %}
+    </div>
+
+    {% if bans and bans.entries %}
+    <div class="mod-section">
+      <h2>{% trans "Bans" %}</h2>
+      <div class="table-wrap">
+        <table class="table mod-table">
+          <thead><tr><th>{% trans "Type" %}</th><th>{% trans "User" %}</th><th>{% trans "SteamID" %}</th><th>{% trans "IP" %}</th><th>{% trans "Reason" %}</th></tr></thead>
+          <tbody>
+            {% for ban in bans.entries %}
+              <tr>
+                <td><span class="mod-type">{% if ban.kind == 'user' %}{% trans "User" %}{% elif ban.kind == 'steamid' %}SteamID{% else %}IP{% endif %}</span></td>
+                <td>{{ ban.username|default:"—" }}</td>
+                <td class="muted small">{{ ban.steamid|default:"—" }}</td>
+                <td class="muted small">{{ ban.ip|default:"—" }}</td>
+                <td class="mod-reason">{{ ban.reason|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+{% endblock %}

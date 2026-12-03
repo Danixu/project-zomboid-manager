@@ -317,11 +317,13 @@ También se puede cruzar `stats version` con la build de SteamCMD para avisar de
 
 ### Fase 1 — rápido y muy útil
 
-- [ ] **Métricas PZ en vivo** con `stats game/performance/network/connection` + histórico.
-- [ ] **Moderación/anti-cheat**: `userlog`, warning points, kicks, bans, `tickets`.
-- [ ] **Pestañas de logs**: `admin`, `cmd`, `ClientActionLogs`, `PerkLog`, PvP y diagnóstico de errores.
-- [ ] **Backups**: listar, descargar y restaurar.
-- [ ] **Opciones efectivas** con `showoptions`, `checkModsNeedUpdate` y aviso de `worldgen`.
+- [x] **Métricas PZ en vivo** con `stats game/performance/network/connection` + histórico.
+- [x] **Moderación/anti-cheat**: `userlog`, warning points, kicks, bans, `tickets`.
+- [x] **Pestañas de logs**: `admin`, `cmd`, `ClientActionLogs`, `PerkLog`, PvP y diagnóstico de errores.
+- [x] **Backups**: listar, descargar y restaurar.
+- [x] **Opciones efectivas** con `showoptions`, `checkModsNeedUpdate` y aviso de `worldgen`.
+
+> Fase 1 implementada: páginas `PZ Status`, `Moderación` y `Copias de seguridad`, fuentes de logs y muestreador histórico de métricas PZ. La restauración de backups se rechaza mientras PZ está en marcha y reasigna los archivos al usuario de PZ (`steam`).
 
 ### Fase 2 — más trabajo
 
