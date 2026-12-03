@@ -1,0 +1,70 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+
+{% block title %}{% trans "Workshop" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Steam Workshop" %}{% endblock %}
+{% block body_class %}page-workshop{% endblock %}
+
+{% block content %}
+  <div class="card workshop" id="workshop"
+       data-search-url="{% url 'server:workshop-search' %}"
+       data-download-url="{% url 'server:workshop-download' %}"
+       data-add-url="{% url 'server:workshop-add' %}"
+       data-remove-url="{% url 'server:workshop-remove' %}"
+       data-workshop-ids="{{ workshop_ids|join:';' }}"
+       data-mod-ids="{{ mod_ids|join:';' }}"
+       {% if self_managed %}data-self-managed="1"{% endif %}
+       data-i18n-searching="{% trans 'Searching…' %}"
+       data-i18n-no-results="{% trans 'No Workshop items found.' %}"
+       data-i18n-error="{% trans 'Error' %}"
+       data-i18n-add="{% trans 'Add to server' %}"
+       data-i18n-added="{% trans 'Added' %}"
+       data-i18n-already-added="{% trans 'Already added' %}"
+       data-i18n-remove="{% trans 'Remove from server' %}"
+       data-i18n-remove-confirm="{% trans 'Remove this Workshop item and its Mod IDs from the server?' %}"
+       data-i18n-removed-ok="{% trans 'Removed from the selected profile.' %}"
+       data-i18n-download="{% trans 'Download & inspect' %}"
+       data-i18n-downloading="{% trans 'Downloading… this can take a while' %}"
+       data-i18n-downloaded-ok="{% trans 'Downloaded and inspected.' %}"
+       data-i18n-download-warning="{% trans 'This downloads the full item with SteamCMD into the server workshop folder and may take a while. Continue?' %}"
+       data-i18n-desc-source="{% trans 'Detected from description; verify before adding.' %}"
+       data-i18n-local-source="{% trans 'Read from mod.info.' %}"
+       data-i18n-no-ids="{% trans 'No mod IDs detected.' %}"
+       data-i18n-mod-ids="{% trans 'Mod IDs' %}"
+       data-i18n-size="{% trans 'Size' %}"
+       data-i18n-subs="{% trans 'Subscriptions' %}"
+       data-i18n-updated="{% trans 'Updated' %}"
+       data-i18n-open="{% trans 'Open in Steam' %}"
+       data-i18n-added-ok="{% trans 'Added to the selected profile.' %}"
+       data-i18n-invalid="{% trans 'Unexpected response from the server.' %}">
+    <h1>{% trans "Steam Workshop" %}</h1>
+    <p class="muted small">
+      {% blocktrans %}Search Project Zomboid Workshop items by name, ID or URL. Mod IDs are read from <code>mod.info</code> when the item is already downloaded, or detected from the description as a best-effort.{% endblocktrans %}
+    </p>
+
+    {% if self_managed %}
+      <ul class="messages"><li class="warning">{% trans "Self-managed mods is enabled. Disable it in Server settings to add Workshop items from here." %}</li></ul>
+    {% endif %}
+
+    <div class="workshop-current">
+      <div><strong>{% trans "Current Workshop IDs" %}:</strong> <span id="ws-current-workshop">{{ workshop_ids|join:"; "|default:"—" }}</span></div>
+      <div><strong>{% trans "Current mod IDs" %}:</strong> <span id="ws-current-mods">{{ mod_ids|join:"; "|default:"—" }}</span></div>
+      <div class="muted small">{% blocktrans with name=servername %}Profile: <strong>{{ name }}</strong>{% endblocktrans %}</div>
+    </div>
+
+    <form id="ws-search-form" class="workshop-search" autocomplete="off">
+      {% csrf_token %}
+      <input type="text" id="ws-query" name="q" maxlength="200"
+             placeholder="{% trans 'Name, Workshop ID or URL' %}"
+             aria-label="{% trans 'Search the Steam Workshop' %}">
+      <button type="submit" class="btn btn-primary" id="ws-search-btn">{% trans "Search" %}</button>
+    </form>
+
+    <p class="muted small" id="ws-status"></p>
+    <ul class="messages" id="ws-error" hidden><li class="error"></li></ul>
+    <div id="ws-results" class="workshop-results"></div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/workshop.js' %}"></script>{% endblock %}

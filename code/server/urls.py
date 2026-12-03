@@ -39,6 +39,12 @@ urlpatterns = [
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
+    # Steam Workshop search + Mod ID detection.
+    path('workshop/', views.workshop_page, name='workshop'),
+    path('workshop/search/', views.workshop_search, name='workshop-search'),
+    path('workshop/download/', views.workshop_download, name='workshop-download'),
+    path('workshop/add/', views.workshop_add, name='workshop-add'),
+    path('workshop/remove/', views.workshop_remove, name='workshop-remove'),
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),

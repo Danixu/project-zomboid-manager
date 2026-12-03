@@ -1,3 +1,8 @@
+from __future__ import annotations
+
+import logging
+import re
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -10,6 +15,8 @@ from django.views.decorators.http import require_POST
 
 from . import pz_server
 from .models import UserProfile
+
+logger = logging.getLogger(__name__)
 
 # Login / logout are handled by django.contrib.auth.views.LoginView /
 # LogoutView (see server/urls.py).
@@ -606,3 +613,153 @@ def pz_user_action(request):
         'transport': result['transport'], 'confirmed': result['confirmed'],
         'users': users, 'bans': bans, 'lock': lock,
     })
+
+
+# --- Steam Workshop search ------------------------------------------------
+# Search by name/ID, download an item with SteamCMD to read mod.info, and
+# append the Workshop/mod IDs to the selected profile. Permission: the same
+# as editing the server configuration.
+
+WORKSHOP_PERM = 'server.change_server_config'
+
+
+def _split_ids(value: str) -> list[str]:
+    return [item.strip() for item in (value or '').split(';') if item.strip()]
+
+
+def _merged_ids(*values: str) -> list[str]:
+    out: list[str] = []
+    for value in values:
+        for item in _split_ids(value):
+            if item not in out:
+                out.append(item)
+    return out
+
+
+@login_required
+@permission_required(WORKSHOP_PERM, raise_exception=True)
+def workshop_page(request):
+    from . import pz_config
+
+    servername = pz_config.selected_profile_name()
+    cfg = pz_config.load(servername)
+    profile = pz_config.profile(servername) if servername else {}
+    return render(request, 'server/workshop.html', {
+        'servername': servername,
+        'workshop_ids': _merged_ids(
+            cfg.get('WORKSHOP_IDS', ''), profile.get('WORKSHOP_IDS', '')
+        ),
+        'mod_ids': _merged_ids(
+            cfg.get('MOD_IDS', ''), profile.get('MOD_IDS', '')
+        ),
+        'self_managed': str(cfg.get('SELF_MANAGED_MODS') or '').lower() in ('1', 'true'),
+    })
+
+
+@login_required
+@permission_required(WORKSHOP_PERM, raise_exception=True)
+def workshop_search(request):
+    from . import workshop
+
+    query = (request.GET.get('q') or '').strip()
+    if not query:
+        return JsonResponse(
+            {'ok': False, 'error': _('Enter a name, Workshop ID or URL.')},
+            status=400,
+        )
+    try:
+        result = workshop.search(query)
+    except workshop.WorkshopError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+    except Exception:  # noqa: BLE001 - network/parse errors become a UI message
+        logger.exception('Workshop search failed')
+        return JsonResponse(
+            {'ok': False, 'error': _('Workshop search failed.')}, status=502
+        )
+    return JsonResponse({'ok': True, **result})
+
+
+@login_required
+@permission_required(WORKSHOP_PERM, raise_exception=True)
+@require_POST
+def workshop_download(request):
+    from . import workshop
+
+    item_id = (request.POST.get('id') or '').strip()
+    if not item_id.isdigit():
+        return JsonResponse({'ok': False, 'error': _('Invalid Workshop ID.')}, status=400)
+    try:
+        result = workshop.download_and_inspect(item_id)
+    except workshop.WorkshopError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+    except Exception:  # noqa: BLE001
+        logger.exception('Workshop download failed')
+        return JsonResponse(
+            {'ok': False, 'error': _('Workshop download failed.')}, status=502
+        )
+    return JsonResponse({'ok': True, **result})
+
+
+def _workshop_post_ids(request):
+    """Validate the Workshop ID + mod IDs posted by the Workshop page."""
+    item_id = (request.POST.get('id') or '').strip()
+    if not item_id.isdigit():
+        return None, None, JsonResponse(
+            {'ok': False, 'error': _('Invalid Workshop ID.')}, status=400
+        )
+    raw_mods = (request.POST.get('mod_ids') or '').replace(',', ';')
+    mod_ids = [item.strip() for item in raw_mods.split(';') if item.strip()]
+    if any(not re.fullmatch(r'[A-Za-z0-9_. -]+', item) for item in mod_ids):
+        return None, None, JsonResponse(
+            {'ok': False, 'error': _('Invalid mod ID.')}, status=400
+        )
+    return item_id, mod_ids, None
+
+
+def _self_managed_response():
+    return JsonResponse(
+        {'ok': False, 'error': _('Self-managed mods is enabled; disable it to manage Workshop items from the app.')},
+        status=409,
+    )
+
+
+@login_required
+@permission_required(WORKSHOP_PERM, raise_exception=True)
+@require_POST
+def workshop_add(request):
+    from . import pz_config
+
+    item_id, mod_ids, error = _workshop_post_ids(request)
+    if error is not None:
+        return error
+    try:
+        result = pz_config.add_mods([item_id], mod_ids)
+    except ValueError:
+        return _self_managed_response()
+    except Exception:  # noqa: BLE001
+        logger.exception('Could not add Workshop item')
+        return JsonResponse(
+            {'ok': False, 'error': _('Could not save the mod list.')}, status=500
+        )
+    return JsonResponse({'ok': True, **result})
+
+
+@login_required
+@permission_required(WORKSHOP_PERM, raise_exception=True)
+@require_POST
+def workshop_remove(request):
+    from . import pz_config
+
+    item_id, mod_ids, error = _workshop_post_ids(request)
+    if error is not None:
+        return error
+    try:
+        result = pz_config.remove_mods([item_id], mod_ids)
+    except ValueError:
+        return _self_managed_response()
+    except Exception:  # noqa: BLE001
+        logger.exception('Could not remove Workshop item')
+        return JsonResponse(
+            {'ok': False, 'error': _('Could not save the mod list.')}, status=500
+        )
+    return JsonResponse({'ok': True, **result})

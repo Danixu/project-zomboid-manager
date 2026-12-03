@@ -1,5 +1,6 @@
 {% load static %}
 {% load i18n %}
+{% load pz_icons %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE|default:'es' }}" data-theme="{{ request.user.profile.theme|default:'dark' }}">
 <head>
@@ -24,29 +25,32 @@
       <span class="nav-heading">{% trans "Project Zomboid Server" %}</span>
       <a class="nav-item {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}"
          href="{% url 'server:home' %}">
-        <span class="nav-ico" aria-hidden="true">⌂</span> {% trans "Home" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'home' %}</span> {% trans "Home" %}
       </a>
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'server-config' %}is-active{% endif %}" href="{% url 'server:server-config' %}">
-        <span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Server settings" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'settings' %}</span> {% trans "Server settings" %}
       </a>
-      {% endif %}
-      {% if perms.server.view_server_logs %}
-      <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
-         href="{% url 'server:pz-logs' %}">
-        <span class="nav-ico" aria-hidden="true">≣</span> {% trans "Server Logs" %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'workshop' %}is-active{% endif %}" href="{% url 'server:workshop' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'workshop' %}</span> {% trans "Workshop" %}
       </a>
       {% endif %}
       {% if perms.server.use_rcon %}
       <a class="nav-item {% if request.resolver_match.url_name == 'rcon' %}is-active{% endif %}"
          href="{% url 'server:rcon' %}">
-        <span class="nav-ico" aria-hidden="true">⌨</span> {% trans "RCON Console" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'console' %}</span> {% trans "RCON Console" %}
       </a>
       {% endif %}
       {% if perms.server.manage_pz_users %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-users' %}is-active{% endif %}"
          href="{% url 'server:pz-users' %}">
-        <span class="nav-ico" aria-hidden="true">👥</span> {% trans "PZ Users" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'users' %}</span> {% trans "PZ Users" %}
+      </a>
+      {% endif %}
+      {% if perms.server.view_server_logs %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
+         href="{% url 'server:pz-logs' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'logs' %}</span> {% trans "Server Logs" %}
       </a>
       {% endif %}
     </nav>
@@ -57,11 +61,11 @@
       <span class="nav-heading">{% trans "Application" %}</span>
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'app-settings' %}is-active{% endif %}" href="{% url 'server:app-settings' %}">
-        <span class="nav-ico" aria-hidden="true">🛠</span> {% trans "Application settings" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'tools' %}</span> {% trans "Application settings" %}
       </a>
       {% endif %}
       <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
-        <span class="nav-ico" aria-hidden="true">👤</span> {% trans "Users & groups" %}
+        <span class="nav-ico" aria-hidden="true">{% icon 'user' %}</span> {% trans "Users & groups" %}
       </a>
     </nav>
     {% endif %}
@@ -78,7 +82,7 @@
           {% endif %}
         </span>
       </div>
-      <a class="nav-item profile-link" href="{% url 'server:profile' %}"><span class="nav-ico" aria-hidden="true">⚙</span> {% trans "Profile" %}</a>
+      <a class="nav-item profile-link" href="{% url 'server:profile' %}"><span class="nav-ico" aria-hidden="true">{% icon 'profile' %}</span> {% trans "Profile" %}</a>
       <form method="post" action="{% url 'server:logout' %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-danger btn-block">{% trans "Log out" %}</button>

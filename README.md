@@ -77,6 +77,13 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   equals the **server actually in use** (`-servername` of the live PZ
   process, read from `/proc/<pid>/cmdline`) **and PZ is running**: changing
   profile locks it until restart on the new profile. See `server/pz_users.py`.
+- **Steam Workshop search** `/workshop/` (menu **Workshop**; permission
+  **`server.change_server_config`**): search by **name, Workshop ID or URL**,
+  show metadata/preview, expand collections, detect **Mod IDs** from
+  `mod.info` (already downloaded) or the description (best effort), and use
+  **SteamCMD** to download + inspect an item when the IDs must be reliable.
+  Adds/removes `WorkshopItems`/`Mods` in the selected profile, marking
+  items that are already installed. See `server/workshop.py`.
 - **RCON console** `/rcon/` (menu **RCON Console**; special permission
   **`server.use_rcon`**, not granted by default): full-height terminal to run
   Project Zomboid server commands directly over **Source RCON** (`RCONPort`,

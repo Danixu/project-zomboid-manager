@@ -110,6 +110,9 @@
                     {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
                       <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
                     {% endif %}
+                    {% if f.name == 'WORKSHOP_IDS' %}
+                      <a class="small" href="{% url 'server:workshop' %}">{% trans "Search the Workshop" %}</a>
+                    {% endif %}
                   {% endif %}
                 {% endif %}
               {% endif %}

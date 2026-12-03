@@ -1,4 +1,5 @@
 {% load i18n %}
+{% load pz_icons %}
 {% comment %}
 Home-page system-performance card. Data comes from:
   GET server:system-metrics          (current snapshot JSON)
@@ -10,21 +11,21 @@ Only rendered for users with `server.view_server_status`.
   aria-labelledby="system-metrics-title"
   data-current-url="{% url 'server:system-metrics' %}"
   data-history-url="{% url 'server:system-metrics-history' %}"
-  data-i18n-container="{% trans 'container'|escapejs %}"
-  data-i18n-native="{% trans 'native'|escapejs %}"
-  data-i18n-last-hour="{% trans 'last hour'|escapejs %}"
-  data-i18n-updated="{% trans 'updated'|escapejs %}"
-  data-i18n-collecting="{% trans 'Collecting data…'|escapejs %}"
-  data-i18n-no-data="{% trans 'No samples yet.'|escapejs %}"
-  data-i18n-error="{% trans 'Could not load metrics.'|escapejs %}"
-  data-i18n-received="{% trans 'received'|escapejs %}"
-  data-i18n-sent="{% trans 'sent'|escapejs %}"
-  data-i18n-free="{% trans 'free'|escapejs %}"
-  data-i18n-used="{% trans 'used'|escapejs %}"
-  data-i18n-of="{% trans 'of'|escapejs %}"
-  data-i18n-cores="{% trans 'cores'|escapejs %}">
+  data-i18n-container="{% trans 'container' %}"
+  data-i18n-native="{% trans 'native' %}"
+  data-i18n-last-hour="{% trans 'last hour' %}"
+  data-i18n-updated="{% trans 'updated' %}"
+  data-i18n-collecting="{% trans 'Collecting data…' %}"
+  data-i18n-no-data="{% trans 'No samples yet.' %}"
+  data-i18n-error="{% trans 'Could not load metrics.' %}"
+  data-i18n-received="{% trans 'received' %}"
+  data-i18n-sent="{% trans 'sent' %}"
+  data-i18n-free="{% trans 'free' %}"
+  data-i18n-used="{% trans 'used' %}"
+  data-i18n-of="{% trans 'of' %}"
+  data-i18n-cores="{% trans 'cores' %}">
   <header class="card-head metrics-head">
-    <h2 class="card-title" id="system-metrics-title">📊 {% trans "Server performance" %}</h2>
+    <h2 class="card-title" id="system-metrics-title"><span class="card-title-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "Server performance" %}</h2>
     <div class="metrics-head-meta">
       <span class="badge" id="metrics-scope"><span class="dot" aria-hidden="true"></span><span id="metrics-scope-label">…</span></span>
       <span class="metrics-window" id="metrics-window">{% trans "last hour" %}</span>

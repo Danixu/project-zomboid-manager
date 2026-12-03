@@ -1099,3 +1099,121 @@ msgstr "Inicio"
 
 msgid "Retry delay (seconds)"
 msgstr "Retardo entre reintentos (segundos)"
+
+msgid "Workshop"
+msgstr "Workshop"
+
+msgid "Steam Workshop"
+msgstr "Workshop de Steam"
+
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgid "No Workshop items found."
+msgstr "No se han encontrado elementos del Workshop."
+
+msgid "Add to server"
+msgstr "Añadir al servidor"
+
+msgid "Added"
+msgstr "Añadido"
+
+msgid "Download & inspect"
+msgstr "Descargar e inspeccionar"
+
+msgid "Downloading… this can take a while"
+msgstr "Descargando… esto puede tardar"
+
+msgid "This downloads the full item with SteamCMD into the server workshop folder and may take a while. Continue?"
+msgstr "Esto descarga el elemento completo con SteamCMD en la carpeta del Workshop del servidor y puede tardar. ¿Continuar?"
+
+msgid "Detected from description; verify before adding."
+msgstr "Detectado en la descripción; verifica antes de añadir."
+
+msgid "Read from mod.info."
+msgstr "Leído de mod.info."
+
+msgid "No mod IDs detected."
+msgstr "No se han detectado IDs de mods."
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Subscriptions"
+msgstr "Suscripciones"
+
+msgid "Updated"
+msgstr "Actualizado"
+
+msgid "Open in Steam"
+msgstr "Abrir en Steam"
+
+msgid "Added to the selected profile."
+msgstr "Añadido al perfil seleccionado."
+
+msgid "Unexpected response from the server."
+msgstr "Respuesta inesperada del servidor."
+
+msgid "Search Project Zomboid Workshop items by name, ID or URL. Mod IDs are read from <code>mod.info</code> when the item is already downloaded, or detected from the description as a best-effort."
+msgstr "Busca elementos del Workshop de Project Zomboid por nombre, ID o URL. Los IDs de mods se leen de <code>mod.info</code> si el elemento ya está descargado, o se detectan en la descripción como mejor esfuerzo."
+
+msgid "Self-managed mods is enabled. Disable it in Server settings to add Workshop items from here."
+msgstr "«Mods autogestionados» está activado. Desactívalo en Ajustes del servidor para añadir elementos del Workshop desde aquí."
+
+msgid "Current Workshop IDs"
+msgstr "IDs de Workshop actuales"
+
+msgid "Current mod IDs"
+msgstr "IDs de mods actuales"
+
+msgid "Profile: <strong>%(name)s</strong>"
+msgstr "Perfil: <strong>%(name)s</strong>"
+
+msgid "Name, Workshop ID or URL"
+msgstr "Nombre, ID de Workshop o URL"
+
+msgid "Search the Steam Workshop"
+msgstr "Buscar en el Workshop de Steam"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Enter a name, Workshop ID or URL."
+msgstr "Introduce un nombre, ID de Workshop o URL."
+
+msgid "Workshop search failed."
+msgstr "La búsqueda en el Workshop ha fallado."
+
+msgid "Invalid Workshop ID."
+msgstr "ID de Workshop no válido."
+
+msgid "Workshop download failed."
+msgstr "La descarga del Workshop ha fallado."
+
+msgid "Invalid mod ID."
+msgstr "ID de mod no válido."
+
+msgid "Could not save the mod list."
+msgstr "No se pudo guardar la lista de mods."
+
+msgid "Self-managed mods is enabled; disable it to manage Workshop items from the app."
+msgstr "«Mods autogestionados» está activado; desactívalo para gestionar elementos del Workshop desde la aplicación."
+
+msgid "Search the Workshop"
+msgstr "Buscar en el Workshop"
+
+
+msgid "Already added"
+msgstr "Ya añadido"
+
+msgid "Remove from server"
+msgstr "Eliminar del servidor"
+
+msgid "Remove this Workshop item and its Mod IDs from the server?"
+msgstr "¿Eliminar este elemento del Workshop y sus IDs de mods del servidor?"
+
+msgid "Removed from the selected profile."
+msgstr "Eliminado del perfil seleccionado."
+
+msgid "Downloaded and inspected."
+msgstr "Descargado e inspeccionado."

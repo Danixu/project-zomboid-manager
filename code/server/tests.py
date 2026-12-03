@@ -1664,3 +1664,356 @@ class PzUserTransportTests(TestCase):
         with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
              mock.patch('server.pz_server.console_available', return_value=False):
             self.assertEqual(pz_users.available_transport(), '')
+
+
+# ---------------------------------------------------------------------------
+# Steam Workshop search / Mod ID detection
+# ---------------------------------------------------------------------------
+
+from . import workshop  # noqa: E402
+
+
+class WorkshopModuleTests(TestCase):
+    def test_parse_workshop_id(self):
+        self.assertEqual(workshop.parse_workshop_id('2200148440'), '2200148440')
+        self.assertEqual(
+            workshop.parse_workshop_id(
+                'https://steamcommunity.com/sharedfiles/filedetails/?id=2200148440'
+            ),
+            '2200148440',
+        )
+        self.assertIsNone(workshop.parse_workshop_id('brita'))
+
+    def test_extract_mod_ids_from_description(self):
+        text = 'Mod ID: Brita\nMod IDs: Other, Third\nNo mod id here'
+        self.assertEqual(
+            workshop.extract_mod_ids_from_description(text),
+            ['Brita', 'Other'],
+        )
+        self.assertEqual(workshop.extract_mod_ids_from_description('nothing'), [])
+
+    def test_extract_mod_ids_from_html_table(self):
+        text = (
+            '<div class="bb_table_td">\tMod ID:\t</div>'
+            '<div class="bb_table_td">\tISA_41\t</div>'
+        )
+        self.assertEqual(
+            workshop.extract_mod_ids_from_description(text), ['ISA_41'],
+        )
+
+    def test_extract_mod_ids_from_bbcode_table_with_nbsp(self):
+        text = '[tr][td]\tMod\xa0ID:\t[/td][td]\tISA_41\t[/td][/tr]'
+        self.assertEqual(
+            workshop.extract_mod_ids_from_description(text), ['ISA_41'],
+        )
+
+    def test_extract_mod_ids_from_is_sentence(self):
+        text = 'Latest mod id is "ISA_41".'
+        self.assertEqual(
+            workshop.extract_mod_ids_from_description(text), ['ISA_41'],
+        )
+
+    def test_parse_mod_infos_reads_all_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / 'mods' / 'A').mkdir(parents=True)
+            (base / 'mods' / 'A' / 'mod.info').write_text('name=Alpha\nid=AlphaMod\n')
+            (base / 'mods' / 'B').mkdir(parents=True)
+            (base / 'mods' / 'B' / 'mod.info').write_text('name=Beta\nid=BetaMod\n')
+            self.assertEqual(
+                workshop.parse_mod_infos(base),
+                [
+                    {'id': 'AlphaMod', 'name': 'Alpha'},
+                    {'id': 'BetaMod', 'name': 'Beta'},
+                ],
+            )
+
+    def test_local_mod_info_uses_workshop_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            info_dir = root / '111' / 'mods' / 'M'
+            info_dir.mkdir(parents=True)
+            (info_dir / 'mod.info').write_text('id=LocalMod\nname=Local\n')
+            with mock.patch.object(workshop, 'workshop_roots', return_value=[root]):
+                self.assertEqual(
+                    workshop.local_mod_info('111'),
+                    [{'id': 'LocalMod', 'name': 'Local'}],
+                )
+
+    def _fake_post(self, details, collections=None):
+        collections = collections or {'response': {'collectiondetails': []}}
+
+        def fake(url, fields):
+            if url == workshop.COLLECTION_URL:
+                return collections
+            ids = [fields[key] for key in fields if key.startswith('publishedfileids[')]
+            return {'response': {'publishedfiledetails': [
+                details[item] for item in ids if item in details
+            ]}}
+        return fake
+
+    def test_search_by_name_parses_html_and_details(self):
+        page = (
+            'x sharedfiles/filedetails/?id=111111111 y '
+            'sharedfiles/filedetails/?id=111111111 z '
+            'sharedfiles/filedetails/?id=222222222'
+        )
+        details = {
+            '111111111': {'publishedfileid': '111111111', 'result': 1, 'title': 'Alpha',
+                    'description': 'Mod ID: AlphaMod', 'file_size': '1024'},
+            '222222222': {'publishedfileid': '222222222', 'result': 1, 'title': 'Beta',
+                    'description': 'no id', 'file_size': '2048'},
+        }
+        with mock.patch.object(workshop, '_http_get', return_value=page), \
+             mock.patch.object(workshop, '_http_post',
+                               side_effect=self._fake_post(details)), \
+             mock.patch.object(workshop, 'local_mod_info', return_value=[]):
+            result = workshop.search('alpha')
+        self.assertEqual([item['id'] for item in result['results']], ['111111111', '222222222'])
+        self.assertEqual(
+            result['results'][0]['mod_ids'],
+            [{'id': 'AlphaMod', 'name': ''}],
+        )
+        self.assertEqual(result['results'][0]['mod_ids_source'], 'description')
+        self.assertEqual(result['results'][1]['mod_ids_source'], 'none')
+
+    def test_search_expands_collections(self):
+        page = 'sharedfiles/filedetails/?id=999999999'
+        details = {
+            '999999999': {'publishedfileid': '999999999', 'result': 1, 'title': 'Collection'},
+            '111111111': {'publishedfileid': '111111111', 'result': 1, 'title': 'Child',
+                    'description': 'Mod ID: ChildMod'},
+        }
+        collections = {'response': {'collectiondetails': [
+            {'publishedfileid': '999999999', 'result': 1,
+             'children': [{'publishedfileid': '111111111'}]},
+        ]}}
+
+        def fake_post(url, fields):
+            ids = [fields[key] for key in fields if key.startswith('publishedfileids[')]
+            if url == workshop.COLLECTION_URL:
+                if '999999999' in ids:
+                    return collections
+                return {'response': {'collectiondetails': []}}
+            return {'response': {'publishedfiledetails': [
+                details[item] for item in ids if item in details
+            ]}}
+
+        with mock.patch.object(workshop, '_http_get', return_value=page), \
+             mock.patch.object(workshop, '_http_post', side_effect=fake_post), \
+             mock.patch.object(workshop, 'local_mod_info', return_value=[]):
+            result = workshop.search('999999999')
+        self.assertEqual([item['id'] for item in result['results']], ['111111111'])
+
+    def test_download_and_inspect_moves_into_pz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source = base / 'steam' / '111'
+            mod_dir = source / 'mods' / 'M'
+            mod_dir.mkdir(parents=True)
+            (mod_dir / 'mod.info').write_text('id=DownloadedMod\nname=Downloaded\n')
+            install = base / 'install' / 'steamapps' / 'workshop' / 'content' / '108600'
+            process = mock.Mock(returncode=0, stdout='Success. Downloaded item 111', stderr='')
+            with mock.patch.object(workshop, '_steamcmd', return_value=Path('/fake/steamcmd')), \
+                 mock.patch.object(workshop.subprocess, 'run', return_value=process), \
+                 mock.patch.object(workshop, '_find_downloaded_dir', return_value=source), \
+                 mock.patch('server.pz_config.workshop_content_dir', return_value=install):
+                result = workshop.download_and_inspect('111')
+            self.assertEqual(
+                result['mod_ids'],
+                [{'id': 'DownloadedMod', 'name': 'Downloaded'}],
+            )
+            self.assertEqual(result['source'], 'local')
+            self.assertTrue((install / '111' / 'mods' / 'M' / 'mod.info').is_file())
+            self.assertFalse(source.exists())
+
+    def test_download_failure_raises(self):
+        process = mock.Mock(returncode=1, stdout='boom', stderr='')
+        with mock.patch.object(workshop, '_steamcmd', return_value=Path('/fake/steamcmd')), \
+             mock.patch.object(workshop.subprocess, 'run', return_value=process):
+            with self.assertRaises(workshop.WorkshopError):
+                workshop.download_and_inspect('111')
+
+
+class WorkshopViewTests(TestCase):
+    def _perm_user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        return user
+
+    def test_page_renders(self):
+        from .models import ServerProfile
+        ServerProfile.objects.create(name='servertest', is_selected=True)
+        self.client.force_login(self._perm_user('ws1'))
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            response = self.client.get(reverse('server:workshop'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'workshop.js')
+        self.assertNotContains(response, '\\u003B')
+        self.assertContains(
+            response,
+            'data-i18n-desc-source="Detectado en la descripción; verifica antes de añadir."',
+        )
+
+    def test_search_view(self):
+        self.client.force_login(self._perm_user('ws2'))
+        with mock.patch(
+            'server.workshop.search',
+            return_value={'query': 'x', 'results': []},
+        ) as search:
+            response = self.client.get(reverse('server:workshop-search'), {'q': 'x'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['results'], [])
+        search.assert_called_once_with('x')
+
+    def test_search_view_requires_query(self):
+        self.client.force_login(self._perm_user('ws3'))
+        response = self.client.get(reverse('server:workshop-search'))
+        self.assertEqual(response.status_code, 400)
+
+    def test_add_view_appends_and_dedupes(self):
+        from .models import ServerProfile
+        ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={'WORKSHOP_IDS': '111', 'MOD_IDS': 'A'},
+        )
+        self.client.force_login(self._perm_user('ws4'))
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'WORKSHOP_IDS': '111', 'MOD_IDS': 'A',
+                          'SELF_MANAGED_MODS': '0'},
+        ), mock.patch(
+            'server.pz_config.profile',
+            return_value={'WORKSHOP_IDS': '111', 'MOD_IDS': 'A'},
+        ), mock.patch('server.pz_config.write_server_ini') as write:
+            response = self.client.post(
+                reverse('server:workshop-add'),
+                {'id': '111', 'mod_ids': 'A;B'},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['workshop_ids'], ['111'])
+        self.assertEqual(response.json()['mod_ids'], ['A', 'B'])
+        write.assert_called_once()
+
+    def test_add_view_blocks_self_managed(self):
+        self.client.force_login(self._perm_user('ws5'))
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'SELF_MANAGED_MODS': '1'},
+        ), mock.patch(
+            'server.pz_config.selected_profile_name',
+            return_value='servertest',
+        ):
+            response = self.client.post(
+                reverse('server:workshop-add'), {'id': '111'},
+            )
+        self.assertEqual(response.status_code, 409)
+
+    def test_download_view(self):
+        self.client.force_login(self._perm_user('ws6'))
+        with mock.patch(
+            'server.workshop.download_and_inspect',
+            return_value={'id': '111', 'mod_ids': [], 'source': 'none', 'path': '/x'},
+        ) as download:
+            response = self.client.post(
+                reverse('server:workshop-download'), {'id': '111'},
+            )
+        self.assertEqual(response.status_code, 200)
+        download.assert_called_once_with('111')
+
+
+class AddModsTests(TestCase):
+    def test_add_mods_updates_profile_and_ini(self):
+        from . import pz_config
+        from .models import ServerProfile
+        ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={'SELF_MANAGED_MODS': '0'},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_config.read_server_ini', return_value={}):
+                result = pz_config.add_mods(
+                    ['111'], ['A', 'B'], servername='servertest',
+                )
+            ini = cache / 'Server' / 'servertest.ini'
+            self.assertTrue(ini.is_file())
+            text = ini.read_text()
+            self.assertIn('WorkshopItems=111', text)
+            self.assertIn('Mods=A;B', text)
+        self.assertEqual(result['workshop_ids'], ['111'])
+        self.assertEqual(result['mod_ids'], ['A', 'B'])
+        profile = ServerProfile.objects.get(name='servertest')
+        self.assertEqual(profile.settings['WORKSHOP_IDS'], '111')
+        self.assertEqual(profile.settings['MOD_IDS'], 'A;B')
+
+
+class RemoveModsTests(TestCase):
+    def test_remove_mods_updates_profile_and_ini(self):
+        from . import pz_config
+        from .models import ServerProfile
+        ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={
+                'WORKSHOP_IDS': '111;222',
+                'MOD_IDS': 'A;B',
+                'SELF_MANAGED_MODS': '0',
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_config.read_server_ini', return_value={}):
+                result = pz_config.remove_mods(
+                    ['111'], ['A'], servername='servertest',
+                )
+            ini = cache / 'Server' / 'servertest.ini'
+            text = ini.read_text()
+            self.assertIn('WorkshopItems=222', text)
+            self.assertIn('Mods=B', text)
+            self.assertNotIn('WorkshopItems=111', text)
+        self.assertEqual(result['workshop_ids'], ['222'])
+        self.assertEqual(result['mod_ids'], ['B'])
+        profile = ServerProfile.objects.get(name='servertest')
+        self.assertEqual(profile.settings['WORKSHOP_IDS'], '222')
+        self.assertEqual(profile.settings['MOD_IDS'], 'B')
+
+
+class WorkshopRemoveViewTests(TestCase):
+    def _perm_user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        return user
+
+    def test_remove_view(self):
+        self.client.force_login(self._perm_user('ws7'))
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'WORKSHOP_IDS': '111', 'MOD_IDS': 'A',
+                          'SELF_MANAGED_MODS': '0'},
+        ), mock.patch(
+            'server.pz_config.profile',
+            return_value={'WORKSHOP_IDS': '111', 'MOD_IDS': 'A'},
+        ), mock.patch('server.pz_config.write_server_ini'):
+            response = self.client.post(
+                reverse('server:workshop-remove'),
+                {'id': '111', 'mod_ids': 'A'},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['workshop_ids'], [])
+        self.assertEqual(response.json()['mod_ids'], [])
+
+    def test_remove_view_blocks_self_managed(self):
+        self.client.force_login(self._perm_user('ws8'))
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'SELF_MANAGED_MODS': '1'},
+        ), mock.patch(
+            'server.pz_config.selected_profile_name',
+            return_value='servertest',
+        ):
+            response = self.client.post(
+                reverse('server:workshop-remove'), {'id': '111'},
+            )
+        self.assertEqual(response.status_code, 409)

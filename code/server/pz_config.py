@@ -790,6 +790,91 @@ def _write_profile(name: str, values: dict[str, str]) -> None:
     obj.save(update_fields=['settings', 'updated_at'])
 
 
+def _merge_profile_settings(name: str, updates: dict[str, str]) -> None:
+    """Merge a few values into a profile without dropping the other settings."""
+    from .models import ServerProfile
+    obj, _ = ServerProfile.objects.get_or_create(name=name)
+    settings = dict(obj.settings or {})
+    settings.update(updates)
+    obj.settings = settings
+    obj.save(update_fields=['settings', 'updated_at'])
+
+
+def _clean_id_list(values) -> list[str]:
+    out: list[str] = []
+    for value in values:
+        text = str(value or '').strip()
+        if not text or any(ch in text for ch in (';', '\r', '\n')):
+            continue
+        if text not in out:
+            out.append(text)
+    return out
+
+
+def _mod_list_state(name: str) -> tuple[list[str], list[str]]:
+    """Current Workshop/mod IDs from the profile and its INI (merged)."""
+    data = load(name)
+    if str(data.get('SELF_MANAGED_MODS') or '').strip().lower() in ('1', 'true'):
+        raise ValueError(
+            'Self-managed mods is enabled; disable it to manage Workshop items from the app.'
+        )
+    profile_data = profile(name)
+    current_workshop = _clean_id_list(
+        (data.get('WORKSHOP_IDS') or '').split(';')
+        + (profile_data.get('WORKSHOP_IDS') or '').split(';')
+    )
+    current_mods = _clean_id_list(
+        (data.get('MOD_IDS') or '').split(';')
+        + (profile_data.get('MOD_IDS') or '').split(';')
+    )
+    return current_workshop, current_mods
+
+
+def _save_mod_ids(
+    name: str, workshop_ids: list[str], mod_ids: list[str]
+) -> dict:
+    updates = {
+        'WORKSHOP_IDS': ';'.join(workshop_ids),
+        'MOD_IDS': ';'.join(mod_ids),
+    }
+    _merge_profile_settings(name, updates)
+    try:
+        write_server_ini(updates, servername=name)
+    except OSError:
+        pass
+    return {
+        'servername': name,
+        'workshop_ids': workshop_ids,
+        'mod_ids': mod_ids,
+    }
+
+
+def add_mods(workshop_ids, mod_ids, servername: str | None = None) -> dict:
+    """Append workshop/mod IDs to a profile and its PZ INI (deduplicated)."""
+    name = servername or selected_profile_name() or 'servertest'
+    current_workshop, current_mods = _mod_list_state(name)
+    new_workshop = current_workshop + [
+        item for item in _clean_id_list(workshop_ids) if item not in current_workshop
+    ]
+    new_mods = current_mods + [
+        item for item in _clean_id_list(mod_ids) if item not in current_mods
+    ]
+    return _save_mod_ids(name, new_workshop, new_mods)
+
+
+def remove_mods(workshop_ids, mod_ids, servername: str | None = None) -> dict:
+    """Remove workshop/mod IDs from a profile and its PZ INI."""
+    name = servername or selected_profile_name() or 'servertest'
+    current_workshop, current_mods = _mod_list_state(name)
+    drop_workshop = set(_clean_id_list(workshop_ids))
+    drop_mods = set(_clean_id_list(mod_ids))
+    return _save_mod_ids(
+        name,
+        [item for item in current_workshop if item not in drop_workshop],
+        [item for item in current_mods if item not in drop_mods],
+    )
+
+
 def _select_only(name: str) -> None:
     """Mark `name` as the selected profile (exactly one)."""
     from .models import ServerProfile
