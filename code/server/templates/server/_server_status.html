@@ -2,8 +2,10 @@
 {# Compact server status + controls, shown in the topbar on every page. #}
 {% if perms.server.view_server_status %}
 <div class="server-status" id="server-status" aria-label="{% trans 'Server status' %}">
-  {# tri-state: pz_starting -> warn "Starting"; pz_running -> ok "Running"; else danger "Stopped" #}
-  {% if pz_starting %}
+  {# pz_stopping -> warn "Stopping"; pz_starting -> warn "Starting"; pz_running -> ok "Running"; else danger "Stopped" #}
+  {% if pz_stopping %}
+    <span class="badge warn" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopping" %}</span></span>
+  {% elif pz_starting %}
     <span class="badge warn" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Starting" %}</span></span>
   {% elif pz_running %}
     <span class="badge ok" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Running" %}</span></span>
@@ -13,13 +15,16 @@
   <span class="badge server-version" id="pz-version-badge" title="{% trans 'Version' %}"><span id="pz-version-label">{{ pz_version }}</span></span>
 
   {% comment %}Single toggle. While starting, show it as already started (Stop)
-     and allow CANCELLING the in-progress start + retries -> pz-stop.{% endcomment %}
+     and allow CANCELLING the in-progress start + retries -> pz-stop. While
+     stopping, disable both actions until PZ has saved and exited.{% endcomment %}
   {% if perms.server.change_server_status %}
   <form id="pz-toggle-form" method="post"
-        action="{% if pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
+        action="{% if pz_stopping or pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    {% if pz_running or pz_starting %}
+    {% if pz_stopping %}
+      <button type="submit" class="btn btn-danger" id="pz-toggle-btn" disabled>{% trans "Stopping" %}</button>
+    {% elif pz_running or pz_starting %}
       <button type="submit" class="btn btn-danger" id="pz-toggle-btn">{% trans "Stop" %}</button>
     {% else %}
       <button type="submit" class="btn btn-primary" id="pz-toggle-btn">{% trans "Start" %}</button>
@@ -29,7 +34,7 @@
   <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" class="btn btn-ghost" id="pz-restart-btn">{% trans "Restart" %}</button>
+    <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if pz_stopping %} disabled{% endif %}>{% trans "Restart" %}</button>
   </form>
   {% endif %}
 </div>

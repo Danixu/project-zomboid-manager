@@ -1,5 +1,6 @@
 {% extends "server/base.html" %}
 {% load i18n pz_filters %}
+{% load static %}
 
 {% block title %}{% trans "Server settings" %} · Project Zomboid Manager  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
   <script>
@@ -8,6 +9,8 @@
         document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
   </script>
 {% endblock %}
+{% block body_class %}page-server-config{% endblock %}
+
 {% block topbar_title %}{% trans "Server settings" %}  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
   <script>
     (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
@@ -23,32 +26,36 @@
     {% blocktrans %}Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply.{% endblocktrans %}
   </p>
 
-  <form method="post" action="{% url 'server:server-config-update' %}" class="stack" id="server-config-form">{% csrf_token %}
+  <form method="post" action="{% url 'server:server-config-update' %}" class="stack" id="server-config-form" autocomplete="off">{% csrf_token %}
+    {# Server profile selector — top; picking one only PREVIEWS it (Save persists). #}
+    <div class="cfg-field cfg-profile-field">
+      <span class="cfg-label">{% trans "Server profile" %}</span>
+      <span class="combo">
+        <select id="servername-combo" name="SERVERNAME" title="{% trans 'Choose an existing server profile or create a new one.' %}"
+                onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
+          {% for ini in available_inis %}
+            <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
+          {% endfor %}
+          {% if not available_inis %}<option value="{{ cfg|get_item:'SERVERNAME' }}">{{ cfg|get_item:'SERVERNAME' }}</option>{% endif %}
+        </select>
+        <button type="button" class="btn btn-ghost btn-icon" id="ini-new-btn"
+                title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+      </span>
+    </div>
+
+
     {% for section_title, fields in sections %}
-      <fieldset class="cfg-section">
+      <fieldset class="cfg-section{% if section_title == 'Public access' %} public-access{% endif %}{% if section_title == 'Presets' %} presets{% endif %}{% if section_title == 'Mods' %} mods{% endif %}{% if section_title == 'Updates' %} updates{% endif %}">
         <legend>{% trans section_title %}</legend>
         {% for f in fields %}
-          <label class="cfg-field{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+        {% if f.name != 'SERVERNAME' %}
+          <label class="cfg-field field-{{ f.name|lower }}{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
             {% if f.kind == 'bool' %}
               <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}{% if f.name == 'SERVERPRESETREPLACE' %} id="preset-replace-check"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
             {% else %}
               {% trans f.label %}
-              {% if f.name == 'SERVERNAME' %}
-                {# combobox: pick an existing INI + create a new one #}
-                <span class="combo">
-                  <select id="servername-combo" name="SERVERNAME" title="{% trans f.help %}"
-                          onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
-                    {% for ini in available_inis %}
-                      <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
-                    {% endfor %}
-                    {% if not available_inis %}<option value="{{ cfg|get_item:'SERVERNAME' }}">{{ cfg|get_item:'SERVERNAME' }}</option>{% endif %}
-                  </select>
-                  <button type="button" class="btn btn-ghost btn-icon" id="ini-new-btn"
-                          title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                  </button>
-                </span>
-              {% else %}
                 {% if f.name == 'LANG' %}
                   <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
                     {% for loc in available_locales %}
@@ -57,7 +64,7 @@
                     {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locales %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endif %}{% endwith %}
                   </select></span>
                 {% elif f.name == 'PUBLICDESCRIPTION' %}
-                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="3" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
+                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="1" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
                 {% elif f.name == 'IP' %}
                   {# combobox: choose a network interface; '' / all interfaces = listen on all #}
                   <span class="combo"><select name="IP" id="listen-ip-combo" title="{% trans f.help %}">
@@ -133,3 +140,5 @@
   </script>
   </div>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script>{% endblock %}

@@ -120,6 +120,7 @@
       var startUrl = "{% url 'server:pz-start' %}";
       var stopUrl = "{% url 'server:pz-stop' %}";
       var T = {
+        stopping: "{% trans 'Stopping'|escapejs %}",
         starting: "{% trans 'Starting'|escapejs %}",
         running: "{% trans 'Running'|escapejs %}",
         stopped: "{% trans 'Stopped'|escapejs %}",
@@ -139,7 +140,14 @@
           var btn = el('pz-toggle-btn');
           var vlabel = el('pz-version-label');
           if (vlabel) vlabel.textContent = d.pz_version;
-          if (d.pz_starting) {
+          var rbtn = el('pz-restart-btn');
+          if (rbtn) rbtn.disabled = !!d.pz_stopping;
+          if (d.pz_stopping) {
+            if (badge) badge.className = 'badge warn';
+            if (label) label.textContent = T.stopping;
+            if (form) form.action = stopUrl;
+            if (btn) { btn.textContent = T.stopping; btn.className = 'btn btn-danger'; btn.disabled = true; }
+          } else if (d.pz_starting) {
             if (badge) badge.className = 'badge warn';
             if (label) label.textContent = T.starting;
             // While starting, show as already started + allow CANCELLING retries.

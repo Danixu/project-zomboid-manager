@@ -17,6 +17,7 @@
     running: wrap.dataset.i18nRunning || 'Running',
     stopped: wrap.dataset.i18nStopped || 'Stopped',
     starting: wrap.dataset.i18nStarting || 'Starting',
+    stopping: wrap.dataset.i18nStopping || 'Stopping',
     connected: wrap.dataset.i18nConnected || 'RCON connected',
     disconnected: wrap.dataset.i18nDisconnected || 'RCON not connected',
     rconDisabled: wrap.dataset.i18nRconDisabled || 'RCON disabled: no password set',
@@ -144,7 +145,8 @@
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
       .then(function (d) {
         // PZ process
-        if (d.pz_starting) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.starting);
+        if (d.pz_stopping) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.stopping);
+        else if (d.pz_starting) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.starting);
         else if (d.pz_running) setBadge('rcon-pz-status', 'rcon-pz-status-label', true, false, T.running);
         else setBadge('rcon-pz-status', 'rcon-pz-status-label', false, false, T.stopped);
 

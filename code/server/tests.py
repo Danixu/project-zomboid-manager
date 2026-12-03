@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import os
+import signal
+import stat
+import tempfile
+import time
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -12,7 +17,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from . import metrics, metrics_sampler
+from . import metrics, metrics_sampler, pz_server
 from .models import SystemMetricSample
 
 # ---------------------------------------------------------------------------
@@ -432,6 +437,24 @@ class SourceRconProtocolTests(TestCase):
         rcon.rcon_execute('127.0.0.1', port, 'secret', 'save\x00evil', timeout=2)
         self.assertEqual(received, ['saveevil'])
 
+    def test_send_command_does_not_wait_for_response(self):
+        port, received = self._start_mock()
+        with rcon.RconClient('127.0.0.1', port, 'secret', timeout=2) as c:
+            c.authenticate()
+            c.send_command('quit')
+        for _ in range(50):
+            if received:
+                break
+            time.sleep(0.01)
+        self.assertEqual(received, ['quit'])
+
+    def test_send_command_rejects_empty(self):
+        port, _ = self._start_mock()
+        with rcon.RconClient('127.0.0.1', port, 'secret', timeout=2) as c:
+            c.authenticate()
+            with self.assertRaises(rcon.RconError):
+                c.send_command('   ')
+
 
 class RconConfigTests(TestCase):
     def test_defaults_localhost_27015(self):
@@ -606,6 +629,57 @@ class ProfileLockTests(TestCase):
         with m1, m2:
             lock = pz_users.profile_lock()
         self.assertFalse(lock['locked'])
+
+
+class ServerConfigSelectionTests(TestCase):
+    """Browsing profiles must not change the selected one (PZ Users lock)."""
+
+    def _perm_user(self, name):
+        u = get_user_model().objects.create_user(username=name, password='x')
+        u.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        return u
+
+    def setUp(self):
+        from .models import ServerProfile
+        self.prod = ServerProfile.objects.create(
+            name='prod', is_selected=True, settings={'MIN_MEMORY': '9876m'},
+        )
+        self.test = ServerProfile.objects.create(
+            name='test', is_selected=False, settings={'MIN_MEMORY': '1234m'},
+        )
+
+    def test_preview_get_does_not_change_selected_profile(self):
+        from .models import ServerProfile
+        self.client.force_login(self._perm_user('cfg1'))
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            res = self.client.get(reverse('server:server-config'), {'servername': 'test'})
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, '1234m')
+        self.assertTrue(ServerProfile.objects.get(name='prod').is_selected)
+        self.assertFalse(ServerProfile.objects.get(name='test').is_selected)
+        # Returning to the page (no preview) shows the saved/original profile.
+        res = self.client.get(reverse('server:server-config'))
+        self.assertContains(res, '9876m')
+        self.assertNotContains(res, '1234m')
+
+    def test_load_preview_keeps_selected_profile(self):
+        from . import pz_config
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            cfg = pz_config.load('test')
+        self.assertEqual(cfg['SERVERNAME'], 'test')
+        self.assertEqual(cfg['MIN_MEMORY'], '1234m')
+        self.assertEqual(pz_config.selected_profile_name(), 'prod')
+
+    def test_saving_the_form_selects_the_profile(self):
+        from .models import ServerProfile
+        self.client.force_login(self._perm_user('cfg2'))
+        with mock.patch('server.pz_config.write_server_ini'):
+            res = self.client.post(reverse('server:server-config-update'), {
+                'SERVERNAME': 'test', 'MIN_MEMORY': '1234m',
+            })
+        self.assertEqual(res.status_code, 302)
+        self.assertFalse(ServerProfile.objects.get(name='prod').is_selected)
+        self.assertTrue(ServerProfile.objects.get(name='test').is_selected)
 
 
 class ActiveServerNameTests(TestCase):
@@ -807,3 +881,131 @@ class PzUsersViewTests(TestCase):
              mock.patch('server.rcon.rcon_execute', return_value=''):
             d = self.client.post(reverse('server:pz-user-action'), {'action': 'setpassword', 'username': 'x', 'password': 'S3CRET'}).json()
         self.assertNotIn('S3CRET', str(d)); self.assertNotIn('command', d)
+
+
+# ---------------------------------------------------------------------------
+# Graceful shutdown (quit on the PZ console, then wait before SIGKILL)
+# ---------------------------------------------------------------------------
+
+
+class PzServerGracefulStopTests(TestCase):
+    def test_default_stop_timeout_is_60_seconds(self):
+        self.assertEqual(pz_server.DEFAULT_STOP_TIMEOUT, 60.0)
+
+    def test_console_fifo_is_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / pz_server.CONSOLE_FIFO_NAME
+            fd = pz_server._open_console_fifo(path)
+            self.assertIsNotNone(fd)
+            try:
+                self.assertTrue(stat.S_ISFIFO(os.stat(path).st_mode))
+            finally:
+                os.close(fd)
+
+    def test_send_console_command_writes_to_fifo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / pz_server.CONSOLE_FIFO_NAME
+            os.mkfifo(path)
+            # O_RDWR gives us a reader that never blocks and keeps the FIFO open.
+            rfd = os.open(path, os.O_RDWR)
+            try:
+                with mock.patch.object(pz_server, '_run_dir', return_value=Path(tmp)):
+                    self.assertTrue(pz_server.send_console_command('quit'))
+                self.assertEqual(os.read(rfd, 16), b'quit\n')
+            finally:
+                os.close(rfd)
+
+    def test_stop_sends_quit_and_waits_for_exit(self):
+        with mock.patch.object(pz_server, 'process', None), \
+             mock.patch.object(pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_server, 'send_console_command', return_value=True) as send, \
+             mock.patch.object(pz_server, '_pid_alive', side_effect=[True, True, False, False]), \
+             mock.patch.object(pz_server.time, 'sleep'), \
+             mock.patch.object(pz_server, '_clear_pidfile'), \
+             mock.patch.object(pz_server, '_signal_process') as signal_process:
+            self.assertTrue(pz_server.stop_server(timeout=60))
+
+        send.assert_called_once_with('quit')
+        signal_process.assert_not_called()
+        self.assertFalse(pz_server.is_stopping())
+
+    def test_stop_sigkills_after_timeout(self):
+        with mock.patch.object(pz_server, 'process', None), \
+             mock.patch.object(pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_server, 'send_console_command', return_value=True), \
+             mock.patch.object(pz_server, '_pid_alive', side_effect=[True, False]), \
+             mock.patch.object(pz_server.time, 'sleep'), \
+             mock.patch.object(pz_server, '_clear_pidfile'), \
+             mock.patch.object(pz_server, '_signal_process') as signal_process:
+            self.assertTrue(pz_server.stop_server(timeout=0))
+
+        signal_process.assert_called_once_with(123, getattr(signal, 'SIGKILL', signal.SIGTERM))
+
+    def test_stop_uses_rcon_when_console_unavailable(self):
+        with mock.patch.object(pz_server, 'process', None), \
+             mock.patch.object(pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_server, 'send_console_command', return_value=False), \
+             mock.patch.object(pz_server, '_send_quit_via_rcon', return_value=True) as rcon_quit, \
+             mock.patch.object(pz_server, '_pid_alive', side_effect=[True, False, False]), \
+             mock.patch.object(pz_server.time, 'sleep'), \
+             mock.patch.object(pz_server, '_clear_pidfile'), \
+             mock.patch.object(pz_server, '_signal_process') as signal_process:
+            self.assertTrue(pz_server.stop_server(timeout=60))
+
+        rcon_quit.assert_called_once()
+        signal_process.assert_not_called()
+
+    def test_stop_falls_back_to_sigterm_without_console_or_rcon(self):
+        with mock.patch.object(pz_server, 'process', None), \
+             mock.patch.object(pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_server, 'send_console_command', return_value=False), \
+             mock.patch.object(pz_server, '_send_quit_via_rcon', return_value=False), \
+             mock.patch.object(pz_server, '_pid_alive', side_effect=[True, False, False]), \
+             mock.patch.object(pz_server.time, 'sleep'), \
+             mock.patch.object(pz_server, '_clear_pidfile'), \
+             mock.patch.object(pz_server, '_signal_process') as signal_process:
+            self.assertTrue(pz_server.stop_server(timeout=60))
+
+        signal_process.assert_called_once_with(123, signal.SIGTERM)
+
+    def test_stop_does_nothing_when_not_running(self):
+        with mock.patch.object(pz_server, 'process', None), \
+             mock.patch.object(pz_server, '_current_pid', return_value=None), \
+             mock.patch.object(pz_server, 'send_console_command') as send, \
+             mock.patch.object(pz_server, '_clear_pidfile'):
+            self.assertFalse(pz_server.stop_server())
+
+        send.assert_not_called()
+
+
+class PzStopViewTests(TestCase):
+    def _user(self, name='stopper'):
+        u = get_user_model().objects.create_user(username=name, password='x')
+        u.user_permissions.add(Permission.objects.get(codename='change_server_status'))
+        return u
+
+    def test_stop_is_background_and_reports_saving(self):
+        self.client.force_login(self._user())
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.stop_server_async') as stop:
+            res = self.client.post(reverse('server:pz-stop'), follow=True)
+        self.assertEqual(res.status_code, 200)
+        stop.assert_called_once()
+
+    def test_stop_when_not_running_does_not_spawn_thread(self):
+        self.client.force_login(self._user('stopper2'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.stop_server_async') as stop:
+            self.client.post(reverse('server:pz-stop'))
+        stop.assert_not_called()
+
+    def test_restart_is_background(self):
+        self.client.force_login(self._user('restarter'))
+        with mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.restart_server_async') as restart:
+            res = self.client.post(reverse('server:pz-restart'), follow=True)
+        self.assertEqual(res.status_code, 200)
+        restart.assert_called_once()

@@ -106,6 +106,11 @@ msgstr "Estado"
 msgid "Starting"
 msgstr "Iniciando"
 
+#: server/templates/server/_server_status.html:7
+#: server/templates/server/base.html:123
+msgid "Stopping"
+msgstr "Deteniendo"
+
 #: server/templates/server/_server_status.html:8
 #: server/templates/server/base.html:95
 msgid "Running"
@@ -354,6 +359,14 @@ msgstr "Iniciando servidor..."
 #: server/views.py:55
 msgid "Server stopped."
 msgstr "Servidor parado."
+
+#: server/views.py:61
+msgid "The server is already stopping."
+msgstr "El servidor ya se está deteniendo."
+
+#: server/views.py:66
+msgid "Stopping server (saving world)..."
+msgstr "Deteniendo servidor (guardando mundo)..."
 
 #: server/views.py:57
 msgid "The server was not running."
@@ -769,8 +782,8 @@ msgstr "Beta"
 msgid "New update branch"
 msgstr "Nueva rama de actualización"
 
-msgid "Autostart server at startup"
-msgstr "Autoarranque al iniciar"
+msgid "Start Project Zomboid server at startup"
+msgstr "Iniciar servidor de Project Zomboid al arrancar"
 
 msgid "Automatically start the Project Zomboid server when the application starts."
 msgstr "Iniciar automáticamente el servidor de Project Zomboid cuando se inicia la aplicación."
@@ -1038,3 +1051,30 @@ msgstr "Razón"
 
 msgid "Type"
 msgstr "Tipo"
+
+msgid "Server profile"
+msgstr "Perfil de servidor"
+
+msgid "Choose an existing server profile or create a new one."
+msgstr "Elige un perfil de servidor existente o crea uno nuevo."
+
+msgid "Public access"
+msgstr "Acceso público"
+
+msgid "Other settings"
+msgstr "Otros ajustes"
+
+msgid "Presets"
+msgstr "Preajustes"
+
+msgid "Mods"
+msgstr "Mods"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Startup"
+msgstr "Inicio"
+
+msgid "Retry delay (seconds)"
+msgstr "Retardo entre reintentos (segundos)"

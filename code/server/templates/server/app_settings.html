@@ -1,6 +1,9 @@
 {% extends "server/base.html" %}
 {% load i18n pz_filters %}
+{% load static %}
 {% block title %}{% trans "Application settings" %} · Project Zomboid Manager{% endblock %}
+{% block body_class %}page-app-settings{% endblock %}
+
 {% block topbar_title %}{% trans "Application settings" %}{% endblock %}
 {% block content %}
   <div class="card">
@@ -8,17 +11,17 @@
   <p class="muted small">
     {% trans "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration." %}
   </p>
-  <form method="post" action="{% url 'server:app-settings-update' %}" class="stack">{% csrf_token %}
+  <form method="post" action="{% url 'server:app-settings-update' %}" class="stack" autocomplete="off">{% csrf_token %}
     {% for section_title, fields in app_sections %}
-      <fieldset class="cfg-section">
+      <fieldset class="cfg-section{% if section_title == 'Startup' %} startup{% endif %}">
         <legend>{% trans section_title %}</legend>
         {% for f in fields %}
           {% if f.kind == 'bool' %}
-            <label class="cfg-field cfg-bool" title="{% trans f.help %}">
+            <label class="cfg-field field-{{ f.name|lower }} cfg-bool" title="{% trans f.help %}">
               <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if app_cfg|get_item:f.name == '1' or app_cfg|get_item:f.name == 'true' %}checked{% endif %} title="{% trans f.help %}"><span class="cfg-label">{% trans f.label %}</span></span>
             </label>
           {% else %}
-            <label class="cfg-field" title="{% trans f.help %}">
+            <label class="cfg-field field-{{ f.name|lower }}" title="{% trans f.help %}">
               {% trans f.label %}
               <input type="text" name="{{ f.name }}" value="{{ app_cfg|get_item:f.name }}" title="{% trans f.help %}">
             </label>
@@ -30,3 +33,5 @@
   </form>
   </div>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script>{% endblock %}

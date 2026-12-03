@@ -19,56 +19,120 @@ from django.conf import settings
 
 # field: (label, section, kind, env_name, cli_arg, help)
 # kind in {text,number,bool,select,ip,locale}
-SECTIONS: list[tuple[str, list[dict]]] = [
-    ('Server & network', [
-        {'name': 'SERVERNAME', 'label': 'Server name', 'kind': 'text',
-         'help': 'Server profile name used as the PZ server name. Lowercase letters, numbers, dashes or underscores; no spaces or special characters.'},
-        {'name': 'PUBLIC', 'label': 'Public server', 'kind': 'bool', 'help': 'Show this server in the public in-game server list.'},
-        {'name': 'DISPLAYNAME', 'label': 'Public name', 'kind': 'text',
-         'help': 'Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name.'},
-        {'name': 'PUBLICDESCRIPTION', 'label': 'Public description', 'kind': 'text',
-         'help': 'Description shown publicly in the in-game server list (PublicDescription in server.ini). Newlines are allowed.'},
-        {'name': 'IP', 'label': 'Listen interface', 'kind': 'ip', 'help': 'Network interface to listen on; "all interfaces" listens on every address.'},
-        {'name': 'PORT', 'label': 'Game port', 'kind': 'number',
-         'help': 'Main UDP port players connect to (DefaultPort in server.ini). Default 16261.'},
-        {'name': 'UDPPORT', 'label': 'UDP port', 'kind': 'number',
-         'help': 'Second UDP port (UDPPort in server.ini). Default 16262.'},
-        {'name': 'STEAMPORT1', 'label': 'Steam port 1', 'kind': 'number',
-         'help': 'First Steam port (SteamPort1 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
-        {'name': 'STEAMPORT2', 'label': 'Steam port 2', 'kind': 'number',
-         'help': 'Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
-        {'name': 'STEAMVAC', 'label': 'Steam VAC', 'kind': 'bool', 'help': 'Enable Steam VAC anti-cheat (SteamVAC in server.ini).'},
-        {'name': 'NOSTEAM', 'label': 'No Steam', 'kind': 'bool', 'help': 'Allow non-Steam clients.'},
-        {'name': 'COOP', 'label': 'Coop', 'kind': 'bool', 'help': 'Run a cooperative server instead of a dedicated one.'},
-    ]),
-    ('Admin & access', [
-        {'name': 'ADMINUSERNAME', 'label': 'Admin username', 'kind': 'text', 'help': 'Username of the server admin (applied on first start).'},
-        {'name': 'ADMINPASSWORD', 'label': 'Admin password', 'kind': 'text', 'help': 'Admin password for the first start; keep it safe.'},
-        {'name': 'PASSWORD', 'label': 'Server password', 'kind': 'text', 'help': 'Password players need to join the server; empty = open access.'},
-        {'name': 'RCONPASSWORD', 'label': 'RCON password', 'kind': 'text', 'help': 'Remote console (RCON) password; use a strong value.'},
-    ]),
-    ('Memory', [
-        {'name': 'MIN_MEMORY', 'label': 'Min memory', 'kind': 'text', 'help': '-Xms initial heap, e.g. 2048m.'},
-        {'name': 'MAX_MEMORY', 'label': 'Max memory', 'kind': 'text', 'help': '-Xmx max heap, e.g. 4096m.'},
-    ]),
-    ('Preset & mods', [
-        {'name': 'SERVERPRESET', 'label': 'Server preset', 'kind': 'text',
-         'help': 'Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor.'},
-        {'name': 'SERVERPRESETREPLACE', 'label': 'Replace preset', 'kind': 'bool', 'help': 'Replace the world with this preset instead of adding it.'},
-        {'name': 'MODFOLDERS', 'label': 'Mod folders', 'kind': 'text', 'help': 'Mod folders to load, e.g. workshop,steam,mods.'},
-        {'name': 'WORKSHOP_IDS', 'label': 'Workshop IDs', 'kind': 'text', 'help': ';-separated Steam Workshop item IDs; empty clears.'},
-        {'name': 'MOD_IDS', 'label': 'Mod IDs', 'kind': 'text', 'help': ';-separated mod IDs; B42 entries prefixed with backslashes; empty clears.'},
-        {'name': 'SELF_MANAGED_MODS', 'label': 'Self-managed mods', 'kind': 'bool', 'help': 'Load mods from the server mods folder without Steam Workshop.'},
-    ]),
-    ('Data & misc', [
-        {'name': 'LANG', 'label': 'Language', 'kind': 'locale', 'help': 'Server language. Only locales generated in this image/container can be used.'},
-        {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool', 'help': 'Enable debug logging for the server.'},
-        {'name': 'FORCEUPDATE', 'label': 'Force update', 'kind': 'bool', 'help': 'Force Steam update of the server on start.'},
-        {'name': 'FORCESTEAMCLIENTSOUPDATE', 'label': 'Force steamclient update', 'kind': 'bool', 'help': 'Force a Steam client update on start.'},
-        {'name': 'STEAMAPPBRANCH', 'label': 'Update branch', 'kind': 'select', 'choices': [{'value': 'public', 'label': 'Public'}, {'value': 'pre-release', 'label': 'pre-release'}], 'help': 'Steam update branch; empty = public, or a pre-release branch (e.g. pre-release).'},
-        {'name': 'SOFTRESET', 'label': 'Soft reset', 'kind': 'bool', 'help': 'Reset world items and zombies on start.'},
-    ]),
-]
+SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
+  [{'name': 'PUBLIC',
+    'label': 'Public server',
+    'kind': 'bool',
+    'help': 'Show this server in the public in-game server list.'},
+   {'name': 'DISPLAYNAME',
+    'label': 'Public name',
+    'kind': 'text',
+    'help': 'Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name.'},
+   {'name': 'PUBLICDESCRIPTION',
+    'label': 'Public description',
+    'kind': 'text',
+    'help': 'Description shown publicly in the in-game server list (PublicDescription in server.ini). Newlines are '
+            'allowed.'}]),
+ ('Memory',
+  [{'name': 'MIN_MEMORY', 'label': 'Min memory', 'kind': 'text', 'help': '-Xms initial heap, e.g. 2048m.'},
+   {'name': 'MAX_MEMORY', 'label': 'Max memory', 'kind': 'text', 'help': '-Xmx max heap, e.g. 4096m.'}]),
+ ('Server & network',
+  [{'name': 'SERVERNAME',
+    'label': 'Server profile',
+    'kind': 'text',
+    'help': 'Server profile name used as the PZ server name. Lowercase letters, numbers, dashes or underscores; no '
+            'spaces or special characters.'},
+   {'name': 'IP',
+    'label': 'Listen interface',
+    'kind': 'ip',
+    'help': 'Network interface to listen on; "all interfaces" listens on every address.'},
+   {'name': 'PORT',
+    'label': 'Game port',
+    'kind': 'number',
+    'help': 'Main UDP port players connect to (DefaultPort in server.ini). Default 16261.'},
+   {'name': 'UDPPORT',
+    'label': 'UDP port',
+    'kind': 'number',
+    'help': 'Second UDP port (UDPPort in server.ini). Default 16262.'},
+   {'name': 'STEAMPORT1',
+    'label': 'Steam port 1',
+    'kind': 'number',
+    'help': 'First Steam port (SteamPort1 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'},
+   {'name': 'STEAMPORT2',
+    'label': 'Steam port 2',
+    'kind': 'number',
+    'help': 'Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default.'}]),
+ ('Admin & access',
+  [{'name': 'ADMINUSERNAME',
+    'label': 'Admin username',
+    'kind': 'text',
+    'help': 'Username of the server admin (applied on first start).'},
+   {'name': 'ADMINPASSWORD',
+    'label': 'Admin password',
+    'kind': 'text',
+    'help': 'Admin password for the first start; keep it safe.'},
+   {'name': 'PASSWORD',
+    'label': 'Server password',
+    'kind': 'text',
+    'help': 'Password players need to join the server; empty = open access.'},
+   {'name': 'RCONPASSWORD',
+    'label': 'RCON password',
+    'kind': 'text',
+    'help': 'Remote console (RCON) password; use a strong value.'}]),
+ ('Presets',
+  [{'name': 'SERVERPRESETREPLACE',
+    'label': 'Replace preset',
+    'kind': 'bool',
+    'help': 'Replace the world with this preset instead of adding it.'},
+   {'name': 'SERVERPRESET',
+    'label': 'Server preset',
+    'kind': 'text',
+    'help': 'Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor.'}]),
+ ('Mods',
+  [{'name': 'SELF_MANAGED_MODS',
+    'label': 'Self-managed mods',
+    'kind': 'bool',
+    'help': 'Load mods from the server mods folder without Steam Workshop.'},
+   {'name': 'MODFOLDERS',
+    'label': 'Mod folders',
+    'kind': 'text',
+    'help': 'Mod folders to load, e.g. workshop,steam,mods.'},
+   {'name': 'WORKSHOP_IDS',
+    'label': 'Workshop IDs',
+    'kind': 'text',
+    'help': ';-separated Steam Workshop item IDs; empty clears.'},
+   {'name': 'MOD_IDS',
+    'label': 'Mod IDs',
+    'kind': 'text',
+    'help': ';-separated mod IDs; B42 entries prefixed with backslashes; empty clears.'}]),
+ ('Updates',
+  [{'name': 'STEAMAPPBRANCH',
+    'label': 'Update branch',
+    'kind': 'select',
+    'choices': [{'value': 'public', 'label': 'Public'}, {'value': 'pre-release', 'label': 'pre-release'}],
+    'help': 'Steam update branch; empty = public, or a pre-release branch (e.g. pre-release).'},
+   {'name': 'FORCEUPDATE',
+    'label': 'Force update',
+    'kind': 'bool',
+    'help': 'Force Steam update of the server on start.'},
+   {'name': 'FORCESTEAMCLIENTSOUPDATE',
+    'label': 'Force steamclient update',
+    'kind': 'bool',
+    'help': 'Force a Steam client update on start.'}]),
+ ('Language',
+  [{'name': 'LANG',
+    'label': 'Language',
+    'kind': 'locale',
+    'help': 'Server language. Only locales generated in this image/container can be used.'}]),
+ ('Other settings',
+  [{'name': 'STEAMVAC',
+    'label': 'Steam VAC',
+    'kind': 'bool',
+    'help': 'Enable Steam VAC anti-cheat (SteamVAC in server.ini).'},
+   {'name': 'NOSTEAM', 'label': 'No Steam', 'kind': 'bool', 'help': 'Allow non-Steam clients.'},
+   {'name': 'COOP', 'label': 'Coop', 'kind': 'bool', 'help': 'Run a cooperative server instead of a dedicated one.'},
+   {'name': 'DEBUG', 'label': 'Debug', 'kind': 'bool', 'help': 'Enable debug logging for the server.'},
+   {'name': 'SOFTRESET', 'label': 'Soft reset', 'kind': 'bool', 'help': 'Reset world items and zombies on start.'}])]
 
 # Factory defaults (used when neither saved JSON nor environment set a key).
 # Mirrors the danixu86 .env.template / `entry.sh` defaults for our exposed keys.
@@ -152,32 +216,34 @@ def _norm_bool(v: str) -> str:
     return '1' if str(v).strip().lower() in ('1', 'true', 'yes', 'on') else '0'
 
 
-def load() -> dict[str, str]:
+def load(servername: str | None = None) -> dict[str, str]:
     """Defaults <- saved (DB, persisted independently of env; saved wins).
 
     Environment variables are NOT merged for these options: they are set in the
     control panel and persisted in the DB (per server profile / app-level).
+
+    `servername` allows previewing a profile in the settings page without
+    making it the selected one. Only saving the form changes the selection.
     """
     merged = defaults()
-    # server selection: SAVED choice (select_server / created profile)
-    saved_sel = _saved().get('SERVERNAME')
-    if saved_sel:
-        merged['SERVERNAME'] = saved_sel
-    saved = _saved()
+    # server selection: SAVED choice, or the profile being previewed
+    saved = _saved(servername)
+    sel = (servername or saved.get('SERVERNAME') or selected_profile_name() or '').strip()
+    if sel:
+        merged['SERVERNAME'] = sel
     # app-saved values that are NOT represented in the INI still apply:
     ini_fields = set(_INI_TO_FIELD.values())
     for k, v in saved.items():
         if k == 'SERVERNAME' or k not in ini_fields:
             merged[k] = v
-    merged.update(_from_ini())  # ...but the actual INI wins for INI keys
-    # per-profile saved app-level options (not INI keys) for the selected server
-    sel = _saved().get('SERVERNAME') or selected_profile_name()
+    merged.update(_from_ini(sel))  # ...but the actual INI wins for INI keys
+    # per-profile saved app-level options (not INI keys) for the shown server
     if sel:
         prof = profile(sel)
         for k, v in prof.items():
             if k not in ini_fields or k not in merged or not merged.get(k):
                 merged[k] = v
-        merged.update(_from_ini())  # INI still wins for INI keys
+        merged.update(_from_ini(sel))  # INI still wins for INI keys
     merged.update({k: _norm_bool(v) if _is_bool_field(k) else v for k, v in merged.items()})
     return merged
 
@@ -293,9 +359,9 @@ _INI_TO_FIELD = {v: k for k, v in INI_KEYS.items()}
 #   MODFOLDERS(-modfolders), NOSTEAM(-nosteam), SOFTRESET(-Dsoftreset)
 
 
-def _from_ini() -> dict[str, str]:
+def _from_ini(servername: str | None = None) -> dict[str, str]:
     """Read existing PZ server INI -> our field names (for prefilling)."""
-    ini = read_server_ini()
+    ini = read_server_ini(servername)
     out: dict[str, str] = {}
     for key, value in ini.items():
         field = _INI_TO_FIELD.get(key)
@@ -318,8 +384,11 @@ def _cache_dir() -> Path:
     return Path(home) / 'Zomboid'
 
 
-def _saved() -> dict[str, str]:
-    """Saved app-level prefs for the SELECTED server profile (from DB).
+def _saved(servername: str | None = None) -> dict[str, str]:
+    """Saved app-level prefs for a server profile (from DB).
+
+    Defaults to the SELECTED profile. Pass `servername` to read another
+    profile for preview purposes without changing the selection.
 
     DB-backed (not disk JSON) so it persists across containers / read-only
     filesystems / HA. Falls back to {} before migration / on error.
@@ -328,7 +397,10 @@ def _saved() -> dict[str, str]:
         from django.db import transaction
         from .models import ServerProfile
         with transaction.atomic():
-            prof = _selected_profile()
+            if servername:
+                prof = ServerProfile.objects.filter(name=servername).first()
+            else:
+                prof = _selected_profile()
             if prof is None:
                 return {}
             data = dict(prof.settings or {})
@@ -341,7 +413,7 @@ def _saved() -> dict[str, str]:
 
 
 
-def list_server_inis() -> list[str]:
+def list_server_inis(current: str | None = None) -> list[str]:
     """Names of PZ server INIs available in `<cache>/Server/` (+ current)."""
     server_dir = _cache_dir() / 'Server'
     names: list[str] = []
@@ -350,13 +422,16 @@ def list_server_inis() -> list[str]:
             names.append(path.stem)
     except OSError:
         pass
-    current = (_saved().get('SERVERNAME') or 'servertest')
-    if current and current not in names:
-        names.append(current)
+    preview = (current or '').strip()
+    selected = (_saved().get('SERVERNAME') or '').strip()
+    # Keep both the previewed and the saved profile selectable.
+    for name in (preview or selected or 'servertest', selected):
+        if name and name not in names:
+            names.append(name)
     return names
 
 
-def list_server_presets() -> list[str]:
+def list_server_presets(servername: str | None = None) -> list[str]:
     """Names of PZ world presets available locally.
 
     Scans `<STEAMAPPDIR>/media/lua/shared/Sandbox/*.lua` (same dir the base
@@ -371,7 +446,7 @@ def list_server_presets() -> list[str]:
                 names.append(path.stem)
         except OSError:
             pass
-    current = _saved().get('SERVERPRESET') or ''
+    current = _saved(servername).get('SERVERPRESET') or ''
     if current and current not in names:
         names.append(current)
     return names
@@ -675,26 +750,40 @@ APP_DEFAULTS: dict[str, str] = {
 }
 
 
-APP_SECTIONS: list[tuple[str, list[dict]]] = [
-    ('Application', [
-        {'name': 'PZ_SERVER_BINARY', 'label': 'Server binary', 'kind': 'text',
-         'help': 'Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect.'},
-        {'name': 'PZ_SERVER_DIR', 'label': 'Server directory', 'kind': 'text',
-         'help': 'Directory where Project Zomboid is installed; used to find the launcher.'},
-        {'name': 'PZ_SERVER_ARGS', 'label': 'Server arguments', 'kind': 'text',
-         'help': 'Extra arguments passed to the PZ launcher (shell-style).'},
-        {'name': 'CACHEDIR', 'label': 'Cache directory', 'kind': 'text',
-         'help': 'PZ server data/cache directory (-cachedir). Default: ~/Zomboid.'},
-        {'name': 'PZ_RUN_DIR', 'label': 'Run directory', 'kind': 'text',
-         'help': 'Directory for the pid file and captured server log. Default: <project>/run.'},
-        {'name': 'PZ_START_RETRIES', 'label': 'Start retries', 'kind': 'text',
-         'help': 'Extra attempts after the first if starting fails. Default: 5.'},
-        {'name': 'PZ_RETRY_DELAY', 'label': 'Retry delay', 'kind': 'text',
-         'help': 'Seconds between start attempts. Default: 5.'},
-        {'name': 'PZ_AUTOSTART', 'label': 'Autostart server at startup', 'kind': 'bool',
-         'help': 'Automatically start the Project Zomboid server when the application starts.'},
-    ]),
-]
+APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
+  [{'name': 'PZ_AUTOSTART',
+    'label': 'Start Project Zomboid server at startup',
+    'kind': 'bool',
+    'help': 'Automatically start the Project Zomboid server when the application starts.'},
+   {'name': 'PZ_START_RETRIES',
+    'label': 'Start retries',
+    'kind': 'text',
+    'help': 'Extra attempts after the first if starting fails. Default: 5.'},
+   {'name': 'PZ_RETRY_DELAY',
+    'label': 'Retry delay (seconds)',
+    'kind': 'text',
+    'help': 'Seconds between start attempts. Default: 5.'}]),
+ ('Application',
+  [{'name': 'PZ_SERVER_BINARY',
+    'label': 'Server binary',
+    'kind': 'text',
+    'help': 'Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect.'},
+   {'name': 'PZ_SERVER_DIR',
+    'label': 'Server directory',
+    'kind': 'text',
+    'help': 'Directory where Project Zomboid is installed; used to find the launcher.'},
+   {'name': 'PZ_SERVER_ARGS',
+    'label': 'Server arguments',
+    'kind': 'text',
+    'help': 'Extra arguments passed to the PZ launcher (shell-style).'},
+   {'name': 'CACHEDIR',
+    'label': 'Cache directory',
+    'kind': 'text',
+    'help': 'PZ server data/cache directory (-cachedir). Default: ~/Zomboid.'},
+   {'name': 'PZ_RUN_DIR',
+    'label': 'Run directory',
+    'kind': 'text',
+    'help': 'Directory for the pid file and captured server log. Default: <project>/run.'}])]
 
 
 def app_keys() -> set[str]:

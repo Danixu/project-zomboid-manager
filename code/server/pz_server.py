@@ -24,6 +24,11 @@ Ctrl+C on Django does not kill it, and its output is captured in
 appended within a run, so it only ever contains the current run. A pid file
 plus a liveness check prevents launching a second PZ instance when Django
 reloads (e.g. the ``runserver`` autoreloader).
+
+The child's stdin is wired to a FIFO (like the base image's ``entry.sh``) so
+the manager can send ``quit`` to the server console. ``quit`` makes PZ save
+the world and exit on its own; :func:`stop_server` waits up to 60 seconds for
+that before falling back to SIGKILL.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ from collections import deque
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import threading
 import sys
@@ -53,8 +59,16 @@ process: subprocess.Popen[bytes] | None = None
 # not yet confirmed PZ is up / given up. Surfaced as `pz_starting`.
 _starting: bool = False
 
+# True while stop_server() is waiting for PZ to save + exit. Surfaced as
+# `pz_stopping` so the UI can show progress instead of looking stuck.
+_stopping: bool = False
+
 # Set by stop_server() to cancel an in-progress start + its retry loop.
 _cancel_start: threading.Event = threading.Event()
+
+# Guard so a second SIGTERM/SIGINT does not start another shutdown while the
+# world is still being saved.
+_shutdown_started: bool = False
 
 # Names of the PZ server launcher on Linux, in order of preference.
 # - `ProjectZomboidServer`(/64): the Steam "Project Zomboid Dedicated Server" tool.
@@ -71,6 +85,10 @@ DEFAULT_RETRIES = 5      # extra attempts after the first
 DEFAULT_RETRY_DELAY = 5.0  # seconds between attempts
 SETTLE_TIME = 0.5        # window to detect an immediate child exit
 MAX_LOG_LINES = 10000    # safety cap for ?lines=
+
+# Graceful shutdown: `quit` saves the world, which can take a long time.
+DEFAULT_STOP_TIMEOUT = 60.0
+CONSOLE_FIFO_NAME = 'pz-console.fifo'
 
 _FALSY = {'0', 'false', 'no', 'off'}
 
@@ -459,7 +477,7 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
             logger.info('PZ start cancelled before attempt %d/%d.', attempt, attempts)
             return None
         try:
-            child = _launch_once(binary, args, cwd, env, log_path)
+            child = _launch_once(binary, args, cwd, env, log_path, _console_path())
         except OSError as exc:
             child = None
             last_error = exc
@@ -526,16 +544,94 @@ def _resolve_delay(value: float | None) -> float:
         return DEFAULT_RETRY_DELAY
 
 
-def _launch_once(
-    binary: Path, args: list[str], cwd: Path, env: dict[str, str], log_path: Path
-) -> subprocess.Popen[bytes]:
-    """One Popen attempt, appending child output to ``log_path``."""
-    log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
+def _console_path() -> Path:
+    """Path of the FIFO used as the PZ server's stdin (console)."""
+    return _run_dir() / CONSOLE_FIFO_NAME
+
+
+def _open_console_fifo(path: Path) -> int | None:
+    """Create (if needed) and open the console FIFO read-write.
+
+    Opening ``O_RDWR`` gives the child both ends of the FIFO, so its stdin
+    never reaches EOF (which would make PZ stop reading console commands).
+    The manager can later open the same FIFO for writing and send ``quit``,
+    even from a different process (e.g. after Django restarts).
+
+    Returns the fd, or ``None`` when FIFOs are unavailable.
+    """
+    if not hasattr(os, 'mkfifo'):
+        return None
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.mkfifo(path, 0o600)
+        except FileExistsError:
+            if not stat.S_ISFIFO(os.stat(path).st_mode):
+                logger.warning(
+                    'PZ console path %s exists but is not a FIFO; console commands '
+                    'will be unavailable.', path,
+                )
+                return None
+        return os.open(path, os.O_RDWR)
+    except OSError as exc:
+        logger.warning('Could not create/open PZ console FIFO %s: %s', path, exc)
+        return None
+
+
+def send_console_command(command: str) -> bool:
+    """Write one console command to the PZ stdin FIFO.
+
+    Returns True when the command was written to a FIFO that has a reader
+    (the running PZ process). Never raises.
+    """
+    text = (command or '').strip()
+    if not text:
+        return False
+    path = _console_path()
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError as exc:
+        logger.warning('Could not open PZ console FIFO %s: %s', path, exc)
+        return False
+    try:
+        os.write(fd, (text + '\n').encode('utf-8'))
+    except OSError as exc:
+        logger.warning('Could not write to PZ console FIFO %s: %s', path, exc)
+        return False
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    logger.info('Sent %r to the PZ console.', text)
+    return True
+
+
+def _launch_once(
+    binary: Path,
+    args: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    log_path: Path,
+    console_path: Path | None = None,
+) -> subprocess.Popen[bytes]:
+    """One Popen attempt, appending child output to ``log_path``.
+
+    stdin is the console FIFO when available, so the server can receive
+    ``quit`` (save + exit) instead of being killed outright.
+    """
+    log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
+    console_fd: int | None = None
+    stdin: int = subprocess.DEVNULL
+    try:
+        if console_path is not None:
+            console_fd = _open_console_fifo(console_path)
+            if console_fd is not None:
+                stdin = console_fd
         return subprocess.Popen(  # noqa: S603 - trusted configured binary
             [str(binary), *args],
             cwd=str(cwd),
-            stdin=subprocess.DEVNULL,
+            stdin=stdin,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             env=env,
@@ -543,6 +639,11 @@ def _launch_once(
         )
     finally:
         log_file.close()  # the child has its own copy of the fd
+        if console_fd is not None:
+            try:
+                os.close(console_fd)  # the child keeps its own dup
+            except OSError:
+                pass
 
 
 def _process_survives(child: subprocess.Popen[bytes], settle: float) -> bool:
@@ -558,12 +659,11 @@ def _terminate_quietly(child: subprocess.Popen[bytes]) -> None:
     """Best-effort kill + reap of a half-started child. Never raises."""
     try:
         if child.poll() is None:
-            child.terminate()
+            _signal_process(child.pid, signal.SIGTERM)
             try:
                 child.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                sigkill = getattr(signal, 'SIGKILL', signal.SIGTERM)
-                child.kill() if hasattr(child, 'kill') else os.kill(child.pid, sigkill)
+                _signal_process(child.pid, getattr(signal, 'SIGKILL', signal.SIGTERM))
                 child.wait(timeout=2)
     except Exception:  # noqa: BLE001 - cleanup must not raise
         pass
@@ -727,13 +827,74 @@ def _parse_version_from_log() -> str | None:
     return None
 
 
-def stop_server(timeout: float = 5.0) -> bool:
-    """Stop the running PZ server. Returns True if it was running.
+def _signal_process(pid: int, sig: int) -> None:
+    """Signal PZ, preferring its process group.
 
-    Sends SIGTERM (PZ shuts down gracefully where supported), waits up to
-    ``timeout`` seconds, then SIGKILL as a fallback. Never raises.
+    PZ is launched with ``start_new_session``, so ``start-server.sh`` is a
+    session leader and its PID is also its PGID. Signalling the group reaches
+    both the shell wrapper and the JVM it spawned (a plain ``os.kill(pid)``
+    would only hit the wrapper and could leave PZ orphaned).
     """
-    global process
+    try:
+        pgid = os.getpgid(pid)
+    except OSError:
+        pgid = None
+    try:
+        if pgid is not None and pgid == pid:
+            os.killpg(pgid, sig)
+        else:
+            os.kill(pid, sig)
+    except (ProcessLookupError, OSError):
+        pass
+
+
+def _resolve_stop_timeout(value: float | None) -> float:
+    if value is None:
+        value = _setting('PZ_STOP_TIMEOUT', DEFAULT_STOP_TIMEOUT)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return DEFAULT_STOP_TIMEOUT
+
+
+def _send_quit_via_rcon() -> bool:
+    """Fallback: send ``quit`` over RCON when the console FIFO is unavailable.
+
+    RCON is the same console command set over TCP. This lets an older PZ
+    process (started before the FIFO existed) save before exiting, as long as
+    ``RCONPassword`` is configured. Never raises.
+    """
+    try:
+        from . import rcon, rcon_config
+
+        cfg = rcon_config.resolve_rcon_config(servername=active_server_name())
+        if not cfg.rcon_enabled:
+            return False
+        with rcon.RconClient(
+            cfg.host, cfg.port, cfg.password, timeout=cfg.timeout
+        ) as client:
+            client.authenticate()
+            # `quit` closes the connection; don't wait for a response.
+            client.send_command('quit')
+        logger.info('Sent quit to PZ via RCON (%s).', cfg.endpoint)
+        return True
+    except Exception as exc:  # noqa: BLE001 - fallback must never raise
+        logger.info('RCON quit fallback unavailable: %s', exc)
+        return False
+
+
+def stop_server(timeout: float | None = None) -> bool:
+    """Stop PZ gracefully: send ``quit`` to its console, then wait.
+
+    ``quit`` tells PZ to save the world and exit on its own. We wait up to
+    ``timeout`` seconds (default 60, override with ``PZ_STOP_TIMEOUT``) before
+    resorting to SIGKILL, because saving a large world can take a long time.
+    If the console FIFO is unavailable (e.g. PZ was started by an older
+    version), SIGTERM is sent as a fallback. Never raises.
+
+    Returns True if a running server was found.
+    """
+    global process, _stopping
 
     _cancel_start.set()  # cancel any in-progress start / retry loop
     pid = _current_pid()
@@ -741,38 +902,135 @@ def stop_server(timeout: float = 5.0) -> bool:
         _clear_pidfile()
         return False
 
+    _stopping = True
+    timeout = _resolve_stop_timeout(timeout)
     try:
-        os.kill(pid, signal.SIGTERM)
-    except (ProcessLookupError, OSError):
-        pass
+        if send_console_command('quit'):
+            logger.info(
+                'Sent quit to PZ (pid=%s); waiting up to %.0fs for it to save and exit.',
+                pid, timeout,
+            )
+        elif _send_quit_via_rcon():
+            logger.info(
+                'Sent quit to PZ via RCON (pid=%s); waiting up to %.0fs for it to '
+                'save and exit.', pid, timeout,
+            )
+        else:
+            logger.warning(
+                'Could not send quit to the PZ console or RCON; falling back to '
+                'SIGTERM (pid=%s).', pid,
+            )
+            _signal_process(pid, signal.SIGTERM)
 
-    deadline = time.monotonic() + max(timeout, 0.0)
-    while time.monotonic() < deadline and _pid_alive(pid):
-        time.sleep(0.1)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and _pid_alive(pid):
+            time.sleep(0.2)
 
-    if _pid_alive(pid):
-        sigkill = getattr(signal, 'SIGKILL', signal.SIGTERM)
-        try:
-            os.kill(pid, sigkill)
-        except (ProcessLookupError, OSError):
-            pass
+        if _pid_alive(pid):
+            logger.warning(
+                'PZ did not exit %.0fs after quit; sending SIGKILL (pid=%s).',
+                timeout, pid,
+            )
+            sigkill = getattr(signal, 'SIGKILL', signal.SIGTERM)
+            _signal_process(pid, sigkill)
+            kill_deadline = time.monotonic() + 2.0
+            while time.monotonic() < kill_deadline and _pid_alive(pid):
+                time.sleep(0.1)
+        else:
+            logger.info('PZ saved and exited after quit (pid=%s).', pid)
 
-    # Reap our own child if we still hold a handle.
-    if process is not None:
-        try:
-            process.wait(timeout=0.2)
-        except Exception:  # noqa: BLE001 - never let cleanup raise
-            pass
-    process = None
-    _clear_pidfile()
-    logger.info('Stopped PZ server (pid=%s).', pid)
-    return True
+        # Reap our own child if we still hold a handle.
+        if process is not None:
+            try:
+                process.wait(timeout=2.0)
+            except Exception:  # noqa: BLE001 - never let cleanup raise
+                pass
+        process = None
+        _clear_pidfile()
+        logger.info('Stopped PZ server (pid=%s).', pid)
+        return True
+    finally:
+        _stopping = False
 
 
-def restart_server() -> subprocess.Popen[bytes] | None:
+def stop_server_async(timeout: float | None = None) -> threading.Thread:
+    """Stop PZ in a daemon thread so a web request returns immediately."""
+    thread = threading.Thread(
+        target=stop_server,
+        kwargs={'timeout': timeout},
+        daemon=True,
+        name='pz-stop',
+    )
+    thread.start()
+    return thread
+
+
+def restart_server(timeout: float | None = None) -> subprocess.Popen[bytes] | None:
     """Stop the PZ server (if running) and start it again."""
-    stop_server()
+    stop_server(timeout=timeout)
     return start_server()
+
+
+def restart_server_async(timeout: float | None = None) -> threading.Thread:
+    """Stop + start PZ in a daemon thread (stop can wait for a world save)."""
+
+    def _worker() -> None:
+        stop_server(timeout=timeout)
+        start_server()
+
+    thread = threading.Thread(target=_worker, daemon=True, name='pz-restart')
+    thread.start()
+    return thread
+
+
+def is_stopping() -> bool:
+    """Whether a graceful stop (world save) is currently in progress."""
+    return _stopping
+
+
+def install_shutdown_handlers() -> None:
+    """Install SIGTERM/SIGINT handlers that stop PZ gracefully.
+
+    Docker sends SIGTERM to PID 1. Without a handler the JVM would be killed
+    without saving. The handler sends ``quit`` through the console FIFO and
+    waits (up to the stop timeout) before letting Django exit.
+
+    Skipped for management commands and the test runner. Only the main thread
+    may install signal handlers.
+    """
+    if os.name == 'nt':
+        return
+    if threading.current_thread() is not threading.main_thread():
+        return
+    argv = sys.argv or []
+    if 'test' in argv or 'testserver' in argv:
+        return
+    if NON_SERVER_COMMANDS.intersection(argv[1:]):
+        return
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(signum, _handle_shutdown_signal)
+        except (ValueError, OSError):
+            pass
+
+
+def _handle_shutdown_signal(signum, _frame) -> None:
+    """Stop PZ cleanly, then re-raise the signal so Django exits normally."""
+    global _shutdown_started
+    if _shutdown_started:
+        return
+    _shutdown_started = True
+    logger.info('Received signal %s; stopping PZ gracefully.', signum)
+    try:
+        stop_server()
+    finally:
+        # Restore the default action and re-raise so the process exits with
+        # the conventional 128+signal status instead of hanging.
+        try:
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+        except Exception:  # noqa: BLE001 - shutdown must not raise
+            pass
 
 
 def _clear_pidfile() -> None:

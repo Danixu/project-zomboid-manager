@@ -11,5 +11,6 @@ def pz_status(request):
     return {
         'pz_running': pz_server.is_running(),
         'pz_starting': pz_server.is_starting(),
+        'pz_stopping': pz_server.is_stopping(),
         'pz_version': pz_server.get_pz_version(),
     }

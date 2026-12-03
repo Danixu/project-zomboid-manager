@@ -439,7 +439,7 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-textarea { width: 100%; min-height: 4.5rem; resize: vertical; font: inherit; }
 
 /* Server-name combobox + create button: aligned heights, square + */
-.combo { --combo-h: 2.6rem; display: inline-flex; align-items: stretch; gap: .4rem; width: 100%; max-width: 28rem; position: relative; }
+.combo { --combo-h: 2.6rem; display: inline-flex; align-items: center; gap: .4rem; width: 100%; max-width: 28rem; position: relative; height: var(--combo-h); }
 .combo select { 
   appearance: none; flex: 1 1 auto; min-width: 0; height: var(--combo-h);
   padding: .5rem 2.1rem .5rem .7rem; font: inherit; color: var(--text);
@@ -616,3 +616,65 @@ body.page-logs .card { display: flex; flex-direction: column; flex: 1 1 auto; mi
 body.page-logs .logs { flex: 1 1 auto; }
 body.page-rcon .card.rcon-wrap { flex: 1 1 auto; min-height: 0; }
 body.page-logs .card, body.page-rcon .card { width: 100%; max-width: none; }
+
+
+/* Hybrid: tables full-width; SETTINGS pages -> narrower centered card + responsive */
+.page-server-config .content > .card,
+.page-app-settings .content > .card,
+.page-profile .content > .card { max-width: 64rem; margin-inline: auto; }
+.page-server-config .stack, .page-app-settings .stack, .page-profile .stack { max-width: 100%; }
+.page-server-config .combo, .page-app-settings .combo, .page-profile .combo { max-width: 100%; }
+/* responsive field reflow inside settings sections */
+.cfg-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.2rem; align-items: start; }
+.cfg-section legend { grid-column: 1 / -1; }
+.cfg-section .cfg-field { margin: .25rem 0; min-width: 0; }
+.cfg-field input, .cfg-field select, .cfg-field textarea { max-width: 100%; }
+@media (max-width: 30rem) {
+  .cfg-section { grid-template-columns: 1fr; }
+  .page-server-config .content > .card, .page-app-settings .content > .card, .page-profile .content > .card { max-width: 100%; }
+}
+
+
+/* combobox vertical centering (inside grid/labels/table cells) */
+.combo { align-items: center; }
+.combo select { align-self: center; }
+.combo .btn-icon { align-self: center; }
+.cfg-field .combo { margin: 0; align-self: stretch; }
+.cfg-field .combo select { width: 100%; }
+
+
+/* robust combobox vertical centering */
+.combo { height: var(--combo-h); align-items: center; vertical-align: middle; }
+.combo select { height: 100%; max-height: 100%; align-self: center; margin: 0; }
+.combo .btn-icon { height: 100%; align-self: stretch; }
+.combo select, .combo .btn-icon { vertical-align: middle; }
+
+
+/* Public access section: line1 = public checkbox; line2 = name (1x) + description (2x) */
+.public-access { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem 1.2rem; }
+.public-access legend { grid-column: 1 / -1; }
+.public-access .field-public { grid-column: 1 / -1; }
+.public-access .field-displayname { grid-column: span 1; }
+.public-access .field-publicdescription { grid-column: span 2; }
+/* description same height as name input, still vertically resizable */
+.public-access .field-publicdescription .cfg-textarea { height: 2.6rem; min-height: 2.6rem; resize: vertical; }
+@media (max-width: 42rem) { .public-access { grid-template-columns: 1fr; } .public-access .field-displayname, .public-access .field-publicdescription { grid-column: 1 / -1; } }
+
+
+/* Presets / Mods: checkbox on first line, rest on following lines */
+.presets .field-serverpresetreplace, .mods .field-self_managed_mods { grid-column: 1 / -1; }
+.presets .field-serverpreset, .mods .field-modfolders, .mods .field-workshop_ids, .mods .field-mod_ids { grid-column: 1 / -1; }
+
+
+/* settings pages: save button to the right */
+.page-server-config .modal-actions, .page-app-settings .modal-actions { justify-content: flex-end; }
+
+
+
+
+/* Updates: update branch first line, two checkboxes next line */
+.updates .field-steamappbranch { grid-column: 1 / -1; }
+
+
+/* app-settings Startup: checkbox first line, retries + delay on next line */
+.startup .field-pz_autostart { grid-column: 1 / -1; }

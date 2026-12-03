@@ -169,6 +169,19 @@ class RconClient:
                 return
             # ignore anything else (e.g. empty SERVERDATA_RESPONSE_VALUE)
 
+    def send_command(self, command: str) -> None:
+        """Send SERVERDATA_EXECCOMMAND without waiting for the response.
+
+        Useful for commands such as ``quit`` that make the server close the
+        connection before sending a normal response.
+        """
+        if not command or not command.strip():
+            raise RconError('empty command')
+        cleaned = command.replace('\x00', '').strip()
+        if not cleaned:
+            raise RconError('empty command')
+        self._send(SERVERDATA_EXECCOMMAND, cleaned)
+
     def command(self, command: str) -> str:
         """Send SERVERDATA_EXECCOMMAND; return concatenated response text."""
         if not command or not command.strip():

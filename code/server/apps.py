@@ -9,6 +9,9 @@ class ServerConfig(AppConfig):
         # First feature: launch the Project Zomboid server binary at startup.
         from . import pz_server
 
+        # `docker stop` sends SIGTERM to PID 1: turn it into `quit` on the PZ
+        # console so the world is saved before the container exits.
+        pz_server.install_shutdown_handlers()
         pz_server.autostart()
 
         # Register signals (auto-create UserProfile, etc.).

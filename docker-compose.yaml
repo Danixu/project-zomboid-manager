@@ -4,9 +4,9 @@ services:
     # Bind to 0.0.0.0 INSIDE the container (not just localhost) ...
     command: python manage.py runserver 0.0.0.0:8000
     restart: unless-stopped
-    # On SIGTERM the entrypoint sends `quit` to the server console and waits for the world
-    # to be saved. Docker's default grace period is 10s, which is not enough for a large
-    # world and would SIGKILL the server mid-save.
+    # On SIGTERM the app sends `quit` to the PZ console and waits up to 60s for the world
+    # to be saved before SIGKILL. Docker's default grace period is 10s, which is not enough
+    # for a large world and would SIGKILL the server mid-save.
     stop_grace_period: 120s
     volumes:
       - ./code:/app

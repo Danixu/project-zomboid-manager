@@ -55,10 +55,15 @@ def pz_start(request):
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_stop(request):
-    if pz_server.stop_server():
-        messages.success(request, _('Server stopped.'))
-    else:
+    # Graceful stop can wait up to 60s for the world save; do it in the
+    # background so the HTTP request returns immediately.
+    if pz_server.is_stopping():
+        messages.info(request, _('The server is already stopping.'))
+    elif not (pz_server.is_running() or pz_server.is_starting()):
         messages.info(request, _('The server was not running.'))
+    else:
+        pz_server.stop_server_async()
+        messages.info(request, _('Stopping server (saving world)...'))
     return _redirect_after(request)
 
 
@@ -66,10 +71,11 @@ def pz_stop(request):
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_restart(request):
-    # Stop synchronously, then start non-blocking in the background.
-    pz_server.stop_server()
-    pz_server.start_server_async()
-    messages.info(request, _('Restarting server...'))
+    if pz_server.is_stopping():
+        messages.info(request, _('The server is already stopping.'))
+    else:
+        pz_server.restart_server_async()
+        messages.info(request, _('Restarting server...'))
     return _redirect_after(request)
 
 
@@ -134,6 +140,7 @@ def pz_server_status(request):
     return JsonResponse({
         'pz_running': pz_server.is_running(),
         'pz_starting': pz_server.is_starting(),
+        'pz_stopping': pz_server.is_stopping(),
         'pz_version': pz_server.get_pz_version(),
     })
 
@@ -217,17 +224,17 @@ def profile_update(request):
 @permission_required('server.change_server_config', raise_exception=True)
 def server_config(request):
     from . import pz_config
-    # allow selecting a server INI via ?servername=
-    requested = (request.GET.get('servername') or '').strip()
-    if requested:
-        pz_config.select_server(requested)
+    # allow previewing another server INI via ?servername= WITHOUT changing the
+    # saved selection (only saving the form selects a profile). This keeps
+    # PZ Users unlocked if the user merely browses other profiles.
+    preview = (request.GET.get('servername') or '').strip() or None
     return render(request, 'server/server_config.html', {
-        'cfg': pz_config.load(),
+        'cfg': pz_config.load(preview),
         'sections': pz_config.SECTIONS,
-        'available_inis': pz_config.list_server_inis(),
+        'available_inis': pz_config.list_server_inis(preview),
         'available_ips': pz_config.list_network_ips(),
         'available_locales': pz_config.list_locales(),
-        'available_presets': pz_config.list_server_presets(),
+        'available_presets': pz_config.list_server_presets(preview),
 
         'restart_needed': True,
     })
@@ -247,7 +254,7 @@ def server_config_update(request):
 @permission_required('server.change_server_config', raise_exception=True)
 @require_POST
 def server_config_ini_create(request):
-    """Create a new (empty/defaults) PZ server INI for `name`, then select it."""
+    """Create a new (empty/defaults) PZ server INI for `name`, then preview it."""
     from . import pz_config
     name = (request.POST.get('name') or request.POST.get('SERVERNAME') or '').strip()
     safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
@@ -255,9 +262,8 @@ def server_config_ini_create(request):
         pz_config.write_server_ini({'SERVERNAME': safe}, servername=safe)
     except OSError:
         pass
-    # select it
-    pz_config.select_server(safe)
     messages.success(request, _('Server profile created.'))
+    # Preview the new profile; it is only selected when the form is saved.
     return redirect(reverse('server:server-config') + '?servername=' + safe)
 
 
@@ -422,7 +428,8 @@ def rcon_console(request):
     from . import rcon_config
 
     try:
-        cfg = rcon_config.resolve_rcon_config().safe_dict()
+        from . import pz_server
+        cfg = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name()).safe_dict()
     except Exception:  # noqa: BLE001
         cfg = {'host': '127.0.0.1', 'port': 27015, 'endpoint': '127.0.0.1:27015', 'rcon_enabled': False}
     return render(request, 'server/rcon.html', {'rcon': cfg})
@@ -434,10 +441,11 @@ def rcon_status(request):
     """Live RCON/PZ status. GET. Never returns the password."""
     from . import pz_server, rcon_config
 
-    cfg = rcon_config.resolve_rcon_config()
+    cfg = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name())
     data = cfg.safe_dict()
     data['pz_running'] = pz_server.is_running()
     data['pz_starting'] = pz_server.is_starting()
+    data['pz_stopping'] = pz_server.is_stopping()
 
     # Probe an actual RCON login when PZ is up + RCON configured.
     data['connected'] = False
@@ -471,7 +479,7 @@ def rcon_exec(request):
     if len(command) > RCON_MAX_COMMAND_LEN:
         return JsonResponse({'ok': False, 'error': _('Command too long.')}, status=400)
 
-    cfg = rcon_config.resolve_rcon_config()
+    cfg = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name())
     if not pz_server.is_running():
         return JsonResponse({'ok': False, 'error': _('Project Zomboid server is not running.')}, status=409)
     if not cfg.rcon_enabled:

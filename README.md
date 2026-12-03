@@ -200,8 +200,12 @@ truncated once per start**. A start attempt fails on `OSError` **or** early
 exit (`SETTLE_TIME=0.5`); `_terminate_quietly`; `_clear_pidfile`;
 **`PZ_START_RETRIES=5`,`PZ_RETRY_DELAY=5`**; `_cancel_start`
 (`threading.Event`,`stop_server`→cancel; `Event.wait`); `start_server_async`
-(daemon thread, `is_starting`); `stop_server` SIGTERM→SIGKILL+reap;
-`restart_server`. UI permission `server.change_server_status`. 
+(daemon thread, `is_starting`); `stop_server` writes **`quit`** to the PZ
+console FIFO (`run/pz-console.fifo`), waits up to **60 s** (`PZ_STOP_TIMEOUT`)
+for the world save, then SIGKILL; falls back to `quit` over **RCON** (same
+console commands, when `RCONPassword` is set) and then SIGTERM;
+`stop_server_async`/`restart_server_async`; SIGTERM/SIGINT handlers installed
+at startup. UI permission `server.change_server_status`.
 
 **`is_running` = process alive**, not `*** SERVER STARTED ***`.
 
@@ -296,6 +300,9 @@ restarted (`server:pz-restart`) and `-servername` on the live process ==
 the new selection (PZ reads `<new>.ini` + `<new>.db`). "Process running"
 alone is not enough; "selected profile" alone is not enough. DB reads use
 `<active>.db`. **Verification = cmdline of `pz_server._current_pid()`.**
+Selecting another profile in the dropdown (`?servername=`) only **previews**
+it: the selection is persisted only when **Save settings** is submitted, so
+merely browsing profiles does not lock PZ Users.
 
 ## RCON console
 
@@ -311,11 +318,17 @@ from the selected PZ ini / app `RCONPASSWORD`, **RCON disabled when
 `127.0.0.1`), `PZ_RCON_PORT` (def ini/`27015`), `PZ_RCON_PASSWORD`,
 `PZ_RCON_TIMEOUT`. **Password never exposed** (API returns safe fields only).
 
+PZ's RCON is a remote wrapper over the **same console commands** (`save`,
+`quit`, `players`, `adduser`, …). The manager uses the stdin FIFO
+(`run/pz-console.fifo`) for lifecycle (`quit`) because it also works when
+RCON is disabled, and RCON for interactive/admin commands (user management
+already mutates PZ through RCON; the DB is only read, never edited).
+
 - `POST /rcon/exec/` (CSRF + perm) `command` → `{ok,command,output}` /
   `{ok:false,error}` (empty→400, not running→409, RCON off→400,
   auth→401, RCON error→502); single line, NUL-stripped, length-capped.
 - `GET /rcon/status/` → `{host,port,endpoint,rcon_enabled,pz_running,
-  pz_starting,connected,error}` (no secrets).
+  pz_starting,pz_stopping,connected,error}` (no secrets).
 - UI: status badges (PZ + RCON), scrollback `textContent`, history ↑/↓,
   clear, live status; i18n; `body.page-rcon` full-height like logs.
 
