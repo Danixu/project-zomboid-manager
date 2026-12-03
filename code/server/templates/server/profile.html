@@ -1,80 +1,155 @@
 {% extends "server/base.html" %}
 {% load i18n %}
+{% load static %}
+{% load pz_icons %}
 
 {% block title %}{% trans "Profile" %} · Project Zomboid Manager{% endblock %}
 {% block body_class %}page-profile{% endblock %}
-
 {% block topbar_title %}{% trans "Profile" %}{% endblock %}
 
 {% block content %}
-  <h1>{% trans "Profile" %}</h1>
-
-  <section class="card">
-    <form method="post" action="{% url 'server:profile-update' %}" enctype="multipart/form-data" class="stack">{% csrf_token %}
-
-      <h3>{% trans "Account" %}</h3>
-      <label>{% trans "Username" %}<input type="text" name="username" value="{{ request.user.username }}"></label>
-      <label>{% trans "First name" %}<input type="text" name="first_name" value="{{ request.user.first_name }}"></label>
-      <label>{% trans "Last name" %}<input type="text" name="last_name" value="{{ request.user.last_name }}"></label>
-      <label>{% trans "Email" %}<input type="email" name="email" value="{{ request.user.email }}"></label>
-
-      <h3>{% trans "Avatar" %}</h3>
-      <div class="avatar-row">
-        {% if profile.avatar %}
-          <img class="avatar-lg" id="avatar-preview" src="{{ profile.avatar.url }}" alt="{% trans 'Profile picture' %}">
-          <label><input type="checkbox" name="clear_avatar" value="1"> {% trans "Remove picture" %}</label>
-        {% else %}
-          <span class="avatar avatar-lg" id="avatar-preview" aria-hidden="true">{{ request.user.username|first|upper }}</span>
-        {% endif %}
-        <input type="file" name="avatar" id="avatar-file" accept="image/*">
+  <div class="settings-page profile-page">
+    <header class="settings-hero">
+      <div class="settings-hero-text">
+        <h1>{% trans "Profile" %}</h1>
+        <p class="muted small">{% trans "Manage your account, avatar and preferences." %}</p>
       </div>
+    </header>
 
-      {# Live preview of the chosen image in the round avatar circle. #}
-      <script>
-        (function () {
-          var input = document.getElementById('avatar-file');
-          var preview = document.getElementById('avatar-preview');
-          if (!input || !preview) return;
-          input.addEventListener('change', function () {
-            var file = input.files && input.files[0];
-            if (!file || !/^image\//.test(file.type)) return;
-            var url = URL.createObjectURL(file);
-            if (preview.tagName !== 'IMG') {
-              var img = document.createElement('img');
-              img.className = 'avatar-lg';
-              img.id = 'avatar-preview';
-              img.alt = '';
-              preview.replaceWith(img);
-              preview = img;
-            }
-            preview.src = url;
-          });
-        })();
-      </script>
+    <div class="settings-layout">
+      <aside class="settings-nav profile-nav" aria-label="{% trans 'Profile sections' %}">
+        <div class="profile-summary">
+          {% if profile.avatar %}
+            <img class="avatar-lg profile-summary-avatar" src="{{ profile.avatar.url }}" alt="{% trans 'Profile picture' %}">
+          {% else %}
+            <span class="avatar avatar-lg profile-summary-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+          {% endif %}
+          <div class="profile-summary-name">{{ request.user.username }}</div>
+          <div class="profile-summary-meta">{{ request.user.email|default:"—" }}</div>
+          <div class="profile-summary-meta">
+            {% if request.user.is_superuser %}{% trans "Superuser" %}{% else %}{% trans "User" %}{% endif %}
+            · {% blocktrans with date=request.user.date_joined|date:"Y-m-d" %}Member since {{ date }}{% endblocktrans %}
+          </div>
+        </div>
 
-      <h3>{% trans "Preferences" %}</h3>
-      <label>{% trans "Theme" %}
-        <span class="combo">
-          <select name="theme">
-            <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>{% trans "Dark" %}</option>
-            <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>{% trans "Light" %}</option>
-          </select>
-        </span>
-      </label>
-      <label>{% trans "Default language" %}
-        <span class="combo">
-          <select name="language">
-            <option value="" {% if not profile.language %}selected{% endif %}>{% trans "Follow browser" %}</option>
-            {% for code, name in available_languages %}
-              <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ name }}</option>
-            {% endfor %}
-          </select>
-        </span>
-      </label>
+        <span class="settings-nav-title">{% trans "Sections" %}</span>
+        <a class="settings-nav-item" href="#profile-account">
+          <span class="settings-nav-ico" aria-hidden="true">{% icon 'user' %}</span> {% trans "Account" %}
+        </a>
+        <a class="settings-nav-item" href="#profile-avatar">
+          <span class="settings-nav-ico" aria-hidden="true">{% icon 'image' %}</span> {% trans "Avatar" %}
+        </a>
+        <a class="settings-nav-item" href="#profile-preferences">
+          <span class="settings-nav-ico" aria-hidden="true">{% icon 'settings' %}</span> {% trans "Preferences" %}
+        </a>
+      </aside>
 
-      <div class="modal-actions" style="border-top:0">
-        <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
-      </div>
-    </form>
-  </section>
+      <form method="post" action="{% url 'server:profile-update' %}" enctype="multipart/form-data"
+            class="settings-form" id="profile-form" data-dirty-form autocomplete="off">
+        {% csrf_token %}
+
+        <section class="card settings-section" id="profile-account">
+          <header class="settings-section-head">
+            <span class="settings-section-ico" aria-hidden="true">{% icon 'user' %}</span>
+            <h2 id="profile-account-title">{% trans "Account" %}</h2>
+          </header>
+          <fieldset class="cfg-section account" aria-labelledby="profile-account-title">
+            <label class="cfg-field field-username">{% trans "Username" %}<input type="text" name="username" value="{{ request.user.username }}" required></label>
+            <label class="cfg-field field-first_name">{% trans "First name" %}<input type="text" name="first_name" value="{{ request.user.first_name }}"></label>
+            <label class="cfg-field field-last_name">{% trans "Last name" %}<input type="text" name="last_name" value="{{ request.user.last_name }}"></label>
+            <label class="cfg-field field-email">{% trans "Email" %}<input type="email" name="email" value="{{ request.user.email }}"></label>
+          </fieldset>
+        </section>
+
+        <section class="card settings-section" id="profile-avatar">
+          <header class="settings-section-head">
+            <span class="settings-section-ico" aria-hidden="true">{% icon 'image' %}</span>
+            <h2 id="profile-avatar-title">{% trans "Avatar" %}</h2>
+          </header>
+          <div class="profile-avatar-row">
+            <div class="profile-avatar-preview">
+              {% if profile.avatar %}
+                <img class="avatar-lg" id="avatar-preview" src="{{ profile.avatar.url }}" alt="{% trans 'Profile picture' %}">
+              {% else %}
+                <span class="avatar avatar-lg" id="avatar-preview" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+              {% endif %}
+            </div>
+            <div class="profile-avatar-actions">
+              <label class="btn btn-ghost avatar-upload">
+                <span class="btn-ico">{% icon 'image' %}</span> {% trans "Change picture" %}
+                <input type="file" name="avatar" id="avatar-file" accept="image/*" class="sr-only">
+              </label>
+              {% if profile.avatar %}
+                <label class="profile-checkbox"><input type="checkbox" name="clear_avatar" value="1"> {% trans "Remove picture" %}</label>
+              {% endif %}
+              <p class="muted small">{% trans "PNG, JPG or GIF." %}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card settings-section" id="profile-preferences">
+          <header class="settings-section-head">
+            <span class="settings-section-ico" aria-hidden="true">{% icon 'settings' %}</span>
+            <h2 id="profile-preferences-title">{% trans "Preferences" %}</h2>
+          </header>
+          <fieldset class="cfg-section preferences" aria-labelledby="profile-preferences-title">
+            <label class="cfg-field field-theme">{% trans "Theme" %}
+              <span class="combo">
+                <select name="theme">
+                  <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>{% trans "Dark" %}</option>
+                  <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>{% trans "Light" %}</option>
+                </select>
+              </span>
+            </label>
+            <label class="cfg-field field-language">{% trans "Default language" %}
+              <span class="combo">
+                <select name="language">
+                  <option value="" {% if not profile.language %}selected{% endif %}>{% trans "Follow browser" %}</option>
+                  {% for code, name in available_languages %}
+                    <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+              </span>
+            </label>
+          </fieldset>
+        </section>
+
+        <div class="settings-savebar" id="settings-savebar">
+          <span class="badge warn" id="settings-dirty" data-dirty-badge hidden>{% trans "Unsaved changes" %}</span>
+          <span class="muted small">{% trans "Changes are saved immediately." %}</span>
+          <span class="settings-savebar-spacer"></span>
+          <button type="reset" class="btn btn-ghost">{% trans "Reset" %}</button>
+          <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# Live preview of the chosen image in the round avatar circle. #}
+  <script>
+    (function () {
+      var input = document.getElementById('avatar-file');
+      var preview = document.getElementById('avatar-preview');
+      if (!input || !preview) return;
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file || !/^image\//.test(file.type)) return;
+        var url = URL.createObjectURL(file);
+        if (preview.tagName !== 'IMG') {
+          var img = document.createElement('img');
+          img.className = 'avatar-lg';
+          img.id = 'avatar-preview';
+          img.alt = '';
+          preview.replaceWith(img);
+          preview = img;
+        }
+        preview.src = url;
+      });
+    })();
+  </script>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'server/js/settings_reset.js' %}"></script>
+  <script src="{% static 'server/js/settings_dirty.js' %}"></script>
 {% endblock %}

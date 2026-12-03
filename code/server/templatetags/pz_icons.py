@@ -9,3 +9,9 @@ register = template.Library()
 def icon(name):
     """Render one inline SVG from the shared stroke-icon set."""
     return {'name': name}
+
+
+@register.inclusion_tag('server/_settings_icon.html')
+def settings_icon(title):
+    """Render the icon that belongs to a server-settings section."""
+    return {'title': title}

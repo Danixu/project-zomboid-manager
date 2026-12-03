@@ -1,133 +1,172 @@
 {% extends "server/base.html" %}
 {% load i18n pz_filters %}
 {% load static %}
+{% load pz_icons %}
 
-{% block title %}{% trans "Server settings" %} · Project Zomboid Manager  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
-  <script>
-    (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
-      b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
-        document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
-  </script>
-{% endblock %}
+{% block title %}{% trans "Server settings" %} · Project Zomboid Manager{% endblock %}
 {% block body_class %}page-server-config{% endblock %}
 
-{% block topbar_title %}{% trans "Server settings" %}  <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
-  <script>
-    (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
-      b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
-        document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
-  </script>
-{% endblock %}
+{% block topbar_title %}{% trans "Server settings" %}{% endblock %}
 
 {% block content %}
-  <div class="card">
-  <h1>{% trans "Server settings" %}</h1>
-  <p class="muted small">
-    {% blocktrans %}Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply.{% endblocktrans %}
-  </p>
+  <div class="settings-page">
+    <header class="settings-hero">
+      <div class="settings-hero-text">
+        <h1>{% trans "Server settings" %}</h1>
+        <p class="muted small">
+          {% blocktrans %}Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply.{% endblocktrans %}
+        </p>
+      </div>
+      <div class="settings-hero-actions">
+        {% if perms.server.change_server_config %}
+          <a class="btn btn-ghost" href="{% url 'server:workshop' %}">{% trans "Workshop" %}</a>
+        {% endif %}
+      </div>
+    </header>
 
-  <form method="post" action="{% url 'server:server-config-update' %}" class="stack" id="server-config-form" autocomplete="off">{% csrf_token %}
-    {# Server profile selector — top; picking one only PREVIEWS it (Save persists). #}
-    <div class="cfg-field cfg-profile-field">
-      <span class="cfg-label">{% trans "Server profile" %}</span>
-      <span class="combo">
-        <select id="servername-combo" name="SERVERNAME" title="{% trans 'Choose an existing server profile or create a new one.' %}"
-                onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
-          {% for ini in available_inis %}
-            <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
-          {% endfor %}
-          {% if not available_inis %}<option value="{{ cfg|get_item:'SERVERNAME' }}">{{ cfg|get_item:'SERVERNAME' }}</option>{% endif %}
-        </select>
-        <button type="button" class="btn btn-ghost btn-icon" id="ini-new-btn"
-                title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-        </button>
-      </span>
-    </div>
-
-
-    {% for section_title, fields in sections %}
-      <fieldset class="cfg-section{% if section_title == 'Public access' %} public-access{% endif %}{% if section_title == 'Presets' %} presets{% endif %}{% if section_title == 'Mods' %} mods{% endif %}{% if section_title == 'Updates' %} updates{% endif %}">
-        <legend>{% trans section_title %}</legend>
-        {% for f in fields %}
-        {% if f.name != 'SERVERNAME' %}
-          <label class="cfg-field field-{{ f.name|lower }}{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
-            {% if f.kind == 'bool' %}
-              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}{% if f.name == 'SERVERPRESETREPLACE' %} id="preset-replace-check"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
-            {% else %}
-              {% trans f.label %}
-                {% if f.name == 'LANG' %}
-                  <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
-                    {% for loc in available_locales %}
-                      <option value="{{ loc.value }}" {% if cfg|get_item:'LANG' == loc.value %}selected{% endif %}>{{ loc.label }} ({{ loc.value }})</option>
-                    {% endfor %}
-                    {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locale_values %}<option value="{{ cur }}" selected>{{ cur }} ({% trans "not available in this image" %})</option>{% endif %}{% endif %}{% endwith %}
-                  </select></span>
-                {% elif f.name == 'PUBLICDESCRIPTION' %}
-                  <textarea class="cfg-textarea" name="{{ f.name }}" rows="1" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
-                {% elif f.name == 'IP' %}
-                  {# combobox: choose a network interface; '' / all interfaces = listen on all #}
-                  <span class="combo"><select name="IP" id="listen-ip-combo" title="{% trans f.help %}">
-                    <option value="" {% if not cfg|get_item:'IP' or cfg|get_item:'IP' == '0.0.0.0' %}selected{% endif %}>{% trans 'All interfaces' %}</option>
-                    {% for ip in available_ips %}
-                      <option value="{{ ip }}" {% if cfg|get_item:'IP' == ip %}selected{% endif %}>{{ ip }}</option>
-                    {% endfor %}
-                    {% if cfg|get_item:'IP' and cfg|get_item:'IP' != '0.0.0.0' %}
-                      {% with cur=cfg|get_item:'IP' %}{% if cur not in available_ips %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endwith %}
-                    {% endif %}
-                  </select></span>
-                {% else %}
-                  {% if f.name == 'ADMINPASSWORD' or f.name == 'PASSWORD' or f.name == 'RCONPASSWORD' %}
-                    {# secret fields: masked + eye toggle #}
-                    <span class="pwd-wrap">
-                      <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.help %} title="{% trans f.help %}"{% endif %}>
-                      <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-                    </span>
-                  {% elif f.name == 'SERVERPRESET' %}
-                    {# combobox: pick an existing world preset from local Sandbox files #}
-                    <span class="combo">
-                      <select id="preset-combo" name="SERVERPRESET" onchange="var c=document.getElementById('preset-replace-check'); if (c) { c.checked = true; }">
-                        {% for preset in available_presets %}
-                          <option value="{{ preset }}" {% if cfg|get_item:'SERVERPRESET' == preset %}selected{% endif %}>{{ preset }}</option>
-                        {% endfor %}
-                        {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
-                      </select>
-                    </span>
-                  {% elif f.name == 'STEAMAPPBRANCH' %}
-                    {# editable combobox: update branch (Public / Beta / custom) #}
-                    {% with branch_val=cfg|get_item:f.name %}
-                    <span class="combo" style="position: relative;">
-                      <input type="text" name="{{ f.name }}" id="branch-combo" value="{% if branch_val|lower == 'public' %}public{% elif branch_val|lower == 'pre-release' or branch_val|lower == 'beta' %}pre-release{% else %}{{ branch_val }}{% endif %}" placeholder="public" title="{% trans f.help %}">
-                      <div id="branch-combo-menu" class="combo-menu">
-                        <div class="combo-opt" data-value="public">public</div>
-                        {% if branch_val and branch_val|lower != 'public' and branch_val|lower != 'pre-release' and branch_val|lower != 'beta' %}<div class="combo-opt" data-value="{{ branch_val }}">{{ branch_val }}</div>{% endif %}
-                        <div class="combo-opt" data-value="pre-release">pre-release</div>
-                      </div>
-                    </span>
-                    {% endwith %}
-                  {% else %}
-                    <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
-                    {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
-                      <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
-                    {% endif %}
-                    {% if f.name == 'WORKSHOP_IDS' %}
-                      <a class="small" href="{% url 'server:workshop' %}">{% trans "Search the Workshop" %}</a>
-                    {% endif %}
-                  {% endif %}
-                {% endif %}
-              {% endif %}
-            {% endif %}
-          </label>
+    <div class="settings-layout">
+      <aside class="settings-nav" aria-label="{% trans 'Settings sections' %}">
+        <span class="settings-nav-title">{% trans "Sections" %}</span>
+        {% for section_title, fields in sections %}
+          <a class="settings-nav-item" href="#cfg-{{ section_title|slugify }}">
+            <span class="settings-nav-ico" aria-hidden="true">{% settings_icon section_title %}</span>
+            {% trans section_title %}
+          </a>
         {% endfor %}
-      </fieldset>
-    {% endfor %}
-    <details class="cfg-command">
-      <summary>{% trans "Command to be executed" %}</summary>
-      <pre><code>{{ launch_command }}</code></pre>
-      <p class="muted small">{% trans "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts." %}</p>
-    </details>
-    <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
-  </form>
+        <a class="settings-nav-item" href="#settings-command">
+          <span class="settings-nav-ico" aria-hidden="true">{% icon 'console' %}</span>
+          {% trans "Command" %}
+        </a>
+      </aside>
+
+      <form method="post" action="{% url 'server:server-config-update' %}"
+            class="settings-form" id="server-config-form" data-dirty-form autocomplete="off">
+        {% csrf_token %}
+
+        <section class="card settings-profile">
+          <div class="settings-profile-main">
+            <span class="settings-profile-label">{% trans "Server profile" %}</span>
+            <span class="combo">
+              <select id="servername-combo" name="SERVERNAME"
+                      title="{% trans 'Choose an existing server profile or create a new one.' %}"
+                      onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
+                {% for ini in available_inis %}
+                  <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
+                {% endfor %}
+                {% if not available_inis %}<option value="{{ cfg|get_item:'SERVERNAME' }}">{{ cfg|get_item:'SERVERNAME' }}</option>{% endif %}
+              </select>
+              <button type="button" class="btn btn-ghost btn-icon" id="ini-new-btn"
+                      title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </button>
+            </span>
+          </div>
+          <div class="settings-profile-meta">
+            {% if preview and selected_name and preview != selected_name %}
+              <span class="badge warn">{% trans "Previewing" %}</span>
+              <span class="muted small">{% blocktrans with name=preview %}“{{ name }}” is only being previewed; save to select it.{% endblocktrans %}</span>
+            {% endif %}
+          </div>
+        </section>
+
+        {% for section_title, fields in sections %}
+          <section class="card settings-section" id="cfg-{{ section_title|slugify }}">
+            <header class="settings-section-head">
+              <span class="settings-section-ico" aria-hidden="true">{% settings_icon section_title %}</span>
+              <h2 id="cfg-{{ section_title|slugify }}-title">{% trans section_title %}</h2>
+            </header>
+            <fieldset class="cfg-section {{ section_title|slugify }}" aria-labelledby="cfg-{{ section_title|slugify }}-title">
+              {% for f in fields %}
+              {% if f.name != 'SERVERNAME' %}
+                <label class="cfg-field field-{{ f.name|lower }}{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                  {% if f.kind == 'bool' %}
+                    <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}{% if f.name == 'SERVERPRESETREPLACE' %} id="preset-replace-check"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
+                  {% else %}
+                    {% trans f.label %}
+                      {% if f.name == 'LANG' %}
+                        <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
+                          {% for loc in available_locales %}
+                            <option value="{{ loc.value }}" {% if cfg|get_item:'LANG' == loc.value %}selected{% endif %}>{{ loc.label }} ({{ loc.value }})</option>
+                          {% endfor %}
+                          {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locale_values %}<option value="{{ cur }}" selected>{{ cur }} ({% trans "not available in this image" %})</option>{% endif %}{% endif %}{% endwith %}
+                        </select></span>
+                      {% elif f.name == 'PUBLICDESCRIPTION' %}
+                        <textarea class="cfg-textarea" name="{{ f.name }}" rows="1" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
+                      {% elif f.name == 'IP' %}
+                        {# combobox: choose a network interface; '' / all interfaces = listen on all #}
+                        <span class="combo"><select name="IP" id="listen-ip-combo" title="{% trans f.help %}">
+                          <option value="" {% if not cfg|get_item:'IP' or cfg|get_item:'IP' == '0.0.0.0' %}selected{% endif %}>{% trans 'All interfaces' %}</option>
+                          {% for ip in available_ips %}
+                            <option value="{{ ip }}" {% if cfg|get_item:'IP' == ip %}selected{% endif %}>{{ ip }}</option>
+                          {% endfor %}
+                          {% if cfg|get_item:'IP' and cfg|get_item:'IP' != '0.0.0.0' %}
+                            {% with cur=cfg|get_item:'IP' %}{% if cur not in available_ips %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endwith %}
+                          {% endif %}
+                        </select></span>
+                      {% else %}
+                        {% if f.name == 'ADMINPASSWORD' or f.name == 'PASSWORD' or f.name == 'RCONPASSWORD' %}
+                          {# secret fields: masked + eye toggle #}
+                          <span class="pwd-wrap">
+                            <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                            <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                          </span>
+                        {% elif f.name == 'SERVERPRESET' %}
+                          {# combobox: pick an existing world preset from local Sandbox files #}
+                          <span class="combo">
+                            <select id="preset-combo" name="SERVERPRESET" onchange="var c=document.getElementById('preset-replace-check'); if (c) { c.checked = true; }">
+                              {% for preset in available_presets %}
+                                <option value="{{ preset }}" {% if cfg|get_item:'SERVERPRESET' == preset %}selected{% endif %}>{{ preset }}</option>
+                              {% endfor %}
+                              {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
+                            </select>
+                          </span>
+                        {% elif f.name == 'STEAMAPPBRANCH' %}
+                          {# editable combobox: update branch (Public / Beta / custom) #}
+                          {% with branch_val=cfg|get_item:f.name %}
+                          <span class="combo" style="position: relative;">
+                            <input type="text" name="{{ f.name }}" id="branch-combo" value="{% if branch_val|lower == 'public' %}public{% elif branch_val|lower == 'pre-release' or branch_val|lower == 'beta' %}pre-release{% else %}{{ branch_val }}{% endif %}" placeholder="public" title="{% trans f.help %}">
+                            <div id="branch-combo-menu" class="combo-menu">
+                              <div class="combo-opt" data-value="public">public</div>
+                              {% if branch_val and branch_val|lower != 'public' and branch_val|lower != 'pre-release' and branch_val|lower != 'beta' %}<div class="combo-opt" data-value="{{ branch_val }}">{{ branch_val }}</div>{% endif %}
+                              <div class="combo-opt" data-value="pre-release">pre-release</div>
+                            </div>
+                          </span>
+                          {% endwith %}
+                        {% else %}
+                          <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                          {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
+                            <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
+                          {% endif %}
+                          {% if f.name == 'WORKSHOP_IDS' %}
+                            <a class="small" href="{% url 'server:workshop' %}">{% trans "Search the Workshop" %}</a>
+                          {% endif %}
+                        {% endif %}
+                      {% endif %}
+                  {% endif %}
+                </label>
+              {% endif %}
+              {% endfor %}
+            </fieldset>
+          </section>
+        {% endfor %}
+
+        <details class="cfg-command settings-command" id="settings-command">
+          <summary>{% trans "Command to be executed" %}</summary>
+          <pre><code>{{ launch_command }}</code></pre>
+          <p class="muted small">{% trans "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts." %}</p>
+        </details>
+
+        <div class="settings-savebar" id="settings-savebar">
+          <span class="badge warn" id="settings-dirty" data-dirty-badge hidden>{% trans "Unsaved changes" %}</span>
+          <span class="muted small">{% trans "Restart the server to apply changes." %}</span>
+          <span class="settings-savebar-spacer"></span>
+          <button type="reset" class="btn btn-ghost">{% trans "Reset" %}</button>
+          <button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
   <script>
     (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
@@ -149,7 +188,10 @@
       document.addEventListener('click',function(ev){ if(!inp.contains(ev.target)) close(); });
     })();
   </script>
-  </div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script><script src="{% static 'server/js/mods_lock.js' %}"></script>{% endblock %}
+{% block extra_js %}
+  <script src="{% static 'server/js/settings_reset.js' %}"></script>
+  <script src="{% static 'server/js/mods_lock.js' %}"></script>
+  <script src="{% static 'server/js/settings_dirty.js' %}"></script>
+{% endblock %}

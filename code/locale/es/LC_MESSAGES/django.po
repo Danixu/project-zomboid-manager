@@ -278,7 +278,7 @@ msgstr "Nombre del rol"
 
 #: server/templates/server/users.html:12
 msgid "Users"
-msgstr "Usuario"
+msgstr "Usuarios"
 
 #: server/templates/server/users.html:16 server/templates/server/users.html:64
 msgid "Email"
@@ -1337,3 +1337,111 @@ msgstr "Elementos del Workshop"
 
 msgid "Maps"
 msgstr "Mapas"
+
+msgid "Settings sections"
+msgstr "Secciones de ajustes"
+
+msgid "Sections"
+msgstr "Secciones"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "Previewing"
+msgstr "Previsualizando"
+
+msgid "“%(name)s” is only being previewed; save to select it."
+msgstr "«%(name)s» solo se está previsualizando; guarda para seleccionarlo."
+
+msgid "Unsaved changes"
+msgstr "Cambios sin guardar"
+
+msgid "Restart the server to apply changes."
+msgstr "Reinicia el servidor para aplicar los cambios."
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Restart the app if needed."
+msgstr "Reinicia la aplicación si es necesario."
+
+msgid "Manage application users, groups and the permissions they grant."
+msgstr "Gestiona los usuarios, grupos y permisos de la aplicación."
+
+msgid "Total groups"
+msgstr "Total de grupos"
+
+msgid "Memberships"
+msgstr "Membresías"
+
+msgid "Total users"
+msgstr "Total de usuarios"
+
+msgid "Superusers"
+msgstr "Superusuarios"
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "Inactive"
+msgstr "Inactivo"
+
+msgid "Last login"
+msgstr "Último acceso"
+
+msgid "Filter groups…"
+msgstr "Filtrar grupos…"
+
+msgid "Filter groups"
+msgstr "Filtrar grupos"
+
+msgid "No groups match the filter."
+msgstr "Ningún grupo coincide con el filtro."
+
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+msgid "No users match the filter."
+msgstr "Ningún usuario coincide con el filtro."
+
+msgid "No users yet."
+msgstr "Aún no hay usuarios."
+
+msgid "Filter users…"
+msgstr "Filtrar usuarios…"
+
+msgid "Filter users"
+msgstr "Filtrar usuarios"
+
+msgid "Banned"
+msgstr "Baneados"
+
+msgid "Admins"
+msgstr "Admins"
+
+msgid "Selected"
+msgstr "Seleccionado"
+
+msgid "In use"
+msgstr "En uso"
+
+msgid "Database"
+msgstr "Base de datos"
+
+msgid "Manage your account, avatar and preferences."
+msgstr "Gestiona tu cuenta, avatar y preferencias."
+
+msgid "Profile sections"
+msgstr "Secciones del perfil"
+
+msgid "Member since %(date)s"
+msgstr "Miembro desde %(date)s"
+
+msgid "Change picture"
+msgstr "Cambiar imagen"
+
+msgid "PNG, JPG or GIF."
+msgstr "PNG, JPG o GIF."
+
+msgid "Changes are saved immediately."
+msgstr "Los cambios se guardan inmediatamente."

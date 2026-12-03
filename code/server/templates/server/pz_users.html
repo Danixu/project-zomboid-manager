@@ -1,6 +1,7 @@
 {% extends "server/base.html" %}
 {% load i18n %}
 {% load static %}
+{% load pz_icons %}
 
 {% block title %}{% trans "PZ Users" %} · Project Zomboid Manager{% endblock %}
 {% block topbar_title %}{% trans "Project Zomboid users" %}{% endblock %}
@@ -40,28 +41,43 @@
     data-i18n-password-btn="{% trans 'Password' %}"
     data-i18n-ban-confirm="{% trans 'Ban this user?' %}"
     data-i18n-delete-confirm="{% trans 'Remove this user from whitelist?' %}"
+    data-i18n-no-users="{% trans 'No users yet.' %}"
+    data-i18n-no-matches="{% trans 'No users match the filter.' %}"
+    data-i18n-selected="{% trans 'Selected' %}"
+    data-i18n-in-use="{% trans 'In use' %}"
+    data-i18n-database="{% trans 'Database' %}"
     data-i18n-error="{% trans 'Error' %}">
 
-    <header class="card-head">
-      <h1 class="card-title">{% trans "Project Zomboid users" %}</h1>
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title">{% trans "Project Zomboid users" %}</h1>
+        <p class="muted small">
+          {% blocktrans %}Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly).{% endblocktrans %}
+        </p>
+      </div>
       <span class="badge" id="pzu-status"><span class="dot" aria-hidden="true"></span><span id="pzu-status-label">…</span></span>
     </header>
 
-    <p class="muted small">
-      {% blocktrans %}Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly).{% endblocktrans %}
-    </p>
+    <div class="pzu-stats">
+      <div class="pzu-stat"><span class="pzu-stat-val" id="pzu-count">—</span><span class="pzu-stat-label">{% trans "Users" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val" id="pzu-admin-count">—</span><span class="pzu-stat-label">{% trans "Admins" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val" id="pzu-banned-count">—</span><span class="pzu-stat-label">{% trans "Banned" %}</span></div>
+    </div>
 
     {# profile lock banner #}
     <div class="form-errors pzu-lock" id="pzu-lock" hidden></div>
 
     <div class="pzu-toolbar">
-      <button type="button" class="btn btn-primary btn-sm" id="pzu-add">＋ {% trans "Add user" %}</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="pzu-refresh">{% trans "Refresh" %}</button>
+      <div class="pzu-search">
+        <input type="search" id="pzu-filter" placeholder="{% trans 'Filter users…' %}" aria-label="{% trans 'Filter users' %}" autocomplete="off">
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="pzu-add"><span class="btn-ico">{% icon 'plus' %}</span> {% trans "Add user" %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pzu-refresh"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</button>
       <span class="muted small" id="pzu-meta"></span>
     </div>
 
-    <p class="muted small" id="pzu-error"></p>
-    <p class="muted small" id="pzu-notice"></p>
+    <ul class="messages" id="pzu-error" hidden><li class="error"></li></ul>
+    <ul class="messages" id="pzu-notice" hidden><li class="success"></li></ul>
 
     <div class="table-wrap">
       <table class="table" id="pzu-table">
@@ -75,10 +91,11 @@
         <tbody id="pzu-body"><tr><td colspan="5" class="muted">…</td></tr></tbody>
       </table>
     </div>
+    <p class="muted small" id="pzu-no-matches" hidden>{% trans "No users match the filter." %}</p>
 
     {# bans #}
     <section class="pzu-bans">
-      <h2>{% trans "Bans" %}</h2>
+      <h2>{% trans "Bans" %} <span class="badge" id="pzu-bans-count">—</span></h2>
       <div id="pzu-bans" class="muted small">…</div>
     </section>
   </div>

@@ -15,6 +15,8 @@
   var bansEl = document.getElementById('pzu-bans');
   var addBtn = document.getElementById('pzu-add');
   var refreshBtn = document.getElementById('pzu-refresh');
+  var filterInput = document.getElementById('pzu-filter');
+  var noMatchesEl = document.getElementById('pzu-no-matches');
   var locked = true;
   var roles = [];          // [{name,...}]
   var accessLevels = [];   // names
@@ -35,6 +37,8 @@
     newPassword: ds.i18nNewPassword || 'New password', newUsername: ds.i18nNewUsername || 'New username',
     role: ds.i18nRole || 'Role', kick: ds.i18nKick || 'Kick', ban: ds.i18nBan || 'Ban', unban: ds.i18nUnban || 'Unban', passwordBtn: ds.i18nPasswordBtn || 'Password', del: ds.i18nDelete || 'Delete',
     banConfirm: ds.i18nBanConfirm || 'Ban this user?', deleteConfirm: ds.i18nDeleteConfirm || 'Remove this user from whitelist?', error: ds.i18nError || 'Error',
+    noUsers: ds.i18nNoUsers || 'No users yet.', noMatches: ds.i18nNoMatches || 'No users match the filter.',
+    selected: ds.i18nSelected || 'Selected', inUse: ds.i18nInUse || 'In use', database: ds.i18nDatabase || 'Database',
     bannedUsers: ds.i18nBannedUsers || 'Banned users', steamBans: ds.i18nSteamBans || 'Banned SteamIDs', ipBans: ds.i18nIpBans || 'Banned IPs',
     reason: ds.i18nReason || 'Reason', type: ds.i18nType || 'Type',
     usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP'
@@ -51,6 +55,13 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function cell(text, cls) { var td = document.createElement('td'); if (cls) td.className = cls; td.textContent = (text === null || text === undefined || text === '') ? '—' : String(text); return td; }
   function setText(id, t) { var n = document.getElementById(id); if (n) n.textContent = t; }
+  function setMsg(id, text, kind) {
+    var box = document.getElementById(id);
+    if (!box) return;
+    var item = box.querySelector('li');
+    if (item) { item.textContent = text || ''; item.className = kind || 'error'; }
+    box.hidden = !text;
+  }
 
   // ---------- lock UI ----------
   function renderLock(lock, transport) {
@@ -77,9 +88,9 @@
     else { statusLabel.textContent = T.noTransport; setStatus('warn'); }
 
     var meta = [];
-    if (lock.selected) meta.push('selected=' + lock.selected);
-    if (lock.active) meta.push('in use=' + lock.active);
-    if (lock.db) meta.push(lock.db);
+    if (lock.selected) meta.push(T.selected + ': ' + lock.selected);
+    if (lock.active) meta.push(T.inUse + ': ' + lock.active);
+    if (lock.db) meta.push(T.database + ': ' + lock.db);
     metaEl.textContent = meta.join(' · ');
   }
   function setStatus(cls) { statusEl.className = 'badge ' + cls; }
@@ -87,10 +98,35 @@
   // ---------- render users ----------
   function renderUsers(users) {
     clear(body);
-    if (!users || !users.length) { var tr = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 5; td.className = 'muted'; td.textContent = '—'; tr.appendChild(td); body.appendChild(tr); return; }
+    users = users || [];
+    setText('pzu-count', users.length);
+    setText('pzu-admin-count', users.filter(function (u) {
+      return (u.role_name || '').toLowerCase() === 'admin';
+    }).length);
+
+    if (!users.length) {
+      var tr = document.createElement('tr'); var td = document.createElement('td');
+      td.colSpan = 5; td.className = 'muted'; td.textContent = T.noUsers;
+      tr.appendChild(td); body.appendChild(tr);
+      if (noMatchesEl) noMatchesEl.hidden = true;
+      return;
+    }
+
     users.forEach(function (u) {
       var tr = document.createElement('tr');
-      tr.appendChild(cell(u.username));
+      tr.dataset.search = [
+        u.username || '', u.role_name || '', u.steamid || '', u.lastConnection || ''
+      ].join(' ').toLowerCase();
+
+      var nameTd = document.createElement('td');
+      var userWrap = document.createElement('div'); userWrap.className = 'pzu-user';
+      var avatar = document.createElement('span'); avatar.className = 'pzu-avatar';
+      avatar.textContent = (u.username || '?').charAt(0).toUpperCase();
+      var nameSpan = document.createElement('span'); nameSpan.className = 'pzu-username';
+      nameSpan.textContent = u.username || '—';
+      userWrap.appendChild(avatar); userWrap.appendChild(nameSpan);
+      nameTd.appendChild(userWrap); tr.appendChild(nameTd);
+
       // role selector (unified `.combo` style)
       var roleTd = document.createElement('td');
       var combo = document.createElement('span'); combo.className = 'combo pz-role';
@@ -129,6 +165,22 @@
       tr.appendChild(actions);
       body.appendChild(tr);
     });
+    applyFilter();
+  }
+
+  function applyFilter() {
+    if (!filterInput) return;
+    var query = (filterInput.value || '').trim().toLowerCase();
+    var rows = body.querySelectorAll('tr');
+    var visible = 0;
+    Array.prototype.forEach.call(rows, function (row) {
+      if (row.querySelector('td[colspan]')) return;
+      var haystack = row.dataset.search || row.textContent.toLowerCase();
+      var show = !query || haystack.indexOf(query) !== -1;
+      row.hidden = !show;
+      if (show) visible++;
+    });
+    if (noMatchesEl) noMatchesEl.hidden = !(query && visible === 0 && rows.length > 0);
   }
 
   function isBanned(u) {
@@ -185,7 +237,7 @@
 
   function renderBans(bans) {
     clear(bansEl);
-    if (!bans) { bansEl.textContent = '—'; bannedNames = []; bannedSteam = []; return; }
+    if (!bans) { bansEl.textContent = '—'; bannedNames = []; bannedSteam = []; setText('pzu-bans-count', 0); setText('pzu-banned-count', 0); return; }
     var bannedUsernames = bans.banned_usernames || [];
     var bannedid = bans.bannedid || [];
     var bannedip = bans.bannedip || [];
@@ -199,6 +251,8 @@
       bannedid.forEach(function (b) { entries.push({ kind: 'steamid', username: '', steamid: b.steamid || '', ip: '', reason: b.reason || '' }); });
       bannedip.forEach(function (b) { entries.push({ kind: 'ip', username: b.username || '', steamid: '', ip: b.ip || '', reason: b.reason || '' }); });
     }
+    setText('pzu-bans-count', entries.length);
+    setText('pzu-banned-count', entries.length);
     if (!entries.length) { bansEl.textContent = T.noBans; return; }
 
     var kindLabel = { user: T.usernameLbl, steamid: T.steamLbl, ip: T.ipLbl };
@@ -229,14 +283,14 @@
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: 'bad response' }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
         if (d.lock) renderLock(d.lock, d.transport);
-        if (!d.ok) { setText('pzu-error', d.error || T.error); setText('pzu-notice', ''); }
+        if (!d.ok) { setMsg('pzu-error', d.error || T.error, 'error'); setMsg('pzu-notice', '', 'success'); }
         else {
-          setText('pzu-error', '');
-          setText('pzu-notice', d.transport === 'console' ? T.sentConsole : '');
+          setMsg('pzu-error', '', 'error');
+          setMsg('pzu-notice', d.transport === 'console' ? T.sentConsole : '', 'success');
           if (d.bans) renderBans(d.bans); if (d.users) renderUsers(d.users); else refresh();
         }
       })
-      .catch(function (e) { setText('pzu-error', String(e)); });
+      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
   }
 
   // ---------- load ----------
@@ -246,11 +300,11 @@
       .then(function (d) {
         renderLock(d.lock || {}, d.transport);
         roles = d.roles || []; accessLevels = d.access_levels || [];
-        setText('pzu-error', d.error || '');
+        setMsg('pzu-error', d.error || '', 'error');
         renderBans(d.bans);     // compute banned sets first
         renderUsers(d.users || []);
       })
-      .catch(function (e) { setText('pzu-error', String(e)); });
+      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
   }
 
   function init() {
@@ -260,6 +314,7 @@
       doAction('adduser', { username: name.trim(), password: pwd });
     });
     if (refreshBtn) refreshBtn.addEventListener('click', refresh);
+    if (filterInput) filterInput.addEventListener('input', applyFilter);
     refresh();
   }
 

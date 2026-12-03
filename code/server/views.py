@@ -284,6 +284,8 @@ def server_config(request):
         'available_locale_values': [option['value'] for option in locale_options],
         'available_presets': pz_config.list_server_presets(preview),
         'launch_command': pz_server.launch_command(servername=preview),
+        'preview': preview,
+        'selected_name': pz_config.selected_profile_name(),
 
         'restart_needed': True,
     })

@@ -1,37 +1,77 @@
 {% extends "server/base.html" %}
 {% load i18n pz_filters %}
 {% load static %}
+{% load pz_icons %}
+
 {% block title %}{% trans "Application settings" %} · Project Zomboid Manager{% endblock %}
 {% block body_class %}page-app-settings{% endblock %}
-
 {% block topbar_title %}{% trans "Application settings" %}{% endblock %}
+
 {% block content %}
-  <div class="card">
-  <h1>{% trans "Application settings" %}</h1>
-  <p class="muted small">
-    {% trans "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration." %}
-  </p>
-  <form method="post" action="{% url 'server:app-settings-update' %}" class="stack" autocomplete="off">{% csrf_token %}
-    {% for section_title, fields in app_sections %}
-      <fieldset class="cfg-section{% if section_title == 'Startup' %} startup{% endif %}">
-        <legend>{% trans section_title %}</legend>
-        {% for f in fields %}
-          {% if f.kind == 'bool' %}
-            <label class="cfg-field field-{{ f.name|lower }} cfg-bool" title="{% trans f.help %}">
-              <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if app_cfg|get_item:f.name == '1' or app_cfg|get_item:f.name == 'true' %}checked{% endif %} title="{% trans f.help %}"><span class="cfg-label">{% trans f.label %}</span></span>
-            </label>
-          {% else %}
-            <label class="cfg-field field-{{ f.name|lower }}" title="{% trans f.help %}">
-              {% trans f.label %}
-              <input type="text" name="{{ f.name }}" value="{{ app_cfg|get_item:f.name }}" title="{% trans f.help %}">
-            </label>
-          {% endif %}
+  <div class="settings-page">
+    <header class="settings-hero">
+      <div class="settings-hero-text">
+        <h1>{% trans "Application settings" %}</h1>
+        <p class="muted small">
+          {% trans "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration." %}
+        </p>
+      </div>
+      <div class="settings-hero-actions">
+        <a class="btn btn-ghost" href="{% url 'server:server-config' %}">{% trans "Server settings" %}</a>
+      </div>
+    </header>
+
+    <div class="settings-layout">
+      <aside class="settings-nav" aria-label="{% trans 'Settings sections' %}">
+        <span class="settings-nav-title">{% trans "Sections" %}</span>
+        {% for section_title, fields in app_sections %}
+          <a class="settings-nav-item" href="#cfg-{{ section_title|slugify }}">
+            <span class="settings-nav-ico" aria-hidden="true">{% settings_icon section_title %}</span>
+            {% trans section_title %}
+          </a>
         {% endfor %}
-      </fieldset>
-    {% endfor %}
-    <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
-  </form>
+      </aside>
+
+      <form method="post" action="{% url 'server:app-settings-update' %}"
+            class="settings-form" id="app-settings-form" data-dirty-form autocomplete="off">
+        {% csrf_token %}
+
+        {% for section_title, fields in app_sections %}
+          <section class="card settings-section" id="cfg-{{ section_title|slugify }}">
+            <header class="settings-section-head">
+              <span class="settings-section-ico" aria-hidden="true">{% settings_icon section_title %}</span>
+              <h2 id="cfg-{{ section_title|slugify }}-title">{% trans section_title %}</h2>
+            </header>
+            <fieldset class="cfg-section {{ section_title|slugify }}" aria-labelledby="cfg-{{ section_title|slugify }}-title">
+              {% for f in fields %}
+                {% if f.kind == 'bool' %}
+                  <label class="cfg-field field-{{ f.name|lower }} cfg-bool" title="{% trans f.help %}">
+                    <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if app_cfg|get_item:f.name == '1' or app_cfg|get_item:f.name == 'true' %}checked{% endif %} title="{% trans f.help %}"><span class="cfg-label">{% trans f.label %}</span></span>
+                  </label>
+                {% else %}
+                  <label class="cfg-field field-{{ f.name|lower }}" title="{% trans f.help %}">
+                    {% trans f.label %}
+                    <input type="text" name="{{ f.name }}" value="{{ app_cfg|get_item:f.name }}" title="{% trans f.help %}">
+                  </label>
+                {% endif %}
+              {% endfor %}
+            </fieldset>
+          </section>
+        {% endfor %}
+
+        <div class="settings-savebar" id="settings-savebar">
+          <span class="badge warn" id="settings-dirty" data-dirty-badge hidden>{% trans "Unsaved changes" %}</span>
+          <span class="muted small">{% trans "Restart the app if needed." %}</span>
+          <span class="settings-savebar-spacer"></span>
+          <button type="reset" class="btn btn-ghost">{% trans "Reset" %}</button>
+          <button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button>
+        </div>
+      </form>
+    </div>
   </div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script>{% endblock %}
+{% block extra_js %}
+  <script src="{% static 'server/js/settings_reset.js' %}"></script>
+  <script src="{% static 'server/js/settings_dirty.js' %}"></script>
+{% endblock %}

@@ -30,10 +30,23 @@ def users(request):
         Permission.objects.select_related('content_type')
         .order_by('content_type__app_label', 'content_type__model', 'codename')
     )
+    user_stats = {
+        'total': users_qs.count(),
+        'active': users_qs.filter(is_active=True).count(),
+        'staff': users_qs.filter(is_staff=True).count(),
+        'superusers': users_qs.filter(is_superuser=True).count(),
+    }
+    group_stats = {
+        'total': groups.count(),
+        'memberships': sum(len(group.user_set.all()) for group in groups),
+        'permissions': all_permissions.count(),
+    }
     return render(request, 'server/users.html', {
         'users': users_qs,
         'groups': groups,
         'all_permissions': all_permissions,
+        'user_stats': user_stats,
+        'group_stats': group_stats,
         'tab': request.GET.get('tab', 'users'),
     })
 

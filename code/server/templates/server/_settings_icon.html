@@ -1,0 +1,12 @@
+{% load pz_icons %}
+{% if title == 'Public access' %}{% icon 'globe' %}
+{% elif title == 'Memory' %}{% icon 'memory' %}
+{% elif title == 'Server & network' %}{% icon 'server' %}
+{% elif title == 'Admin & access' %}{% icon 'shield' %}
+{% elif title == 'Presets' %}{% icon 'layers' %}
+{% elif title == 'Mods' %}{% icon 'workshop' %}
+{% elif title == 'Updates' %}{% icon 'refresh' %}
+{% elif title == 'Language' %}{% icon 'translate' %}
+{% elif title == 'Startup' %}{% icon 'refresh' %}
+{% elif title == 'Application' %}{% icon 'tools' %}
+{% else %}{% icon 'settings' %}{% endif %}

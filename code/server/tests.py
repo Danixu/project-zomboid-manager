@@ -704,6 +704,18 @@ class ServerConfigSelectionTests(TestCase):
         self.assertContains(res, '/pz/start-server.sh -Xmx1g -- -port 16261')
         self.assertContains(res, 'English (en_US.UTF-8)')
 
+    def test_settings_layout_and_sections_are_rendered(self):
+        self.client.force_login(self._perm_user('cfg5'))
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            res = self.client.get(reverse('server:server-config'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'settings-layout')
+        self.assertContains(res, 'settings-nav')
+        self.assertContains(res, 'settings-savebar')
+        self.assertContains(res, 'settings_dirty.js')
+        self.assertContains(res, 'id="cfg-public-access"')
+        self.assertContains(res, 'id="cfg-mods"')
+
 
 class ServerPresetApplicationTests(TestCase):
     """`apply_server_preset()` mirrors entry.sh's Sandbox preset copy (in Python)."""
@@ -1164,7 +1176,14 @@ class PzUsersViewTests(TestCase):
     def test_page_renders(self):
         self.client.force_login(self._perm_user('pzu'))
         res = self.client.get(reverse('server:pz-users'))
-        self.assertEqual(res.status_code, 200); self.assertContains(res, 'pz-users')
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'pz-users')
+        self.assertContains(res, 'pzu-stats')
+        self.assertContains(res, 'pzu-filter')
+        self.assertContains(res, 'pzu-count')
+        self.assertContains(res, 'pzu-banned-count')
+        self.assertContains(res, 'pzu-bans-count')
+        self.assertContains(res, 'pz_users.js')
 
     def test_data_locked_when_profile_changed(self):
         self.client.force_login(self._perm_user('pzu2'))
@@ -2240,3 +2259,65 @@ class HomeViewTests(TestCase):
             include_status=True, include_users=False,
             include_config=False, query_rcon=True,
         )
+
+
+class AppSettingsViewTests(TestCase):
+    def _user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        return user
+
+    def test_page_renders_settings_layout(self):
+        self.client.force_login(self._user('app1'))
+        response = self.client.get(reverse('server:app-settings'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'settings-layout')
+        self.assertContains(response, 'settings-nav')
+        self.assertContains(response, 'settings-savebar')
+        self.assertContains(response, 'settings_dirty.js')
+        self.assertContains(response, 'id="cfg-startup"')
+        self.assertContains(response, 'id="cfg-application"')
+
+
+class UsersPageTests(TestCase):
+    def _admin(self, name):
+        return get_user_model().objects.create_user(
+            username=name, password='x', is_superuser=True,
+        )
+
+    def test_users_tab_renders_admin_layout(self):
+        self.client.force_login(self._admin('admin-users'))
+        response = self.client.get(reverse('server:users'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'admin-page')
+        self.assertContains(response, 'users-stats')
+        self.assertContains(response, 'users-toolbar')
+        self.assertContains(response, 'users-filter')
+        self.assertContains(response, 'users-select-all')
+        self.assertContains(response, 'users-selected-count')
+        self.assertContains(response, 'user-avatar')
+
+    def test_groups_tab_renders_admin_layout(self):
+        from django.contrib.auth.models import Group
+        Group.objects.create(name='testgroup')
+        self.client.force_login(self._admin('admin-groups'))
+        response = self.client.get(reverse('server:users') + '?tab=groups')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'groups-filter')
+        self.assertContains(response, 'groups-select-all')
+        self.assertContains(response, 'groups-selected-count')
+        self.assertContains(response, 'testgroup')
+
+
+class ProfilePageTests(TestCase):
+    def test_profile_page_renders_new_layout(self):
+        user = get_user_model().objects.create_user(username='profile1', password='x')
+        self.client.force_login(user)
+        response = self.client.get(reverse('server:profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'profile-summary')
+        self.assertContains(response, 'profile-form')
+        self.assertContains(response, 'profile-avatar-row')
+        self.assertContains(response, 'settings-savebar')
+        self.assertContains(response, 'settings_dirty.js')
+        self.assertContains(response, 'avatar-file')

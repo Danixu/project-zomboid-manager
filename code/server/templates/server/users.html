@@ -1,177 +1,315 @@
 {% extends "server/base.html" %}
 {% load i18n %}
+{% load pz_icons %}
 
 {% block title %}{% trans "Users & groups" %} · Project Zomboid Manager{% endblock %}
 {% block topbar_title %}{% trans "Users & groups" %}{% endblock %}
 
 {% block content %}
-  <h1>{% trans "Users & groups" %}</h1>
+  <div class="admin-page">
+    <header class="settings-hero">
+      <div class="settings-hero-text">
+        <h1>{% trans "Users & groups" %}</h1>
+        <p class="muted small">{% trans "Manage application users, groups and the permissions they grant." %}</p>
+      </div>
+    </header>
 
-  <nav class="tabs" aria-label="{% trans 'Users & groups' %}">
-    <a class="tab {% if tab != 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=users">{% trans "Users" %}</a>
-    <a class="tab {% if tab == 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=groups">{% trans "Groups" %}</a>
-  </nav>
+    <nav class="tabs" aria-label="{% trans 'Users & groups' %}">
+      <a class="tab {% if tab != 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=users">
+        {% trans "Users" %} <span class="badge">{{ user_stats.total }}</span>
+      </a>
+      <a class="tab {% if tab == 'groups' %}active{% endif %}" href="{% url 'server:users' %}?tab=groups">
+        {% trans "Groups" %} <span class="badge">{{ group_stats.total }}</span>
+      </a>
+    </nav>
 
-  {% if tab == 'groups' %}
-    {# ============================ GROUPS TAB ============================ #}
-    <div class="card-actions section-actions">
-      <button type="button" class="btn btn-primary btn-icon" aria-label="{% trans 'Add group' %}" title="{% trans 'Add group' %}" onclick="document.getElementById('dlg-group-create').showModal()"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
-      <button type="submit" id="group-delete-selected" form="delete-groups-form" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete selected' %}" title="{% trans 'Delete selected' %}" disabled onclick="return confirm('{% trans "Delete selected groups?"|escapejs %}');"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-    </div>
+    {% if tab == 'groups' %}
+      {# ============================ GROUPS TAB ============================ #}
+      <div class="home-grid users-stats">
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'users' %}</span> {% trans "Total groups" %}</span></div>
+          <div class="home-stat-value">{{ group_stats.total }}</div>
+        </div>
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'user' %}</span> {% trans "Memberships" %}</span></div>
+          <div class="home-stat-value">{{ group_stats.memberships }}</div>
+        </div>
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'shield' %}</span> {% trans "Permissions" %}</span></div>
+          <div class="home-stat-value">{{ group_stats.permissions }}</div>
+        </div>
+      </div>
 
-    {# separate form; checkboxes attach via form= (no nested <form>) #}
-    <form id="delete-groups-form" method="post" action="{% url 'server:group-delete-many' %}">{% csrf_token %}</form>
+      <form id="delete-groups-form" method="post" action="{% url 'server:group-delete-many' %}">{% csrf_token %}</form>
 
-    <section class="card"><div class="table-wrap"><table class="table">
-      <thead><tr><th></th><th>{% trans "Name" %}</th><th>{% trans "Members" %}</th><th></th></tr></thead>
-      <tbody>
+      <section class="card">
+        <div class="users-toolbar">
+          <div class="users-search">
+            <input type="search" id="groups-filter" placeholder="{% trans 'Filter groups…' %}" aria-label="{% trans 'Filter groups' %}" autocomplete="off">
+          </div>
+          <button type="button" class="btn btn-primary" onclick="document.getElementById('dlg-group-create').showModal()">
+            <span class="btn-ico">{% icon 'plus' %}</span> {% trans "Add group" %}
+          </button>
+          <button type="submit" id="group-delete-selected" form="delete-groups-form" class="btn btn-danger" disabled
+                  onclick="return confirm('{% trans "Delete selected groups?"|escapejs %}');">
+            <span class="btn-ico">{% icon 'trash' %}</span> {% trans "Delete selected" %}
+            <span class="badge" id="groups-selected-count">0</span>
+          </button>
+        </div>
+
+        <div class="table-wrap"><table class="table">
+          <thead><tr>
+            <th class="user-select"><input type="checkbox" id="groups-select-all" aria-label="{% trans 'Select all' %}"></th>
+            <th>{% trans "Name" %}</th>
+            <th>{% trans "Members" %}</th>
+            <th>{% trans "Permissions" %}</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="groups-body">
+          {% for g in groups %}
+            <tr data-search="{{ g.name|lower }} {% for u in g.user_set.all %}{{ u.username|lower }} {% endfor %}">
+              <td><input type="checkbox" class="user-select" name="group_ids" value="{{ g.pk }}" form="delete-groups-form" aria-label="{% trans 'Select' %}"></td>
+              <td>
+                <div class="user-cell">
+                  <span class="user-avatar">{{ g.name|first|upper }}</span>
+                  <span class="user-name">{{ g.name }}</span>
+                </div>
+              </td>
+              <td>{% for u in g.user_set.all %}<span class="badge">{{ u.username }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td>
+              <td><span class="badge">{{ g.permissions.all|length }}</span></td>
+              <td class="row-actions row-actions-td">
+                <button type="button" class="btn btn-ghost btn-icon" aria-label="{% trans 'Edit' %}" title="{% trans 'Edit' %}" onclick="document.getElementById('edit-group-{{ g.pk }}').showModal()">{% icon 'edit' %}</button>
+                <form method="post" action="{% url 'server:group-delete' g.pk %}" class="inline" onsubmit="return confirm('{% trans "Delete this group?"|escapejs %}');">{% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete' %}" title="{% trans 'Delete' %}">{% icon 'trash' %}</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="5" class="muted">{% trans "No groups yet." %}</td></tr>{% endfor %}
+          </tbody>
+        </table></div>
+        <p class="muted small" id="groups-no-matches" hidden>{% trans "No groups match the filter." %}</p>
+      </section>
+
+      {# Popups: edit group name + permissions #}
       {% for g in groups %}
-        <tr>
-          <td><input type="checkbox" class="user-select" name="group_ids" value="{{ g.pk }}" form="delete-groups-form" aria-label="{% trans 'Select' %}"></td>
-          <td>{{ g.name }}</td>
-          <td>{% for u in g.user_set.all %}<span class="badge">{{ u.username }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td>
-          <td class="row-actions row-actions-td">
-            <button type="button" class="btn btn-ghost btn-icon" aria-label="{% trans 'Edit' %}" title="{% trans 'Edit' %}" onclick="document.getElementById('edit-group-{{ g.pk }}').showModal()"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-            <form method="post" action="{% url 'server:group-delete' g.pk %}" class="inline" onsubmit="return confirm('{% trans "Delete this group?"|escapejs %}');">{% csrf_token %}
-              <button type="submit" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete' %}" title="{% trans 'Delete' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button></form>
-          </td>
-        </tr>
-      {% empty %}<tr><td colspan="4" class="muted">{% trans "No groups yet." %}</td></tr>{% endfor %}
-      </tbody></table></div></section>
+        <dialog id="edit-group-{{ g.pk }}" class="modal">
+          <h3>{% trans "Edit group" %}: {{ g.name }}</h3>
+          <form method="post" action="{% url 'server:group-update' g.pk %}" class="stack">{% csrf_token %}
+            <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" value="{{ g.name }}" required></label>
+            <h4>{% trans "Permissions" %}</h4>
+            <div class="perm-list"><table class="perm-table">
+              <thead><tr><th></th><th>{% trans "Permission" %}</th><th>{% trans "Description" %}</th></tr></thead>
+              <tbody>
+              {% for p in all_permissions %}<tr><td class="perm-sel"><input type="checkbox" name="permissions" value="{{ p.pk }}" {% if p in g.permissions.all %}checked{% endif %} aria-label="{{ p.content_type.app_label }}.{{ p.codename }}"></td><td class="perm-name"><code>{{ p.content_type.app_label }}.{{ p.codename }}</code></td><td class="perm-desc">{% trans p.name %}</td></tr>{% endfor %}
+              </tbody></table></div>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
+              <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+            </div>
+          </form>
+        </dialog>
+      {% endfor %}
 
-    {# Popups: edit group name + permissions #}
-    {% for g in groups %}
-      <dialog id="edit-group-{{ g.pk }}" class="modal">
-        <h3>{% trans "Edit group" %}: {{ g.name }}</h3>
-        <form method="post" action="{% url 'server:group-update' g.pk %}" class="stack">{% csrf_token %}
-          <input type="text" name="name" value="{{ g.name }}" required>
+      {# Popup: create group name + permissions #}
+      <dialog id="dlg-group-create" class="modal">
+        <h3>{% trans "Add group" %}</h3>
+        <form method="post" action="{% url 'server:group-create' %}" class="stack">{% csrf_token %}
+          <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" placeholder="{% trans 'Group name' %}" required></label>
           <h4>{% trans "Permissions" %}</h4>
           <div class="perm-list"><table class="perm-table">
             <thead><tr><th></th><th>{% trans "Permission" %}</th><th>{% trans "Description" %}</th></tr></thead>
             <tbody>
-            {% for p in all_permissions %}<tr><td class="perm-sel"><input type="checkbox" name="permissions" value="{{ p.pk }}" {% if p in g.permissions.all %}checked{% endif %} aria-label="{{ p.content_type.app_label }}.{{ p.codename }}"></td><td class="perm-name"><code>{{ p.content_type.app_label }}.{{ p.codename }}</code></td><td class="perm-desc">{% trans p.name %}</td></tr>{% endfor %}
+            {% for p in all_permissions %}<tr><td class="perm-sel"><input type="checkbox" name="permissions" value="{{ p.pk }}" aria-label="{{ p.content_type.app_label }}.{{ p.codename }}"></td><td class="perm-name"><code>{{ p.content_type.app_label }}.{{ p.codename }}</code></td><td class="perm-desc">{% trans p.name %}</td></tr>{% endfor %}
             </tbody></table></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
-            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+            <button type="submit" class="btn btn-primary">{% trans "Add group" %}</button>
           </div>
         </form>
       </dialog>
-    {% endfor %}
 
-    {# Popup: create group name + permissions #}
-    <dialog id="dlg-group-create" class="modal">
-      <h3>{% trans "Add group" %}</h3>
-      <form method="post" action="{% url 'server:group-create' %}" class="stack">{% csrf_token %}
-        <input type="text" name="name" placeholder="{% trans 'Group name' %}" required>
-        <h4>{% trans "Permissions" %}</h4>
-        <div class="perm-list"><table class="perm-table">
-          <thead><tr><th></th><th>{% trans "Permission" %}</th><th>{% trans "Description" %}</th></tr></thead>
-          <tbody>
-          {% for p in all_permissions %}<tr><td class="perm-sel"><input type="checkbox" name="permissions" value="{{ p.pk }}" aria-label="{{ p.content_type.app_label }}.{{ p.codename }}"></td><td class="perm-name"><code>{{ p.content_type.app_label }}.{{ p.codename }}</code></td><td class="perm-desc">{% trans p.name %}</td></tr>{% endfor %}
-          </tbody></table></div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
-          <button type="submit" class="btn btn-primary">{% trans "Add group" %}</button>
+    {% else %}
+      {# ============================ USERS TAB ============================= #}
+      <div class="home-grid users-stats">
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'users' %}</span> {% trans "Total users" %}</span></div>
+          <div class="home-stat-value">{{ user_stats.total }}</div>
         </div>
-      </form>
-    </dialog>
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'user' %}</span> {% trans "Active" %}</span></div>
+          <div class="home-stat-value">{{ user_stats.active }}</div>
+        </div>
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'shield' %}</span> {% trans "Staff" %}</span></div>
+          <div class="home-stat-value">{{ user_stats.staff }}</div>
+        </div>
+        <div class="card home-stat">
+          <div class="home-stat-head"><span class="home-stat-label"><span class="home-stat-ico">{% icon 'key' %}</span> {% trans "Superusers" %}</span></div>
+          <div class="home-stat-value">{{ user_stats.superusers }}</div>
+        </div>
+      </div>
 
-  {% else %}
-    {# ============================ USERS TAB ============================= #}
-    <div class="card-actions section-actions">
-      <button type="button" class="btn btn-primary btn-icon" aria-label="{% trans 'Add user' %}" title="{% trans 'Add user' %}" onclick="document.getElementById('dlg-user-create').showModal()"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
-      <button type="submit" id="delete-selected" form="delete-users-form" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete selected' %}" title="{% trans 'Delete selected' %}" disabled onclick="return confirm('{% trans "Delete selected users?"|escapejs %}');"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-    </div>
+      <form id="delete-users-form" method="post" action="{% url 'server:user-delete-many' %}">{% csrf_token %}</form>
 
-    {# separate form; checkboxes attach via form= (no nested <form>) #}
-    <form id="delete-users-form" method="post" action="{% url 'server:user-delete-many' %}">{% csrf_token %}</form>
+      <section class="card">
+        <div class="users-toolbar">
+          <div class="users-search">
+            <input type="search" id="users-filter" placeholder="{% trans 'Filter users…' %}" aria-label="{% trans 'Filter users' %}" autocomplete="off">
+          </div>
+          <button type="button" class="btn btn-primary" onclick="document.getElementById('dlg-user-create').showModal()">
+            <span class="btn-ico">{% icon 'plus' %}</span> {% trans "Add user" %}
+          </button>
+          <button type="submit" id="delete-selected" form="delete-users-form" class="btn btn-danger" disabled
+                  onclick="return confirm('{% trans "Delete selected users?"|escapejs %}');">
+            <span class="btn-ico">{% icon 'trash' %}</span> {% trans "Delete selected" %}
+            <span class="badge" id="users-selected-count">0</span>
+          </button>
+        </div>
 
-    <section class="card">
-      <div class="table-wrap"><table class="table">
-        <thead><tr><th></th><th>{% trans "Username" %}</th><th>{% trans "Email" %}</th><th>{% trans "Active" %}</th><th>{% trans "Staff" %}</th><th>{% trans "Superuser" %}</th><th>{% trans "Groups" %}</th><th></th></tr></thead>
-        <tbody>
-        {% for u in users %}
-          <tr>
-            <td>{% if u == request.user %}{% else %}<input type="checkbox" class="user-select" name="user_ids" value="{{ u.pk }}" form="delete-users-form" aria-label="{% trans 'Select' %}">{% endif %}</td>
-            <td>{{ u.username }}{% if u == request.user %} <span class="muted small">({% trans "you" %})</span>{% endif %}</td>
-            <td>{{ u.email }}</td>
-            <td>{% if u.is_active %}✓{% else %}—{% endif %}</td>
-            <td>{% if u.is_staff %}✓{% else %}—{% endif %}</td>
-            <td>{% if u.is_superuser %}✓{% else %}—{% endif %}</td>
-            <td>{% for g in u.groups.all %}<span class="badge">{{ g.name }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td>
-            <td class="row-actions row-actions-td">
-              <button type="button" class="btn btn-ghost btn-icon" aria-label="{% trans 'Edit' %}" title="{% trans 'Edit' %}" onclick="document.getElementById('edit-user-{{ u.pk }}').showModal()"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-              {% if u != request.user %}
-              <form method="post" action="{% url 'server:user-delete' u.pk %}" class="inline" onsubmit="return confirm('{% trans "Delete this user?"|escapejs %}');">{% csrf_token %}
-                <button type="submit" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete' %}" title="{% trans 'Delete' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button></form>
-              {% else %}
-              <span class="btn btn-danger btn-icon btn-placeholder" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span>
-              {% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-        </tbody></table></div>
-    </section>
+        <div class="table-wrap"><table class="table">
+          <thead><tr>
+            <th class="user-select"><input type="checkbox" id="users-select-all" aria-label="{% trans 'Select all' %}"></th>
+            <th>{% trans "User" %}</th>
+            <th>{% trans "Active" %}</th>
+            <th>{% trans "Staff" %}</th>
+            <th>{% trans "Superuser" %}</th>
+            <th>{% trans "Groups" %}</th>
+            <th>{% trans "Last login" %}</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="users-body">
+          {% for u in users %}
+            <tr data-search="{{ u.username|lower }} {{ u.email|lower }} {% for g in u.groups.all %}{{ g.name|lower }} {% endfor %}{% if u.is_active %}active{% else %}inactive{% endif %} {% if u.is_staff %}staff{% endif %} {% if u.is_superuser %}superuser{% endif %}">
+              <td>{% if u == request.user %}{% else %}<input type="checkbox" class="user-select" name="user_ids" value="{{ u.pk }}" form="delete-users-form" aria-label="{% trans 'Select' %}">{% endif %}</td>
+              <td>
+                <div class="user-cell">
+                  <span class="user-avatar">{{ u.username|first|upper }}</span>
+                  <div class="user-data">
+                    <div class="user-name">{{ u.username }}{% if u == request.user %} <span class="badge">{% trans "you" %}</span>{% endif %}</div>
+                    <div class="user-email">{{ u.email|default:"—" }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>{% if u.is_active %}<span class="badge ok">{% trans "Active" %}</span>{% else %}<span class="badge">{% trans "Inactive" %}</span>{% endif %}</td>
+              <td>{% if u.is_staff %}<span class="badge warn">{% trans "Staff" %}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if u.is_superuser %}<span class="badge danger">{% trans "Superuser" %}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% for g in u.groups.all %}<span class="badge">{{ g.name }}</span>{% empty %}<span class="muted">—</span>{% endfor %}</td>
+              <td>{% if u.last_login %}{{ u.last_login|date:"Y-m-d H:i" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td class="row-actions row-actions-td">
+                <button type="button" class="btn btn-ghost btn-icon" aria-label="{% trans 'Edit' %}" title="{% trans 'Edit' %}" onclick="document.getElementById('edit-user-{{ u.pk }}').showModal()">{% icon 'edit' %}</button>
+                {% if u != request.user %}
+                <form method="post" action="{% url 'server:user-delete' u.pk %}" class="inline" onsubmit="return confirm('{% trans "Delete this user?"|escapejs %}');">{% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-icon" aria-label="{% trans 'Delete' %}" title="{% trans 'Delete' %}">{% icon 'trash' %}</button></form>
+                {% else %}
+                <span class="btn btn-danger btn-icon btn-placeholder" aria-hidden="true">{% icon 'trash' %}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="8" class="muted">{% trans "No users yet." %}</td></tr>{% endfor %}
+          </tbody>
+        </table></div>
+        <p class="muted small" id="users-no-matches" hidden>{% trans "No users match the filter." %}</p>
+      </section>
 
-    {# Popups: edit each user #}
-    {% for u in users %}
-      <dialog id="edit-user-{{ u.pk }}" class="modal">
-        <h3>{% trans "Edit user" %}: {{ u.username }}</h3>
-        <form method="post" action="{% url 'server:user-update' u.pk %}" class="stack">{% csrf_token %}
-          <input type="text" name="username" value="{{ u.username }}" required>
-          <input type="email" name="email" value="{{ u.email }}">
-          <input type="password" name="password" placeholder="{% trans 'New password (optional)' %}">
-          <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> {% trans "Active" %}</label>
-          <label><input type="checkbox" name="is_staff" {% if u.is_staff %}checked{% endif %}> {% trans "Staff" %}</label>
-          <label><input type="checkbox" name="is_superuser" {% if u.is_superuser %}checked{% endif %}> {% trans "Superuser" %}</label>
-          <fieldset><legend>{% trans "Groups" %}</legend>
-            {% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g.pk }}" {% if g in u.groups.all %}checked{% endif %}> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}</fieldset>
+      {# Popups: edit each user #}
+      {% for u in users %}
+        <dialog id="edit-user-{{ u.pk }}" class="modal">
+          <h3>{% trans "Edit user" %}: {{ u.username }}</h3>
+          <form method="post" action="{% url 'server:user-update' u.pk %}" class="stack">{% csrf_token %}
+            <label class="cfg-field">{% trans "Username" %}<input type="text" name="username" value="{{ u.username }}" required></label>
+            <label class="cfg-field">{% trans "Email" %}<input type="email" name="email" value="{{ u.email }}"></label>
+            <label class="cfg-field">{% trans "New password (optional)" %}<input type="password" name="password" placeholder="{% trans 'New password (optional)' %}"></label>
+            <div class="modal-checks">
+              <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> {% trans "Active" %}</label>
+              <label><input type="checkbox" name="is_staff" {% if u.is_staff %}checked{% endif %}> {% trans "Staff" %}</label>
+              <label><input type="checkbox" name="is_superuser" {% if u.is_superuser %}checked{% endif %}> {% trans "Superuser" %}</label>
+            </div>
+            <fieldset class="modal-fieldset"><legend>{% trans "Groups" %}</legend>
+              {% for g in groups %}<label class="modal-check"><input type="checkbox" name="groups" value="{{ g.pk }}" {% if g in u.groups.all %}checked{% endif %}> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}
+            </fieldset>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
+              <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+            </div>
+          </form>
+        </dialog>
+      {% endfor %}
+
+      {# Popup: create user #}
+      <dialog id="dlg-user-create" class="modal">
+        <h3>{% trans "Add user" %}</h3>
+        <form method="post" action="{% url 'server:user-create' %}" class="stack">{% csrf_token %}
+          <label class="cfg-field">{% trans "Username" %}<input type="text" name="username" placeholder="{% trans 'Username' %}" required></label>
+          <label class="cfg-field">{% trans "Email" %}<input type="email" name="email" placeholder="{% trans 'Email' %}"></label>
+          <label class="cfg-field">{% trans "Password" %}<input type="password" name="password" placeholder="{% trans 'Password' %}"></label>
+          <div class="modal-checks">
+            <label><input type="checkbox" name="is_staff"> {% trans "Staff" %}</label>
+            <label><input type="checkbox" name="is_superuser"> {% trans "Superuser" %}</label>
+          </div>
+          <fieldset class="modal-fieldset"><legend>{% trans "Groups" %}</legend>
+            {% for g in groups %}<label class="modal-check"><input type="checkbox" name="groups" value="{{ g.pk }}"> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}
+          </fieldset>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
-            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+            <button type="submit" class="btn btn-primary">{% trans "Add user" %}</button>
           </div>
         </form>
       </dialog>
-    {% endfor %}
 
-    {# Popup: create user #}
-    <dialog id="dlg-user-create" class="modal">
-      <h3>{% trans "Add user" %}</h3>
-      <form method="post" action="{% url 'server:user-create' %}" class="stack">{% csrf_token %}
-        <input type="text" name="username" placeholder="{% trans 'Username' %}" required>
-        <input type="email" name="email" placeholder="{% trans 'Email' %}">
-        <input type="password" name="password" placeholder="{% trans 'Password' %}">
-        <label><input type="checkbox" name="is_staff"> {% trans "Staff" %}</label>
-        <label><input type="checkbox" name="is_superuser"> {% trans "Superuser" %}</label>
-        <fieldset><legend>{% trans "Groups" %}</legend>
-          {% for g in groups %}<label><input type="checkbox" name="groups" value="{{ g.pk }}"> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}</fieldset>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
-          <button type="submit" class="btn btn-primary">{% trans "Add user" %}</button>
-        </div>
-      </form>
-    </dialog>
+    {% endif %}
 
-  {% endif %}
-
-  <script>
-    (function () {
-      function wire(btnId, name) {
-        var btn = document.getElementById(btnId);
-        if (!btn) return;
-        function update() {
-          btn.disabled = document.querySelectorAll('input[name="' + name + '"]:checked').length === 0;
+    <script>
+      (function () {
+        function wireBulk(btnId, name, countId, selectAllId) {
+          var btn = document.getElementById(btnId);
+          if (!btn) return;
+          var countEl = document.getElementById(countId);
+          var all = document.getElementById(selectAllId);
+          function boxes() {
+            return Array.prototype.slice.call(document.querySelectorAll('input[name="' + name + '"]'));
+          }
+          function update() {
+            var checked = boxes().filter(function (b) { return b.checked; }).length;
+            btn.disabled = checked === 0;
+            if (countEl) countEl.textContent = checked;
+            if (all) {
+              all.checked = checked > 0 && checked === boxes().length;
+              all.indeterminate = checked > 0 && checked < boxes().length;
+            }
+          }
+          boxes().forEach(function (cb) { cb.addEventListener('change', update); });
+          if (all) all.addEventListener('change', function () {
+            boxes().forEach(function (cb) { cb.checked = all.checked; });
+            update();
+          });
+          update();
         }
-        document.querySelectorAll('input[name="' + name + '"]').forEach(function (cb) {
-          cb.addEventListener('change', update);
-        });
-        update();
-      }
-      wire('delete-selected', 'user_ids');
-      wire('group-delete-selected', 'group_ids');
-    })();
-  </script>
+        wireBulk('delete-selected', 'user_ids', 'users-selected-count', 'users-select-all');
+        wireBulk('group-delete-selected', 'group_ids', 'groups-selected-count', 'groups-select-all');
 
-
+        function wireFilter(inputId, noMatchesId) {
+          var input = document.getElementById(inputId);
+          if (!input) return;
+          var noMatches = document.getElementById(noMatchesId);
+          var table = input.closest('.card').querySelector('table');
+          function apply() {
+            var query = (input.value || '').trim().toLowerCase();
+            var rows = table.querySelectorAll('tbody tr');
+            var visible = 0;
+            Array.prototype.forEach.call(rows, function (row) {
+              if (row.querySelector('td[colspan]')) return;
+              var haystack = (row.dataset.search || row.textContent || '').toLowerCase();
+              var show = !query || haystack.indexOf(query) !== -1;
+              row.hidden = !show;
+              if (show) visible++;
+            });
+            if (noMatches) noMatches.hidden = !(query && visible === 0 && rows.length > 0);
+          }
+          input.addEventListener('input', apply);
+        }
+        wireFilter('users-filter', 'users-no-matches');
+        wireFilter('groups-filter', 'groups-no-matches');
+      })();
+    </script>
+  </div>
 {% endblock %}
