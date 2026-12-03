@@ -50,6 +50,10 @@ urlpatterns = [
     path('rcon/', views.rcon_console, name='rcon'),
     path('rcon/status/', views.rcon_status, name='rcon-status'),
     path('rcon/exec/', views.rcon_exec, name='rcon-exec'),
+    # Project Zomboid user management (read-only PZ DB + RCON; permission server.manage_pz_users).
+    path('pz-users/', views.pz_users_page, name='pz-users'),
+    path('pz-users/data/', views.pz_users_data, name='pz-users-data'),
+    path('pz-users/action/', views.pz_user_action, name='pz-user-action'),
     # Project Zomboid process control (POST-only, CSRF, login-required).
     path('server/start/', views.pz_start, name='pz-start'),
     path('server/stop/', views.pz_stop, name='pz-stop'),

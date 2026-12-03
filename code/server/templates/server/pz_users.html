@@ -1,0 +1,78 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+
+{% block title %}{% trans "PZ Users" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Project Zomboid users" %}{% endblock %}
+
+{% block content %}
+  <div class="card pz-users" id="pz-users"
+    data-data-url="{% url 'server:pz-users-data' %}"
+    data-action-url="{% url 'server:pz-user-action' %}"
+    data-i18n-stopped="{% trans 'Stopped'|escapejs %}"
+    data-i18n-locked="{% trans 'Locked'|escapejs %}"
+    data-i18n-rcon-ready="{% trans 'RCON ready'|escapejs %}"
+    data-i18n-not-running="{% trans 'Project Zomboid server is not running.'|escapejs %}"
+    data-i18n-unknown-active="{% trans 'Cannot determine which profile the server is using.'|escapejs %}"
+    data-i18n-locked-generic="{% trans 'User management is locked.'|escapejs %}"
+    data-i18n-lock-profile="{% trans 'Locked: you changed Server name to “%(selected)s” but the running server still uses “%(active)s”. Restart the server so it uses the new profile; it unlocks when they match.'|escapejs %}"
+    data-i18n-no-bans="{% trans 'No bans.'|escapejs %}"
+    data-i18n-kick-reason="{% trans 'Kick reason (optional)'|escapejs %}"
+    data-i18n-ban-reason="{% trans 'Ban reason (optional)'|escapejs %}"
+    data-i18n-new-password="{% trans 'New password'|escapejs %}"
+    data-i18n-new-username="{% trans 'New username'|escapejs %}"
+    data-i18n-kick="{% trans 'Kick'|escapejs %}"
+    data-i18n-ban="{% trans 'Ban'|escapejs %}"
+    data-i18n-unban="{% trans 'Unban'|escapejs %}"
+    data-i18n-remove="{% trans 'Remove'|escapejs %}"
+    data-i18n-password-btn="{% trans 'Password'|escapejs %}"
+    data-i18n-ban-confirm="{% trans 'Ban this user?'|escapejs %}"
+    data-i18n-remove-confirm="{% trans 'Remove this user from whitelist?'|escapejs %}"
+    data-i18n-error="{% trans 'Error'|escapejs %}">
+
+    <header class="card-head">
+      <h1 class="card-title">{% trans "Project Zomboid users" %}</h1>
+      <span class="badge" id="pzu-status"><span class="dot" aria-hidden="true"></span><span id="pzu-status-label">…</span></span>
+    </header>
+
+    <p class="muted small">
+      {% blocktrans %}Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> (Project Zomboid persists them itself — the database is never edited directly).{% endblocktrans %}
+    </p>
+
+    {# profile lock banner #}
+    <div class="form-errors pzu-lock" id="pzu-lock" hidden></div>
+
+    <div class="pzu-toolbar">
+      <button type="button" class="btn btn-primary btn-sm" id="pzu-add">＋ {% trans "Add user" %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pzu-refresh">{% trans "Refresh" %}</button>
+      <span class="muted small" id="pzu-meta"></span>
+    </div>
+
+    <p class="muted small" id="pzu-error"></p>
+
+    <div class="table-wrap">
+      <table class="table" id="pzu-table">
+        <thead><tr>
+          <th>{% trans "Username" %}</th>
+          <th>{% trans "Role" %}</th>
+          <th>{% trans "SteamID" %}</th>
+          <th>{% trans "Last connection" %}</th>
+          <th>{% trans "Password" %}</th>
+          <th class="row-actions-td">{% trans "Actions" %}</th>
+        </tr></thead>
+        <tbody id="pzu-body"><tr><td colspan="6" class="muted">…</td></tr></tbody>
+      </table>
+    </div>
+
+    {# bans #}
+    <section class="pzu-bans">
+      <h2>{% trans "Bans" %}</h2>
+      <div id="pzu-bans" class="muted small">…</div>
+    </section>
+  </div>
+
+  {% comment %}CSRF token reused by JS{% endcomment %}
+  <form id="pzu-csrf" style="display:none">{% csrf_token %}</form>
+
+  <script src="{% static 'server/js/pz_users.js' %}"></script>
+{% endblock %}

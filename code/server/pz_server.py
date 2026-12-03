@@ -220,6 +220,15 @@ def _proc_state(pid: int) -> str | None:
         return None
 
 
+def _proc_cmdline(pid: int) -> list[str]:
+    """Full argv of `pid` from Linux /proc (NUL-separated), or [] if unavailable."""
+    try:
+        raw = Path(f'/proc/{pid}/cmdline').read_bytes()
+    except OSError:
+        return []
+    return [part.decode('utf-8', errors='replace') for part in raw.split(b'\x00') if part]
+
+
 def _pid_alive(pid: int) -> bool:
     """Best-effort check that a PID refers to a live process."""
     if pid <= 0:
@@ -607,6 +616,28 @@ def _current_pid() -> int | None:
     if process is not None and process.poll() is None:
         return process.pid
     return _already_running(_pidfile())
+
+
+def active_server_name() -> str | None:
+    """SERVERNAME the *running* PZ process was started with (`-servername`).
+
+    Ground truth read from `/proc/<pid>/cmdline` of the live PZ process (not
+    what the app currently *selects*). Returns None if PZ isn't running or no
+    `-servername` is present. The last occurrence wins (PZ reads last).
+    `PZ_SERVER_ARGS` may also carry `-servername`, which is why we read the
+    actual argv rather than reconstructing it.
+    """
+    pid = _current_pid()
+    if pid is None:
+        return None
+    argv = _proc_cmdline(pid)
+    name: str | None = None
+    for i, arg in enumerate(argv):
+        if arg == '-servername' and i + 1 < len(argv):
+            name = argv[i + 1]
+        elif arg.startswith('-servername='):
+            name = arg.split('=', 1)[1]
+    return name or None
 
 
 def is_running() -> bool:

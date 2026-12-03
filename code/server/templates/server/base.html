@@ -43,6 +43,12 @@
         <span class="nav-ico" aria-hidden="true">⌨</span> {% trans "RCON Console" %}
       </a>
       {% endif %}
+      {% if perms.server.manage_pz_users %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-users' %}is-active{% endif %}"
+         href="{% url 'server:pz-users' %}">
+        <span class="nav-ico" aria-hidden="true">👥</span> {% trans "PZ Users" %}
+      </a>
+      {% endif %}
     </nav>
 
     {# SECONDARY section: Django app administration (NOT PZ server users). #}

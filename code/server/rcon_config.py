@@ -66,10 +66,15 @@ def _to_float(value, default: float) -> float:
         return default
 
 
-def resolve_rcon_config() -> RconConfig:
-    """Build RCON settings from PZ ini + app settings + env (env wins)."""
+def resolve_rcon_config(servername: str | None = None) -> RconConfig:
+    """Build RCON settings from PZ ini + app settings + env (env wins).
+
+    `servername`: read `RCONPort`/`RCONPassword`/`IP` from `<CACHEDIR>/Server/
+    <servername>.ini`. Default: the **app-selected** profile. For talking to a
+    *running* PZ on a specific profile, pass `server.pz_server.active_server_name()`.
+    """
     try:
-        ini = pz_config.read_server_ini()
+        ini = pz_config.read_server_ini(servername=servername)
     except Exception:  # noqa: BLE001 - never let config reading break the page
         ini = {}
     try:

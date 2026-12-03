@@ -490,3 +490,99 @@ def rcon_exec(request):
         return JsonResponse({'ok': False, 'error': str(exc)}, status=500)
 
     return JsonResponse({'ok': True, 'command': command, 'output': output})
+
+
+# --- Project Zomboid user management -----------------------------------
+# Special permission `server.manage_pz_users`. State from PZ SQLite
+# (read-only); mutations via RCON (server.rcon). Locked unless the app-
+# selected "Server name" (SERVERNAME) == the running PZ `-servername`.
+
+PZU_PERM = 'server.manage_pz_users'
+
+
+@login_required
+@permission_required(PZU_PERM, raise_exception=True)
+def pz_users_page(request):
+    """PZ user-management page (menu)."""
+    return render(request, 'server/pz_users.html')
+
+
+@login_required
+@permission_required(PZU_PERM, raise_exception=True)
+def pz_users_data(request):
+    """Current lock + read-only users/roles/bans from PZ SQLite. GET."""
+    from . import pz_users
+
+    lock = pz_users.profile_lock()
+    data = {'lock': lock, 'users': [], 'roles': [], 'bans': None, 'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None}
+    if lock['locked']:
+        return JsonResponse(data)
+    servername = lock['active'] or lock['selected']
+    try:
+        data['users'] = pz_users.list_users(servername=servername)
+        data['roles'] = pz_users.list_roles(servername=servername)
+        data['bans'] = pz_users.list_bans(servername=servername)
+    except pz_users.PzDbError as exc:
+        data['error'] = str(exc)
+    return JsonResponse(data)
+
+
+@login_required
+@permission_required(PZU_PERM, raise_exception=True)
+@require_POST
+def pz_user_action(request):
+    """Apply a user-management action via RCON. POST (CSRF). Re-checks lock.
+
+    Never writes PZ SQLite; PZ applies + persists. Passwords are not echoed.
+    """
+    from . import pz_users, rcon, rcon_config
+
+    # Re-evaluate lock server-side (never trust client state).
+    lock = pz_users.profile_lock()
+    if lock['locked']:
+        return JsonResponse({'ok': False, 'locked': True, 'lock': lock,
+                             'error': _('User management is locked: server profile changed; restart the server.')},
+                            status=403)
+    servername = lock['active'] or lock['selected']
+
+    action = (request.POST.get('action') or '').strip()
+    try:
+        valid_roles = [r['name'] for r in pz_users.list_roles(servername=servername)] or list(pz_users.ACCESS_LEVELS)
+    except pz_users.PzDbError:
+        valid_roles = list(pz_users.ACCESS_LEVELS)
+
+    try:
+        command = pz_users.build_rcon_command(
+            action,
+            username=(request.POST.get('username') or '').strip() or None,
+            password=request.POST.get('password') or None,
+            role=(request.POST.get('role') or '').strip() or None,
+            reason=(request.POST.get('reason') or '').strip() or None,
+            steamid=(request.POST.get('steamid') or '').strip() or None,
+            ip=(request.POST.get('ip') or '').strip() or None,
+            ban_ip=request.POST.get('ban_ip') in ('1', 'on', 'true', 'True'),
+            valid_roles=valid_roles,
+        )
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+
+    cfg = rcon_config.resolve_rcon_config(servername=servername)
+    if not lock['running']:
+        return JsonResponse({'ok': False, 'error': _('Project Zomboid server is not running.')}, status=409)
+    if not cfg.rcon_enabled:
+        return JsonResponse({'ok': False, 'error': _('RCON is not enabled: set an RCON password in the server config.')}, status=400)
+
+    try:
+        output = rcon.rcon_execute(cfg.host, cfg.port, cfg.password, command, timeout=cfg.timeout)
+    except rcon.RconAuthError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=401)
+    except rcon.RconError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+
+    # Re-read state from PZ SQLite (PZ has applied + persisted; small race tolerated).
+    try:
+        users = pz_users.list_users(servername=servername)
+    except pz_users.PzDbError:
+        users = None
+    # NOTE: `command` is intentionally NOT returned (adduser/setpassword carry secrets).
+    return JsonResponse({'ok': True, 'action': action, 'output': output, 'users': users, 'lock': lock})

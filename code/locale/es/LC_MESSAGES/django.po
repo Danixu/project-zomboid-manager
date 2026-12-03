@@ -944,3 +944,79 @@ msgstr "El servidor de Project Zomboid no está en marcha."
 
 msgid "RCON is not enabled: set an RCON password in the server config."
 msgstr "RCON no está habilitado: establece una contraseña RCON en la configuración del servidor."
+
+# --- PZ user management (server/pz_users.html) ---
+msgid "PZ Users"
+msgstr "Usuarios PZ"
+
+msgid "Project Zomboid users"
+msgstr "Usuarios de Project Zomboid"
+
+msgid "Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> (Project Zomboid persists them itself — the database is never edited directly)."
+msgstr "Estado de solo lectura de la base de datos del servidor PZ; los cambios se aplican en vivo vía <strong>RCON</strong> (Project Zomboid los persiste él mismo — la base de datos no se edita directamente)."
+
+msgid "Role"
+msgstr "Rol"
+
+msgid "SteamID"
+msgstr "SteamID"
+
+msgid "Last connection"
+msgstr "Última conexión"
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "Bans"
+msgstr "Baneos"
+
+msgid "Locked"
+msgstr "Bloqueado"
+
+msgid "RCON ready"
+msgstr "RCON listo"
+
+msgid "Cannot determine which profile the server is using."
+msgstr "No se puede determinar qué perfil está usando el servidor."
+
+msgid "User management is locked."
+msgstr "La gestión de usuarios está bloqueada."
+
+msgid "Locked: you changed Server name to “%(selected)s” but the running server still uses “%(active)s”. Restart the server so it uses the new profile; it unlocks when they match."
+msgstr "Bloqueado: has cambiado «Nombre del servidor» a «%(selected)s» pero el servidor en marcha sigue usando «%(active)s». Reinicia el servidor para que use el nuevo perfil; se desbloquea cuando coincidan."
+
+msgid "No bans."
+msgstr "Sin baneos."
+
+msgid "Kick reason (optional)"
+msgstr "Motivo de kick (opcional)"
+
+msgid "Ban reason (optional)"
+msgstr "Motivo de baneo (opcional)"
+
+msgid "New password"
+msgstr "Nueva contraseña"
+
+msgid "New username"
+msgstr "Nuevo nombre de usuario"
+
+msgid "Kick"
+msgstr "Kickear"
+
+msgid "Ban"
+msgstr "Banear"
+
+msgid "Unban"
+msgstr "Desbanear"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Ban this user?"
+msgstr "¿Banear a este usuario?"
+
+msgid "Remove this user from whitelist?"
+msgstr "¿Quitar a este usuario de la whitelist?"
+
+msgid "User management is locked: server profile changed; restart the server."
+msgstr "La gestión de usuarios está bloqueada: el perfil del servidor ha cambiado; reinicia el servidor."

@@ -1,0 +1,290 @@
+"""Project Zomboid user management — read PZ SQLite read-only + RCON updates.
+
+**Why not edit PZ's SQLite directly?** PZ keeps `whitelist` / roles / bans in
+memory, reads `<CACHEDIR>/db/<SERVERNAME>.db` at startup and **rewrites it**
+when it applies changes or shuts down. Direct edits are ignored AND clobbered,
+and concurrent writes risk `database is locked`. `password` is bcrypt. So:
+
+- **Read state**: open PZ's DB **read-only** (`mode=ro&immutable=1`); never
+  read/expose `password`.
+- **Mutate**: send **RCON** commands (`server.rcon`) so PZ applies the change
+  in memory + persists it correctly. PZ RCON `adduser`, `setaccesslevel`,
+  `grantadmin`, `removeadmin`, `setpassword`, `kickuser`, `banuser`,
+  `unbanuser`, `banid`, `unbanid`, `banip`, `unbanip`, `addsteamid`,
+  `removesteamid`, `removeuserfromwhitelist`, ...
+
+**Profile safety** (`profile_lock`): user management is **locked** unless the
+Project Zomboid server is running AND the app-selected **"Server name"
+(`SERVERNAME`)** equals the server **actually in use** — the `-servername`
+of the live PZ process (read from `/proc/<pid>/cmdline`, ground truth). If
+the profile was changed (`Nombre del servidor`) but PZ has not been restarted
+(and `-servername` still points at the old profile, reading the old ini/DB),
+management stays locked; it unlocks once PZ is restarted on the new profile
+and `-servername` matches. "PZ is running" (process alive) is NOT enough.
+
+PZ DB: `<CACHEDIR>/db/<SERVERNAME>.db`; INI `<CACHEDIR>/Server/<SERVERNAME>.ini`.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import pz_config, pz_server
+
+# PZ built-in roles (role table; ids stable).
+DEFAULT_SERVERNAME = 'servertest'
+
+# PZ native RCON access levels (setaccesslevel), Build 41/42.
+ACCESS_LEVELS = ('banned', 'user', 'priority', 'observer', 'gm', 'moderator', 'admin')
+
+
+class PzDbError(Exception):
+    """PZ database could not be read."""
+
+
+# ---------------------------------------------------------------------------
+# Profile / locking
+# ---------------------------------------------------------------------------
+
+def active_server_name() -> str | None:
+    """SERVERNAME the *running* PZ uses (-servername on /proc argv)."""
+    return pz_server.active_server_name()
+
+
+def selected_server_name() -> str:
+    """SERVERNAME the app currently *selects* / would launch with."""
+    try:
+        merged = pz_config.load()
+    except Exception:  # noqa: BLE001
+        merged = {}
+    name = (merged.get('SERVERNAME') or '').strip()
+    if name:
+        return name
+    try:
+        saved = pz_config.selected_profile_name()
+    except Exception:  # noqa: BLE001
+        saved = None
+    return (saved or DEFAULT_SERVERNAME).strip() or DEFAULT_SERVERNAME
+
+
+def pz_db_path(servername: str | None = None) -> Path:
+    """`<CACHEDIR>/db/<SERVERNAME>.db` for `servername` (or active/selected)."""
+    name = (servername or active_server_name() or selected_server_name() or DEFAULT_SERVERNAME).strip()
+    return pz_config._cache_dir() / 'db' / f'{name}.db'
+
+
+def profile_lock() -> dict:
+    """Whether PZ user management is locked + why. See module docstring.
+
+    Returns {'locked', 'reason', 'selected', 'active', 'running', 'db', 'db_available'}.
+    `reason` in {'', 'pz-not-running', 'unknown-active-profile', 'profile-not-in-use'}.
+    """
+    selected = selected_server_name()
+    running = pz_server.is_running()
+    active = active_server_name()
+
+    locked = True
+    reason = ''
+    if not running:
+        reason = 'pz-not-running'
+    elif not active:
+        reason = 'unknown-active-profile'
+    elif active != selected:
+        reason = 'profile-not-in-use'
+    else:
+        locked = False
+
+    db = pz_db_path(active or selected)
+    return {
+        'locked': locked,
+        'reason': reason,
+        'selected': selected,
+        'active': active,
+        'running': running,
+        'db': str(db),
+        'db_available': db.is_file(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Read-only PZ database access
+# ---------------------------------------------------------------------------
+
+def _readonly_conn(db_path: Path) -> sqlite3.Connection:
+    """Open PZ's DB strictly read-only; never writes. `immutable=1` avoids locks."""
+    if not db_path.is_file():
+        raise PzDbError(f'PZ database not found: {db_path}')
+    try:
+        conn = sqlite3.connect(f'file:{db_path}?mode=ro&immutable=1', uri=True, timeout=2.0)
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot open PZ database read-only: {exc}') from exc
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def list_users(servername: str | None = None) -> list[dict]:
+    """Whitelist users (NO `password`; only `has_password`)."""
+    db = pz_db_path(servername)
+    conn = _readonly_conn(db)
+    try:
+        roles = _role_map(conn)
+        rows = conn.execute(
+            'SELECT id, world, username, role, authType, steamid, ownerid, '
+            'googleKey, displayName, lastConnection, '
+            '(password IS NOT NULL AND password <> \'\') AS has_password '
+            'FROM whitelist ORDER BY username'
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read whitelist: {exc}') from exc
+    finally:
+        conn.close()
+    users = []
+    for r in rows:
+        d = {k: r[k] for k in r.keys() if k != 'password'}
+        d['role'] = r['role']
+        d['role_name'] = roles.get(r['role'], str(r['role']))
+        d['has_password'] = bool(r['has_password'])
+        users.append(d)
+    return users
+
+
+def _role_map(conn: sqlite3.Connection) -> dict[int, str]:
+    try:
+        return {row['id']: row['name'] for row in conn.execute('SELECT id, name FROM role')}
+    except sqlite3.Error:
+        return {}
+
+
+def list_roles(servername: str | None = None) -> list[dict]:
+    """Roles (id, name, description, readonly, position)."""
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        rows = conn.execute(
+            'SELECT id, name, description, readonly, position FROM role ORDER BY position'
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read roles: {exc}') from exc
+    finally:
+        conn.close()
+    return [dict(r) for r in rows]
+
+
+def list_bans(servername: str | None = None) -> dict:
+    """Banned SteamIDs + IPs + (role=banned users count)."""
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        banned_id = [dict(r) for r in conn.execute('SELECT steamid, reason FROM bannedid')]
+        banned_ip = [dict(r) for r in conn.execute('SELECT ip, username, reason FROM bannedip')]
+        try:
+            banned_users = conn.execute(
+                'SELECT COUNT(*) FROM whitelist WHERE role = '
+                '(SELECT id FROM role WHERE name = \'banned\')'
+            ).fetchone()[0]
+        except sqlite3.Error:
+            banned_users = 0
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read bans: {exc}') from exc
+    finally:
+        conn.close()
+    return {'bannedid': banned_id, 'bannedip': banned_ip, 'banned_users': banned_users}
+
+
+def user_state(username: str, servername: str | None = None) -> dict | None:
+    """Single user's read-only state, or None if absent."""
+    for u in list_users(servername):
+        if u['username'] == username:
+            return u
+    return None
+
+
+# ---------------------------------------------------------------------------
+# RCON-backed mutations
+# ---------------------------------------------------------------------------
+
+def pz_quote(value: str) -> str:
+    """Quote a PZ console argument; strip NUL + double-quote."""
+    return '"' + (value or '').replace('\x00', '').replace('"', '').strip() + '"'
+
+
+def _req(value, name):
+    if value is None or not str(value).strip():
+        raise ValueError(f'missing required field: {name}')
+    return str(value).strip()
+
+
+# Supported management actions -> native PZ RCON command.
+USER_ACTIONS = (
+    'adduser', 'removeuserfromwhitelist', 'setaccesslevel',
+    'grantadmin', 'removeadmin', 'setpassword',
+    'kickuser', 'banuser', 'unbanuser',
+    'addsteamid', 'removesteamid', 'banid', 'unbanid', 'banip', 'unbanip',
+)
+
+
+def build_rcon_command(
+    action: str,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+    role: str | None = None,
+    reason: str | None = None,
+    steamid: str | None = None,
+    ip: str | None = None,
+    ban_ip: bool = False,
+    valid_roles: tuple[str, ...] | list[str] | None = None,
+) -> str:
+    """Translate a management action into a native PZ RCON command string.
+
+    Never touches SQLite; PZ applies + persists. Unknown action -> ValueError.
+    """
+    if action not in USER_ACTIONS:
+        raise ValueError(f'unknown action: {action!r}')
+
+    u = pz_quote(username) if username else None
+
+    if action == 'adduser':
+        return f'adduser {pz_quote(_req(username, "username"))} {pz_quote(_req(password, "password"))}'
+    if action == 'removeuserfromwhitelist':
+        return f'removeuserfromwhitelist {pz_quote(_req(username, "username"))}'
+    if action == 'setaccesslevel':
+        role_name = _req(role, 'role').strip()
+        if valid_roles is not None and role_name not in valid_roles:
+            raise ValueError(f'invalid role {role_name!r}; valid: {", ".join(valid_roles)}')
+        return f'setaccesslevel {pz_quote(_req(username, "username"))} {role_name}'
+    if action == 'grantadmin':
+        return f'grantadmin {pz_quote(_req(username, "username"))}'
+    if action == 'removeadmin':
+        # NOTE: PZ native `removeadmin` is broken/no-op in Build 42 (sends empty
+        # role -> "Access Level '' unknown"); demote with setaccesslevel -> user.
+        return f'setaccesslevel {pz_quote(_req(username, "username"))} user'
+    if action == 'setpassword':
+        return f'setpassword {pz_quote(_req(username, "username"))} {pz_quote(_req(password, "password"))}'
+    if action == 'kickuser':
+        cmd = f'kickuser {pz_quote(_req(username, "username"))}'
+        if reason:
+            cmd += f' -r {pz_quote(reason)}'
+        return cmd
+    if action == 'banuser':
+        cmd = f'banuser {pz_quote(_req(username, "username"))}'
+        if ban_ip:
+            cmd += ' -ip'
+        if reason:
+            cmd += f' -r {pz_quote(reason)}'
+        return cmd
+    if action == 'unbanuser':
+        return f'unbanuser {pz_quote(_req(username, "username"))}'
+    if action == 'addsteamid':
+        return f'addsteamid {_req(steamid, "steamid")}'
+    if action == 'removesteamid':
+        return f'removesteamid {_req(steamid, "steamid")}'
+    if action == 'banid':
+        return f'banid {_req(steamid, "steamid")}'
+    if action == 'unbanid':
+        return f'unbanid {_req(steamid, "steamid")}'
+    if action == 'banip':
+        return f'banip {_req(ip, "ip")}'
+    if action == 'unbanip':
+        return f'unbanip {_req(ip, "ip")}'
+    raise ValueError(f'unknown action: {action!r}')  # pragma: no cover

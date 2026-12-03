@@ -556,3 +556,207 @@ class RconViewTests(TestCase):
              mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg()):
             d = self.client.get(reverse('server:rcon-status')).json()
         self.assertNotIn('password', d); self.assertNotIn('pw', str(d)); self.assertFalse(d['connected'])
+
+
+# ---------------------------------------------------------------------------
+# Project Zomboid user management
+# ---------------------------------------------------------------------------
+
+from . import pz_users  # noqa: E402
+
+
+class ProfileLockTests(TestCase):
+    def _setup(self, selected='servertest', active='servertest', running=True):
+        return mock.patch.multiple(
+            pz_users.pz_server, is_running=mock.Mock(return_value=running), active_server_name=mock.Mock(return_value=active)
+        ), mock.patch.object(pz_users, 'selected_server_name', return_value=selected)
+
+    def test_unlocked_when_selected_matches_active_and_running(self):
+        m1, m2 = self._setup('servertest', 'servertest', True)
+        with m1, m2:
+            lock = pz_users.profile_lock()
+        self.assertFalse(lock['locked']); self.assertEqual(lock['reason'], '')
+        self.assertEqual(lock['active'], 'servertest'); self.assertEqual(lock['selected'], 'servertest')
+
+    def test_locked_when_pz_not_running(self):
+        m1, m2 = self._setup('servertest', 'servertest', False)
+        with m1, m2:
+            lock = pz_users.profile_lock()
+        self.assertTrue(lock['locked']); self.assertEqual(lock['reason'], 'pz-not-running')
+
+    def test_locked_when_active_unknown(self):
+        m1, m2 = self._setup('servertest', None, True)
+        with m1, m2:
+            lock = pz_users.profile_lock()
+        self.assertTrue(lock['locked']); self.assertEqual(lock['reason'], 'unknown-active-profile')
+
+    def test_locked_when_profile_changed_not_restarted(self):
+        # app now selects "newworld" but running PZ still uses "servertest"
+        m1, m2 = self._setup('newworld', 'servertest', True)
+        with m1, m2:
+            lock = pz_users.profile_lock()
+        self.assertTrue(lock['locked'])
+        self.assertEqual(lock['reason'], 'profile-not-in-use')
+        self.assertEqual(lock['selected'], 'newworld'); self.assertEqual(lock['active'], 'servertest')
+
+    def test_unlocked_after_restart_on_new_profile(self):
+        # restart -> running PZ now uses "newworld" == selected
+        m1, m2 = self._setup('newworld', 'newworld', True)
+        with m1, m2:
+            lock = pz_users.profile_lock()
+        self.assertFalse(lock['locked'])
+
+
+class ActiveServerNameTests(TestCase):
+    def test_servername_from_proc_cmdline(self):
+        argv = ['/bin/bash', 'start-server.sh', '-port', '16261', '-servername', 'myworld', '-x']
+        with mock.patch.object(pz_users.pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_users.pz_server, '_proc_cmdline', return_value=argv):
+            self.assertEqual(pz_users.pz_server.active_server_name(), 'myworld')
+
+    def test_servername_equals_form(self):
+        argv = ['ProjectZomboid64', '-servername=myworld']
+        with mock.patch.object(pz_users.pz_server, '_current_pid', return_value=123), \
+             mock.patch.object(pz_users.pz_server, '_proc_cmdline', return_value=argv):
+            self.assertEqual(pz_users.pz_server.active_server_name(), 'myworld')
+
+    def test_none_when_not_running(self):
+        with mock.patch.object(pz_users.pz_server, '_current_pid', return_value=None):
+            self.assertIsNone(pz_users.pz_server.active_server_name())
+
+    def test_last_occurrence_wins(self):
+        argv = ['x', '-servername', 'first', '-servername', 'second']
+        with mock.patch.object(pz_users.pz_server, '_current_pid', return_value=1), \
+             mock.patch.object(pz_users.pz_server, '_proc_cmdline', return_value=argv):
+            self.assertEqual(pz_users.pz_server.active_server_name(), 'second')
+
+
+class BuildRconCommandTests(TestCase):
+    def test_adduser_quotes_and_requires_password(self):
+        self.assertEqual(pz_users.build_rcon_command('adduser', username='John Doe', password='p w'), 'adduser "John Doe" "p w"')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('adduser', username='x', password='')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('adduser', username='x')
+
+    def test_setaccesslevel_validates_role(self):
+        self.assertEqual(pz_users.build_rcon_command('setaccesslevel', username='x', role='admin', valid_roles=['user', 'admin']), 'setaccesslevel "x" admin')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('setaccesslevel', username='x', role='root', valid_roles=['user', 'admin'])
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('setaccesslevel', username='x', role='')
+
+    def test_admin_and_password_and_remove(self):
+        self.assertEqual(pz_users.build_rcon_command('grantadmin', username='x'), 'grantadmin "x"')
+        self.assertEqual(pz_users.build_rcon_command('removeadmin', username='x'), 'setaccesslevel "x" user')  # PZ B42 removeadmin is broken
+        self.assertEqual(pz_users.build_rcon_command('setpassword', username='x', password='n'), 'setpassword "x" "n"')
+        self.assertEqual(pz_users.build_rcon_command('removeuserfromwhitelist', username='x'), 'removeuserfromwhitelist "x"')
+
+    def test_kick_ban_reasons_and_flags(self):
+        self.assertEqual(pz_users.build_rcon_command('kickuser', username='x', reason='r'), 'kickuser "x" -r "r"')
+        self.assertEqual(pz_users.build_rcon_command('kickuser', username='x'), 'kickuser "x"')
+        self.assertEqual(pz_users.build_rcon_command('banuser', username='x', ban_ip=True, reason='r'), 'banuser "x" -ip -r "r"')
+        self.assertEqual(pz_users.build_rcon_command('unbanuser', username='x'), 'unbanuser "x"')
+
+    def test_steamid_ip(self):
+        self.assertEqual(pz_users.build_rcon_command('addsteamid', steamid='7656'), 'addsteamid 7656')
+        self.assertEqual(pz_users.build_rcon_command('removesteamid', steamid='7656'), 'removesteamid 7656')
+        self.assertEqual(pz_users.build_rcon_command('banid', steamid='7656'), 'banid 7656')
+        self.assertEqual(pz_users.build_rcon_command('unbanid', steamid='7656'), 'unbanid 7656')
+        self.assertEqual(pz_users.build_rcon_command('banip', ip='1.2.3.4'), 'banip 1.2.3.4')
+        self.assertEqual(pz_users.build_rcon_command('unbanip', ip='1.2.3.4'), 'unbanip 1.2.3.4')
+
+    def test_unknown_action_rejected(self):
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('nuke')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('DROP TABLE whitelist')
+
+    def test_quote_strips_doublequote_and_nul(self):
+        self.assertEqual(pz_users.pz_quote('a"b\x00c'), '"abc"')
+
+
+class PzUsersViewTests(TestCase):
+    def _perm_user(self, name):
+        u = get_user_model().objects.create_user(username=name, password='x')
+        u.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        return u
+
+    def test_page_requires_permission(self):
+        self.client.force_login(get_user_model().objects.create_user(username='nopzu', password='x'))
+        self.assertEqual(self.client.get(reverse('server:pz-users')).status_code, 403)
+
+    def test_page_renders(self):
+        self.client.force_login(self._perm_user('pzu'))
+        res = self.client.get(reverse('server:pz-users'))
+        self.assertEqual(res.status_code, 200); self.assertContains(res, 'pz-users')
+
+    def test_data_locked_when_profile_changed(self):
+        self.client.force_login(self._perm_user('pzu2'))
+        lock = {'locked': True, 'reason': 'profile-not-in-use', 'selected': 'new', 'active': 'old', 'running': True, 'db': 'x', 'db_available': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock):
+            d = self.client.get(reverse('server:pz-users-data')).json()
+        self.assertTrue(d['lock']['locked']); self.assertEqual(d['users'], []); self.assertEqual(d['lock']['reason'], 'profile-not-in-use')
+
+    def test_action_blocked_when_locked(self):
+        self.client.force_login(self._perm_user('pzu3'))
+        lock = {'locked': True, 'reason': 'profile-not-in-use', 'selected': 'new', 'active': 'old', 'running': True, 'db': 'x', 'db_available': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.rcon.rcon_execute') as ex:
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
+        self.assertEqual(res.status_code, 403); ex.assert_not_called()
+
+    def test_action_requires_permission(self):
+        self.client.force_login(get_user_model().objects.create_user(username='nopzu2', password='x'))
+        res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
+        self.assertEqual(res.status_code, 403)
+
+    def test_action_requires_post(self):
+        self.client.force_login(self._perm_user('pzu4'))
+        self.assertEqual(self.client.get(reverse('server:pz-user-action')).status_code, 405)
+
+    def test_action_applies_via_rcon_when_unlocked(self):
+        self.client.force_login(self._perm_user('pzu5'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_roles', return_value=[{'name': 'admin'}, {'name': 'user'}]), \
+             mock.patch('server.pz_users.list_users', return_value=[]), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.rcon.rcon_execute', return_value='ok') as ex:
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'setaccesslevel', 'username': 'x', 'role': 'admin'})
+        self.assertEqual(res.status_code, 200); d = res.json(); self.assertTrue(d['ok'])
+        # correct native PZ RCON command built
+        args = ex.call_args.args; self.assertEqual(args[3], 'setaccesslevel "x" admin')
+        # password not leaked
+        self.assertNotIn('pw', str(d)); self.assertNotIn('password', d)
+
+    def test_action_invalid_role_400(self):
+        self.client.force_login(self._perm_user('pzu6'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_roles', return_value=[{'name': 'admin'}]):
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'setaccesslevel', 'username': 'x', 'role': 'root'})
+        self.assertEqual(res.status_code, 400)
+
+    def test_action_rcon_disabled_400(self):
+        self.client.force_login(self._perm_user('pzu7'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='', timeout=1.0)
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_roles', return_value=[]), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.rcon.rcon_execute') as ex:
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
+        self.assertEqual(res.status_code, 400); ex.assert_not_called()
+
+    def test_setpassword_not_echoed(self):
+        self.client.force_login(self._perm_user('pzu8'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='rconpw', timeout=1.0)
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_users', return_value=[]), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.rcon.rcon_execute', return_value=''):
+            d = self.client.post(reverse('server:pz-user-action'), {'action': 'setpassword', 'username': 'x', 'password': 'S3CRET'}).json()
+        self.assertNotIn('S3CRET', str(d)); self.assertNotIn('command', d)

@@ -61,6 +61,13 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   parse `pz-server.log` (`version=X.Y.Z`, `versionNumber=`, `key='version'
   value='…'`, `ZNet … version`, Build 41 `41.78.x` / Build 42 `42.x`); **never
   mistakes `java.*`/`os.version`, `version:` OS, `fmod`, `version=7`**.
+- **Project Zomboid users** `/pz-users/` (menu **PZ Users**; permission
+  **`server.manage_pz_users`**, not granted by default): PZ **user/role/ban
+  management** — **read-only** list from PZ's own SQLite, mutations via
+  **RCON**. **Locked** unless the app-selected *Server name* (`SERVERNAME`)
+  equals the **server actually in use** (`-servername` of the live PZ
+  process, read from `/proc/<pid>/cmdline`) **and PZ is running**: changing
+  profile locks it until restart on the new profile. See `server/pz_users.py`.
 - **RCON console** `/rcon/` (menu **RCON Console**; special permission
   **`server.use_rcon`**, not granted by default): full-height terminal to run
   Project Zomboid server commands directly over **Source RCON** (`RCONPort`,
@@ -242,6 +249,46 @@ sum), `statvfs`, `os.getloadavg`. Disk path `/`, `PZ_METRICS_DISK_PATH`.
 CPU%/network rates need two samples; first sample after start is 0.
 
 ---
+
+## Project Zomboid user management
+
+`/pz-users/`; menu **PZ Users**; `@login_required` + **`server.manage_pz_users`**
+(custom, migration `0011`, not granted by default). Builds on RCON.
+
+**State (read-only).** PZ users live in PZ's **own** SQLite
+`<CACHEDIR>/db/<SERVERNAME>.db` (`CACHEDIR`→app `CACHEDIR`/`$HOME/Zomboid`;
+**not** the app's `code/db.sqlite3`). Opened `mode=ro&immutable=1`; **never
+writes**; **`password` (bcrypt `$2a$12$…`) is never read/exposed** (only
+`has_password`). Tables read: `whitelist`, `role`, `capabilities`,
+`bannedid`, `bannedip`, `allowedsteamid`. `list_users/roles/bans`.
+**Why not edit SQLite directly?** PZ keeps it in memory, reads at startup,
+**rewrites** on change/shutdown (clobbering edits), locking/corruption risk,
+bcrypt; always mutate via RCON so PZ applies + persists.
+
+**Mutations (RCON).** `POST /pz-users/action/` (CSRF + perm) → native PZ
+RCON (`server.rcon`, `RCONPort`/`RCONPassword`, `servername=<active>`):
+`adduser "u" "pwd"`, `removeuserfromwhitelist "u"`, `addusertowhitelist`,
+`setaccesslevel "u" <role>`, `grantadmin "u"`, `removeadmin "u"`,
+`setpassword "u" "new"`, `kickuser "u" [-r]`, `banuser "u" [-ip] [-r]`,
+`unbanuser`, `addsteamid/removesteamid`, `banid/unbanid`, `banip/unbanip`.
+**Requires PZ running + RCON enabled.** `adduser`/`setpassword` carry a
+password to PZ over localhost RCON; it's never echoed/stored; commands are
+quoted, NUL-stripped; roles validated against `role` table. Re-reads state
+after. `GET /pz-users/data/` → `{lock,users,roles,bans}`. **No passwords.**
+
+**Profile lock** (`pz_users.profile_lock`, re-checked server-side on every
+mutation + read; `GET` returns `lock`): **locked** unless `pz_server.is_running()`
+AND `active_server_name() == selected_server_name()`. `selected_server_name()`
+= `pz_config.load()['SERVERNAME']` ("Server name"/**Nombre del servidor**).
+`active_server_name()` (`pz_server.active_server_name()`) = **`-servername`
+read from `/proc/<pid>/cmdline`** of the live PZ process (ground truth;
+last wins; `-servername=` form; `PZ_SERVER_ARGS` accounted; `None` if not
+running). `reason` in `pz-not-running|unknown-active-profile|profile-not-in-use`.
+**Changing `SERVERNAME` in Server settings keeps it LOCKED** until PZ is
+restarted (`server:pz-restart`) and `-servername` on the live process ==
+the new selection (PZ reads `<new>.ini` + `<new>.db`). "Process running"
+alone is not enough; "selected profile" alone is not enough. DB reads use
+`<active>.db`. **Verification = cmdline of `pz_server._current_pid()`.**
 
 ## RCON console
 
