@@ -48,6 +48,7 @@ urlpatterns = [
     # PZ subprocess log viewer (GET).
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
+    path('logs/download/', views.pz_logs_download, name='pz-logs-download'),
     path('server-status/', views.pz_server_status, name='pz-server-status'),
     # System performance metrics (CPU/RAM/disk/network; JSON).
     path('server-metrics/', views.system_metrics, name='system-metrics'),

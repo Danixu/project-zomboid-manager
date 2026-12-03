@@ -1,0 +1,250 @@
+/* Server log viewer: fixed card, internal scroll, live tail, filters,
+ * follow mode, copy and load-more. */
+(function () {
+  var root = document.getElementById('logs-page');
+  var pre = document.getElementById('logs');
+  if (!root || !pre) return;
+
+  var ds = root.dataset;
+  var T = {
+    live: ds.i18nLive || 'Live',
+    paused: ds.i18nPaused || 'Paused',
+    offline: ds.i18nOffline || 'Offline',
+    pause: ds.i18nPause || 'Pause',
+    resume: ds.i18nResume || 'Resume',
+    copy: ds.i18nCopy || 'Copy',
+    copied: ds.i18nCopied || 'Copied',
+    noOutput: ds.i18nNoOutput || 'No log output yet.',
+    noMatches: ds.i18nNoMatches || 'No log output matches the filter.'
+  };
+
+  var feedUrl = ds.feedUrl;
+  var countEl = document.getElementById('logs-count');
+  var liveEl = document.getElementById('logs-live');
+  var liveLabel = document.getElementById('logs-live-label');
+  var emptyEl = document.getElementById('logs-empty');
+  var jumpBtn = document.getElementById('logs-jump');
+  var pauseBtn = document.getElementById('logs-pause');
+  var copyBtn = document.getElementById('logs-copy');
+  var refreshBtn = document.getElementById('logs-refresh');
+  var moreBtn = document.getElementById('logs-more');
+  var searchInput = document.getElementById('logs-search');
+  var levelSelect = document.getElementById('logs-level');
+  var wrapCheckbox = document.getElementById('logs-wrap');
+  var followCheckbox = document.getElementById('logs-follow');
+
+  var initialText = pre.textContent.replace(/\n$/, '');
+  var state = {
+    lines: initialText ? initialText.split('\n') : [],
+    total: Number(ds.total) || 0,
+    linesTarget: Number(ds.lines) || 300,
+    maxLines: Number(ds.maxLines) || 10000,
+    step: Number(ds.step) || 50,
+    nextLines: Number(ds.lines) || 300,
+    hasMore: ds.hasMore === '1',
+    live: true,
+    connected: true,
+    follow: true,
+    filter: '',
+    level: '',
+    lastKey: null
+  };
+
+  var LEVEL_PATTERNS = {
+    error: /(error|exception|fatal|failed|failure|stacktrace)/i,
+    warn: /(warn|warning)/i,
+    info: /(info|log\s*:)/i,
+    debug: /(debug|trace)/i
+  };
+
+  function isAtBottom() {
+    return (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 16;
+  }
+
+  function filterLines(lines) {
+    var query = state.filter.toLowerCase();
+    var levelPattern = state.level ? LEVEL_PATTERNS[state.level] : null;
+    return (lines || []).filter(function (line) {
+      if (query && line.toLowerCase().indexOf(query) === -1) return false;
+      if (levelPattern && !levelPattern.test(line)) return false;
+      return true;
+    });
+  }
+
+  function updateCount(visible) {
+    if (countEl) countEl.textContent = visible + ' / ' + state.total;
+  }
+
+  function updateJump() {
+    if (jumpBtn) jumpBtn.hidden = isAtBottom();
+  }
+
+  function render(reset) {
+    var oldTop = pre.scrollTop;
+    var oldHeight = pre.scrollHeight;
+    var visible = filterLines(state.lines);
+    pre.textContent = visible.join('\n');
+    updateCount(visible.length);
+    if (emptyEl) {
+      emptyEl.hidden = visible.length !== 0;
+      emptyEl.textContent = state.total ? T.noMatches : T.noOutput;
+    }
+    if (moreBtn) moreBtn.hidden = !state.hasMore;
+
+    if (state.follow) {
+      pre.scrollTop = pre.scrollHeight;
+    } else if (reset) {
+      pre.scrollTop = 0;
+    } else {
+      pre.scrollTop = oldTop + (pre.scrollHeight - oldHeight);
+    }
+    updateJump();
+  }
+
+  function setLiveBadge() {
+    if (liveEl) {
+      liveEl.className = 'badge ' + (!state.live ? 'warn' : (state.connected ? 'ok' : 'danger'));
+    }
+    if (liveLabel) {
+      liveLabel.textContent = !state.live ? T.paused : (state.connected ? T.live : T.offline);
+    }
+    if (pauseBtn) pauseBtn.textContent = state.live ? T.pause : T.resume;
+  }
+
+  async function loadFeed(force) {
+    if (!force && (!state.live || document.hidden)) return;
+    try {
+      var res = await fetch(feedUrl + '?lines=' + encodeURIComponent(state.linesTarget), {
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!res.ok) throw new Error('http ' + res.status);
+      var data = await res.json();
+      var lines = data.lines || [];
+      var key = String(data.total || 0) + '|' + lines.length + '|' +
+        (lines.length ? lines[lines.length - 1] : '');
+      state.connected = true;
+      state.total = Number(data.total) || 0;
+      state.hasMore = !!data.has_more;
+      if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+      if (key !== state.lastKey || force) {
+        state.lines = lines;
+        state.lastKey = key;
+        render(false);
+      }
+      setLiveBadge();
+    } catch (e) {
+      state.connected = false;
+      setLiveBadge();
+    }
+  }
+
+  pauseBtn.addEventListener('click', function () {
+    state.live = !state.live;
+    setLiveBadge();
+    if (state.live) loadFeed(true);
+  });
+
+  refreshBtn.addEventListener('click', function () {
+    loadFeed(true);
+  });
+
+  copyBtn.addEventListener('click', function () {
+    var text = filterLines(state.lines).join('\n');
+    var done = function () {
+      copyBtn.textContent = T.copied;
+      window.setTimeout(function () { copyBtn.textContent = T.copy; }, 1500);
+    };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+      ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        fallback();
+        done();
+      });
+    } else {
+      fallback();
+      done();
+    }
+  });
+
+  moreBtn.addEventListener('click', function () {
+    moreBtn.disabled = true;
+    state.linesTarget = Math.min(
+      state.maxLines,
+      Math.max(state.linesTarget + state.step, state.nextLines)
+    );
+    loadFeed(true).finally(function () { moreBtn.disabled = false; });
+  });
+
+  var searchTimer = null;
+  searchInput.addEventListener('input', function () {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(function () {
+      state.filter = searchInput.value.trim();
+      render(true);
+    }, 150);
+  });
+
+  levelSelect.addEventListener('change', function () {
+    state.level = levelSelect.value;
+    render(true);
+  });
+
+  wrapCheckbox.addEventListener('change', function () {
+    pre.classList.toggle('nowrap', !wrapCheckbox.checked);
+  });
+
+  followCheckbox.addEventListener('change', function () {
+    state.follow = followCheckbox.checked;
+    if (state.follow) {
+      pre.scrollTop = pre.scrollHeight;
+      updateJump();
+    }
+  });
+
+  jumpBtn.addEventListener('click', function () {
+    state.follow = true;
+    if (followCheckbox) followCheckbox.checked = true;
+    pre.scrollTop = pre.scrollHeight;
+    updateJump();
+  });
+
+  pre.addEventListener('scroll', function () {
+    var bottom = isAtBottom();
+    if (bottom) {
+      if (!state.follow) {
+        state.follow = true;
+        if (followCheckbox) followCheckbox.checked = true;
+      }
+    } else if (state.follow) {
+      state.follow = false;
+      if (followCheckbox) followCheckbox.checked = false;
+    }
+    updateJump();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) loadFeed(false);
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    event.preventDefault();
+    searchInput.focus();
+  });
+
+  if (wrapCheckbox) wrapCheckbox.checked = !pre.classList.contains('nowrap');
+  render(false);
+  setLiveBadge();
+  loadFeed(true);
+  window.setInterval(function () { loadFeed(false); }, 1000);
+})();

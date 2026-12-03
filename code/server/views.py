@@ -6,7 +6,7 @@ import re
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -91,8 +91,8 @@ def pz_restart(request):
 def pz_logs(request):
     """Show the tail of the PZ subprocess log (run/pz-server.log).
 
-    ``?lines=N`` -> show the last N lines (default 50). ``has_more`` + a
-    "load more" link let the user page back through older output.
+    ``?lines=N`` selects how many trailing lines to start with (default 50).
+    The page polls ``pz_logs_feed`` for live updates and can load more.
     """
     try:
         lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
@@ -109,9 +109,22 @@ def pz_logs(request):
         'has_more': total > lines,
         'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
         'step': pz_server.LOG_STEP,
+        'max_lines': pz_server.MAX_LOG_LINES,
         'log_path': str(pz_server.log_file()),
     }
     return render(request, 'server/logs.html', context)
+
+
+@login_required
+@permission_required('server.view_server_logs', raise_exception=True)
+def pz_logs_download(request):
+    """Download the raw PZ subprocess log as a file."""
+    path = pz_server.log_file()
+    if not path.is_file():
+        raise Http404('No log file yet.')
+    return FileResponse(
+        open(path, 'rb'), as_attachment=True, filename='pz-server.log',
+    )
 
 
 @login_required

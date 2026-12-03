@@ -1,5 +1,7 @@
 {% extends "server/base.html" %}
 {% load i18n %}
+{% load static %}
+{% load pz_icons %}
 
 {% block body_class %}page-logs{% endblock %}
 
@@ -7,65 +9,78 @@
 {% block topbar_title %}{% trans "Server Logs" %}{% endblock %}
 
 {% block topbar_extra %}
-  <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}?lines={{ lines }}">{% trans "Refresh" %}</a>
+  <a class="btn btn-ghost" href="{% url 'server:pz-logs-download' %}" title="{% trans 'Download the raw log file' %}">
+    {% trans "Download" %}
+  </a>
 {% endblock %}
 
 {% block content %}
-  <div class="card">
-  <h1>{% trans "Server Logs" %}</h1>
-  <p class="muted small">
-    {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
-    <code class="log-path" id="log-path">{{ log_path }}</code>.
-    <span id="logs-count">{% blocktrans with shown=shown total=total %}Showing the last {{ shown }} of {{ total }} line(s).{% endblocktrans %}</span>
-    <span class="badge ok" id="logs-live" title="{% trans 'Live' %}"><span class="dot"></span>{% trans "Live" %}</span>
-  </p>
+  <div class="card logs-card" id="logs-page"
+       data-feed-url="{% url 'server:pz-logs-feed' %}"
+       data-lines="{{ lines }}"
+       data-max-lines="{{ max_lines }}"
+       data-step="{{ step }}"
+       data-total="{{ total }}"
+       data-has-more="{% if has_more %}1{% else %}0{% endif %}"
+       data-i18n-live="{% trans 'Live' %}"
+       data-i18n-paused="{% trans 'Paused' %}"
+       data-i18n-offline="{% trans 'Offline' %}"
+       data-i18n-pause="{% trans 'Pause' %}"
+       data-i18n-resume="{% trans 'Resume' %}"
+       data-i18n-copy="{% trans 'Copy' %}"
+       data-i18n-copied="{% trans 'Copied' %}"
+       data-i18n-no-output="{% trans 'No log output yet.' %}"
+       data-i18n-no-matches="{% trans 'No log output matches the filter.' %}">
 
-  <pre id="logs" class="logs" aria-live="polite" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}{{ line }}
+    <header class="logs-head">
+      <div class="logs-title">
+        <h1><span class="card-title-ico" aria-hidden="true">{% icon 'logs' %}</span>{% trans "Server Logs" %}</h1>
+        <p class="muted small">
+          {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
+          <code class="log-path" id="log-path">{{ log_path }}</code>.
+        </p>
+      </div>
+      <div class="logs-status">
+        <span class="badge ok" id="logs-live" title="{% trans 'Live updates' %}">
+          <span class="dot"></span><span id="logs-live-label">{% trans "Live" %}</span>
+        </span>
+        <span class="badge" id="logs-count" title="{% trans 'Visible / total lines' %}">{{ shown }} / {{ total }}</span>
+      </div>
+    </header>
+
+    <div class="logs-toolbar" role="toolbar" aria-label="{% trans 'Log controls' %}">
+      <div class="logs-search">
+        <input type="search" id="logs-search" placeholder="{% trans 'Filter lines…' %}"
+               aria-label="{% trans 'Filter lines' %}" autocomplete="off">
+      </div>
+      <select id="logs-level" aria-label="{% trans 'Level' %}">
+        <option value="">{% trans "All levels" %}</option>
+        <option value="info">Info</option>
+        <option value="warn">Warning</option>
+        <option value="error">Error</option>
+        <option value="debug">Debug</option>
+      </select>
+      <label class="logs-check"><input type="checkbox" id="logs-wrap" checked> {% trans "Wrap" %}</label>
+      <label class="logs-check"><input type="checkbox" id="logs-follow" checked> {% trans "Follow" %}</label>
+      <button type="button" class="btn btn-ghost" id="logs-pause">{% trans "Pause" %}</button>
+      <button type="button" class="btn btn-ghost" id="logs-copy">{% trans "Copy" %}</button>
+      <button type="button" class="btn btn-ghost" id="logs-refresh">{% trans "Refresh" %}</button>
+      <button type="button" class="btn btn-ghost" id="logs-more" {% if not has_more %}hidden{% endif %}>
+        {% trans "Load more" %}
+      </button>
+    </div>
+
+    <div class="logs-viewport" id="logs-viewport">
+      <pre id="logs" class="logs" tabindex="0" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}{{ line }}
 {% endfor %}</pre>
+      <button type="button" class="btn btn-primary logs-jump" id="logs-jump" hidden>
+        {% trans "Jump to latest" %}
+      </button>
+    </div>
 
-  <noscript><p class="muted small">{% trans "No log output yet." %}</p></noscript>
-
-  <div class="card-actions">
-    {% if has_more %}
-      <a class="btn btn-primary" href="{% url 'server:pz-logs' %}?lines={{ next_lines }}">
-        {% blocktrans with n=step %}Load {{ n }} more{% endblocktrans %}
-      </a>
-    {% endif %}
-    <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}">{% trans "Back to start" %}</a>
+    <p class="muted small logs-empty" id="logs-empty" hidden>{% trans "No log output matches the filter." %}</p>
+    <noscript><p class="muted small">{% trans "Live updates need JavaScript." %}</p></noscript>
   </div>
-  </div>
-
-  {# Real-time updates: poll the JSON feed; safe (textContent, no innerHTML). #}
-  <script>
-    (function () {
-      var pre = document.getElementById('logs');
-      var countEl = document.getElementById('logs-count');
-      var liveEl = document.getElementById('logs-live');
-      var feedUrl = "{% url 'server:pz-logs-feed' %}";
-      var lines = {{ lines|default:50 }};
-      var POLL_MS = 1000;
-
-      async function refresh() {
-        if (document.hidden || !pre) return;
-        try {
-          var res = await fetch(feedUrl + '?lines=' + encodeURIComponent(lines), {
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-          });
-          if (!res.ok) return;
-          var data = await res.json();
-          var atBottom = (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 24;
-          pre.textContent = (data.lines || []).join('\n');
-          if (countEl) countEl.textContent = data.shown + ' / ' + data.total;
-          if (liveEl) { liveEl.classList.add('ok'); liveEl.classList.remove('danger'); }
-          if (atBottom) pre.scrollTop = pre.scrollHeight;
-        } catch (e) {
-          if (liveEl) { liveEl.classList.add('danger'); liveEl.classList.remove('ok'); }
-        }
-      }
-
-      refresh();
-      setInterval(refresh, POLL_MS);
-    })();
-  </script>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/logs.js' %}"></script>{% endblock %}

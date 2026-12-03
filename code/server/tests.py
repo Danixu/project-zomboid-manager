@@ -2017,3 +2017,57 @@ class WorkshopRemoveViewTests(TestCase):
                 reverse('server:workshop-remove'), {'id': '111'},
             )
         self.assertEqual(response.status_code, 409)
+
+
+class ServerLogsViewTests(TestCase):
+    def _user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_logs'))
+        return user
+
+    def test_logs_page_renders_toolbar(self):
+        self.client.force_login(self._user('logs1'))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'pz-server.log'
+            path.write_text('line one\nline two\n')
+            with mock.patch('server.pz_server.log_file', return_value=path):
+                response = self.client.get(reverse('server:pz-logs'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'logs.js')
+        self.assertContains(response, 'logs-toolbar')
+        self.assertContains(response, 'line one')
+        self.assertContains(response, 'line two')
+        self.assertContains(response, reverse('server:pz-logs-download'))
+
+    def test_logs_download(self):
+        self.client.force_login(self._user('logs2'))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'pz-server.log'
+            path.write_text('raw log content\n')
+            with mock.patch('server.pz_server.log_file', return_value=path):
+                response = self.client.get(reverse('server:pz-logs-download'))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                b''.join(response.streaming_content), b'raw log content\n',
+            )
+            self.assertIn('attachment', response['Content-Disposition'])
+            self.assertIn('pz-server.log', response['Content-Disposition'])
+
+    def test_logs_download_missing_file_is_404(self):
+        self.client.force_login(self._user('logs3'))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'missing.log'
+            with mock.patch('server.pz_server.log_file', return_value=path):
+                response = self.client.get(reverse('server:pz-logs-download'))
+        self.assertEqual(response.status_code, 404)
+
+    def test_logs_feed_returns_tail(self):
+        self.client.force_login(self._user('logs4'))
+        with mock.patch(
+            'server.pz_server.read_log_tail', return_value=(2, ['a', 'b']),
+        ):
+            response = self.client.get(reverse('server:pz-logs-feed'))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['lines'], ['a', 'b'])
+        self.assertEqual(data['total'], 2)

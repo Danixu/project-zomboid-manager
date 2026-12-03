@@ -54,8 +54,10 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   shipped by the local PZ install (`media/lua/shared/Translate/*`) and the
   locales generated in the image (`locale -a`), so every listed option works.
 - **Live Server Logs.** `pz-server.log` = PZ subprocess **stdout+stderr**,
-  **truncated on each start**; page `/logs/`, **real-time** (`/logs/feed/` +
-  `setInterval`), last **50** + **load more**, permission-gated.
+  **truncated on each start**; page `/logs/`, **real-time** (`/logs/feed/`),
+  last **300** + **load more**, permission-gated. Fixed-height card with an
+  **internal scroll**, live/pause, text/level filters, follow-tail, wrap,
+  copy, refresh and raw-file download.
 - **System performance card** (home page, `server.view_server_status`):
   **CPU / RAM / disk / network** with **last-hour sparklines**; live updates.
   **Works inside a container AND natively on Linux** — in containers it reads

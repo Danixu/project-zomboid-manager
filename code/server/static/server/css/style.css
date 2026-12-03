@@ -221,7 +221,7 @@ body::before {
 /* Forms */
 .field { margin-bottom: 1rem; }
 label { display: block; font-size: .85rem; color: var(--text-muted); margin-bottom: .35rem; font-weight: 600; }
-input[type="text"], input[type="password"], input[type="email"], input[type="number"], input:not([type]), select, textarea {
+input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="number"], input:not([type]), select, textarea {
   width: 100%; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--border-strong);
   border-radius: var(--radius); padding: .55rem .7rem; outline: none;
@@ -296,17 +296,63 @@ input::placeholder { color: var(--text-dim); }
   box-shadow: var(--shadow);
 }
 .log-line { display: block; }
+.logs:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .log-path { font-family: var(--mono); font-size: .8rem; background: var(--panel-2); padding: .1rem .35rem; border-radius: 4px; border: 1px solid var(--border); }
 
-/* Logs page: make the log box fill the available window space. */
+/* Logs page: fixed card + internal scroll (no page scrolling). */
+body.page-logs { overflow: hidden; }
+body.page-logs.app { height: 100vh; min-height: 0; }
+body.page-logs .main { min-height: 0; overflow: hidden; }
 body.page-logs .content {
   display: flex; flex-direction: column; flex: 1 1 auto;
   max-width: none; width: 100%; min-height: 0;
+  padding: 1rem 1.4rem 1rem;
 }
+body.page-logs .logs-card {
+  display: flex; flex-direction: column; flex: 1 1 auto;
+  min-height: 0; margin-bottom: 0;
+}
+.logs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.logs-head h1 { margin: 0; display: flex; align-items: center; gap: .45rem; }
+.logs-head h1 .card-title-ico { margin-right: 0; }
+.logs-title p { margin: .2rem 0 0; }
+.logs-status { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.logs-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin: .75rem 0; }
+.logs-toolbar .logs-search { flex: 1 1 16rem; min-width: 10rem; }
+.logs-toolbar .logs-search input { width: 100%; }
+.logs-toolbar select {
+  width: auto;
+  appearance: none;
+  padding-right: 1.9rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.logs-check { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-size: .82rem; font-weight: 500; color: var(--text-muted); }
+.logs-check input { width: auto; margin: 0; }
+.logs-viewport { position: relative; display: flex; flex: 1 1 auto; min-height: 0; }
 body.page-logs .logs {
-  flex: 1 1 auto; max-height: none; min-height: 8rem; overflow: auto; margin: 1rem 0;
+  flex: 1 1 auto; min-height: 0; max-height: none; margin: 0;
+  overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  box-shadow: none;
 }
-body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
+body.page-logs .logs.nowrap { white-space: pre; overflow-wrap: normal; }
+.logs-jump { position: absolute; right: 2rem; bottom: 1rem; z-index: 2; box-shadow: var(--shadow); }
+.logs-empty { margin: .5rem 0 0; }
+@media (max-width: 820px) {
+  body.page-logs { overflow: auto; }
+  body.page-logs.app { height: auto; min-height: 100vh; }
+  body.page-logs .main { overflow: visible; }
+  body.page-logs .content { min-height: 60vh; }
+}
+@media (max-height: 560px) {
+  /* Very short windows: allow the page to scroll so the toolbar is usable. */
+  body.page-logs { overflow: auto; }
+  body.page-logs.app { height: auto; min-height: 100vh; }
+  body.page-logs .content { min-height: 30rem; }
+}
 
 /* Server status block in the topbar (all screens) */
 .server-status {
@@ -627,11 +673,9 @@ body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid v
 .pz-users .table { border-collapse: collapse; }
 
 
-/* full-height logs/RCON inside a card */
-body.page-logs .card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-body.page-logs .logs { flex: 1 1 auto; }
+/* full-height RCON inside a card */
 body.page-rcon .card.rcon-wrap { flex: 1 1 auto; min-height: 0; }
-body.page-logs .card, body.page-rcon .card { width: 100%; max-width: none; }
+body.page-rcon .card { width: 100%; max-width: none; }
 
 
 /* Hybrid: tables full-width; SETTINGS pages -> narrower centered card + responsive */

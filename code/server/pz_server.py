@@ -79,7 +79,7 @@ PIDFILE_NAME = 'pz-server.pid'
 LOGFILE_NAME = 'pz-server.log'
 
 # PZ subprocess output -> run/pz-server.log (stdout+stderr); truncated on each start.
-DEFAULT_LOG_LINES = 50   # lines shown initially in the UI
+DEFAULT_LOG_LINES = 300  # lines shown initially in the UI
 LOG_STEP = 50            # how many more each "load more" adds
 DEFAULT_RETRIES = 5      # extra attempts after the first
 DEFAULT_RETRY_DELAY = 5.0  # seconds between attempts

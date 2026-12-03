@@ -28,9 +28,6 @@
         <span class="nav-ico" aria-hidden="true">{% icon 'home' %}</span> {% trans "Home" %}
       </a>
       {% if perms.server.change_server_config %}
-      <a class="nav-item {% if request.resolver_match.url_name == 'server-config' %}is-active{% endif %}" href="{% url 'server:server-config' %}">
-        <span class="nav-ico" aria-hidden="true">{% icon 'settings' %}</span> {% trans "Server settings" %}
-      </a>
       <a class="nav-item {% if request.resolver_match.url_name == 'workshop' %}is-active{% endif %}" href="{% url 'server:workshop' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'workshop' %}</span> {% trans "Workshop" %}
       </a>
@@ -47,6 +44,11 @@
         <span class="nav-ico" aria-hidden="true">{% icon 'users' %}</span> {% trans "PZ Users" %}
       </a>
       {% endif %}
+      {% if perms.server.change_server_config %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'server-config' %}is-active{% endif %}" href="{% url 'server:server-config' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'settings' %}</span> {% trans "Server settings" %}
+      </a>
+      {% endif %}
       {% if perms.server.view_server_logs %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-logs' %}is-active{% endif %}"
          href="{% url 'server:pz-logs' %}">
@@ -59,14 +61,14 @@
     {% if perms.auth.change_user %}
     <nav class="nav nav-section nav-section-app" aria-label="{% trans 'Application' %}">
       <span class="nav-heading">{% trans "Application" %}</span>
+      <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'user' %}</span> {% trans "Users & groups" %}
+      </a>
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'app-settings' %}is-active{% endif %}" href="{% url 'server:app-settings' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'tools' %}</span> {% trans "Application settings" %}
       </a>
       {% endif %}
-      <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
-        <span class="nav-ico" aria-hidden="true">{% icon 'user' %}</span> {% trans "Users & groups" %}
-      </a>
     </nav>
     {% endif %}
 

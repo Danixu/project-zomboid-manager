@@ -1217,3 +1217,72 @@ msgstr "Eliminado del perfil seleccionado."
 
 msgid "Downloaded and inspected."
 msgstr "Descargado e inspeccionado."
+
+msgid "Download"
+msgstr "Descargar"
+
+msgid "Download the raw log file"
+msgstr "Descargar el archivo de log sin procesar"
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Offline"
+msgstr "Sin conexión"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Resume"
+msgstr "Reanudar"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Live updates"
+msgstr "Actualización en vivo"
+
+msgid "Visible / total lines"
+msgstr "Líneas visibles / totales"
+
+msgid "Log controls"
+msgstr "Controles del log"
+
+msgid "Filter lines…"
+msgstr "Filtrar líneas…"
+
+msgid "Filter lines"
+msgstr "Filtrar líneas"
+
+msgid "Level"
+msgstr "Nivel"
+
+msgid "All levels"
+msgstr "Todos los niveles"
+
+msgid "Info"
+msgstr "Info"
+
+msgid "Warning"
+msgstr "Advertencia"
+
+msgid "Wrap"
+msgstr "Ajustar"
+
+msgid "Follow"
+msgstr "Seguir"
+
+msgid "Load more"
+msgstr "Cargar más"
+
+msgid "Jump to latest"
+msgstr "Ir al final"
+
+msgid "No log output matches the filter."
+msgstr "Ninguna línea del log coincide con el filtro."
+
+msgid "Live updates need JavaScript."
+msgstr "Las actualizaciones en vivo necesitan JavaScript."
