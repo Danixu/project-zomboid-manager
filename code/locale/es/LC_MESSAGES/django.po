@@ -1286,3 +1286,54 @@ msgstr "Ninguna línea del log coincide con el filtro."
 
 msgid "Live updates need JavaScript."
 msgstr "Las actualizaciones en vivo necesitan JavaScript."
+
+msgid "Dashboard"
+msgstr "Panel"
+
+msgid "Welcome back, <strong>%(username)s</strong>."
+msgstr "Bienvenido de nuevo, <strong>%(username)s</strong>."
+
+msgid "The selected profile is “%(selected)s” but the running server uses “%(active)s”. Restart it to apply the selection."
+msgstr "El perfil seleccionado es «%(selected)s» pero el servidor en marcha usa «%(active)s». Reinícialo para aplicar la selección."
+
+msgid "Uptime"
+msgstr "Tiempo activo"
+
+msgid "Players online"
+msgstr "Jugadores conectados"
+
+msgid "Server starting…"
+msgstr "Servidor iniciándose…"
+
+msgid "Server stopping…"
+msgstr "Servidor deteniéndose…"
+
+msgid "RCON is disabled."
+msgstr "RCON está desactivado."
+
+msgid "RCON authentication failed."
+msgstr "Falló la autenticación de RCON."
+
+msgid "RCON error."
+msgstr "Error de RCON."
+
+msgid "Updating…"
+msgstr "Actualizando…"
+
+msgid "No players connected."
+msgstr "No hay jugadores conectados."
+
+msgid "Server log"
+msgstr "Log del servidor"
+
+msgid "Last update"
+msgstr "Última actualización"
+
+msgid "Registered users"
+msgstr "Usuarios registrados"
+
+msgid "Workshop items"
+msgstr "Elementos del Workshop"
+
+msgid "Maps"
+msgstr "Mapas"

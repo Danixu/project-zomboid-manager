@@ -58,6 +58,10 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   last **300** + **load more**, permission-gated. Fixed-height card with an
   **internal scroll**, live/pause, text/level filters, follow-tail, wrap,
   copy, refresh and raw-file download.
+- **Home dashboard** `/` (login): live server **status/version/uptime**,
+  **players online** (RCON), **registered PZ users + bans**,
+  Workshop/mod/map counts, log size and quick links. Cards are
+  permission-filtered and refreshed from `/home/stats/`.
 - **System performance card** (home page, `server.view_server_status`):
   **CPU / RAM / disk / network** with **last-hour sparklines**; live updates.
   **Works inside a container AND natively on Linux** — in containers it reads

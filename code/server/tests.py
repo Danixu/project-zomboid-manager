@@ -2071,3 +2071,172 @@ class ServerLogsViewTests(TestCase):
         data = response.json()
         self.assertEqual(data['lines'], ['a', 'b'])
         self.assertEqual(data['total'], 2)
+
+
+# ---------------------------------------------------------------------------
+# Home dashboard
+# ---------------------------------------------------------------------------
+
+from . import dashboard  # noqa: E402
+
+
+class DashboardHelperTests(TestCase):
+    def test_parse_players_output(self):
+        self.assertEqual(
+            dashboard.parse_players_output(
+                'Players connected (2):\n- Alice\n- Bob\n'
+            ),
+            ['Alice', 'Bob'],
+        )
+        self.assertEqual(
+            dashboard.parse_players_output('Players connected (0):'), [],
+        )
+        self.assertEqual(
+            dashboard.parse_players_output('Players connected (1):\nAlice'),
+            ['Alice'],
+        )
+
+    def test_format_uptime(self):
+        self.assertEqual(dashboard._fmt_uptime(None), '')
+        self.assertEqual(dashboard._fmt_uptime(0), '0s')
+        self.assertEqual(dashboard._fmt_uptime(65), '1m 5s')
+        self.assertEqual(dashboard._fmt_uptime(3665), '1h 1m')
+        self.assertEqual(dashboard._fmt_uptime(90000), '1d 1h')
+
+    def test_format_bytes(self):
+        self.assertEqual(dashboard._fmt_bytes(0), '0 B')
+        self.assertEqual(dashboard._fmt_bytes(1024), '1.0 KB')
+        self.assertEqual(dashboard._fmt_bytes(1024 * 1024), '1.0 MB')
+
+
+class DashboardSnapshotTests(TestCase):
+    def _cfg(self):
+        from . import rcon_config
+        return rcon_config.RconConfig(
+            host='127.0.0.1', port=27015, password='secret', timeout=1.0,
+        )
+
+    def test_snapshot_with_players_and_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'pz.log'
+            log.write_text('x' * 1234)
+            with mock.patch.object(pz_users, 'selected_server_name', return_value='servertest'), \
+                 mock.patch.object(pz_users, 'active_server_name', return_value='servertest'), \
+                 mock.patch.object(pz_server, 'is_running', return_value=True), \
+                 mock.patch.object(pz_server, 'is_starting', return_value=False), \
+                 mock.patch.object(pz_server, 'is_stopping', return_value=False), \
+                 mock.patch.object(pz_server, 'process_uptime_seconds', return_value=3665), \
+                 mock.patch.object(pz_server, 'get_pz_version', return_value='42.1'), \
+                 mock.patch.object(pz_server, 'log_file', return_value=log), \
+                 mock.patch.object(pz_users, 'list_users', return_value=[]), \
+                 mock.patch.object(
+                     pz_users, 'list_bans', return_value={'entries': []},
+                 ), \
+                 mock.patch('server.pz_config.load', return_value={
+                     'WORKSHOP_IDS': '1;2', 'MOD_IDS': 'A;B;C;D',
+                 }), \
+                 mock.patch('server.pz_config.read_server_ini', return_value={
+                     'Map': 'A;B',
+                 }), \
+                 mock.patch(
+                     'server.rcon_config.resolve_rcon_config',
+                     return_value=self._cfg(),
+                 ), \
+                 mock.patch(
+                     'server.rcon.rcon_execute',
+                     return_value='Players connected (1):\n- Alice',
+                 ):
+                data = dashboard.snapshot()
+        self.assertEqual(data['status'], 'running')
+        self.assertEqual(data['uptime'], '1h 1m')
+        self.assertEqual(data['players']['count'], 1)
+        self.assertEqual(data['players']['names'], ['Alice'])
+        self.assertEqual(data['users'], 0)
+        self.assertEqual(data['bans'], 0)
+        self.assertEqual(data['workshop'], 2)
+        self.assertEqual(data['mods'], 4)
+        self.assertEqual(data['maps'], 2)
+        self.assertEqual(data['log']['size'], 1234)
+
+    def test_snapshot_without_status_permissions(self):
+        with mock.patch.object(pz_users, 'selected_server_name', return_value='servertest'), \
+             mock.patch.object(pz_users, 'active_server_name', return_value=None), \
+             mock.patch.object(pz_server, 'is_running', return_value=True):
+            data = dashboard.snapshot(
+                include_status=False, include_users=False, include_config=False,
+                query_rcon=False,
+            )
+        self.assertIsNone(data['status'])
+        self.assertIsNone(data['version'])
+        self.assertIsNone(data['users'])
+        self.assertIsNone(data['workshop'])
+        self.assertEqual(data['players']['count'], None)
+
+
+class HomeViewTests(TestCase):
+    def _user(self, name, perms=()):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        for codename in perms:
+            user.user_permissions.add(Permission.objects.get(codename=codename))
+        return user
+
+    def _fixture(self):
+        return {
+            'status': 'running', 'running': True, 'starting': False,
+            'stopping': False, 'version': '42.1', 'uptime': '1h 1m',
+            'uptime_seconds': 3665, 'server_name': 'servertest',
+            'selected_name': 'servertest', 'profile_mismatch': False,
+            'players': {'count': 1, 'names': ['Alice'], 'error': None},
+            'users': 3, 'bans': 1, 'workshop': 2, 'mods': 4, 'maps': 5,
+            'log': {'size': 1234, 'size_text': '1.2 KB', 'mtime': 1700000000},
+        }
+
+    def test_home_renders_dashboard_cards(self):
+        self.client.force_login(self._user(
+            'home1',
+            ['view_server_status', 'manage_pz_users', 'change_server_config'],
+        ))
+        with mock.patch('server.dashboard.snapshot', return_value=self._fixture()):
+            response = self.client.get(reverse('server:home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="home-dashboard"')
+        self.assertContains(response, 'id="home-players-count"')
+        self.assertContains(response, 'id="home-users-count"')
+        self.assertContains(response, 'id="home-workshop-count"')
+        self.assertContains(response, 'Alice')
+
+    def test_home_hides_cards_without_permissions(self):
+        self.client.force_login(self._user('home2'))
+        with mock.patch('server.dashboard.snapshot', return_value=self._fixture()) as snap:
+            response = self.client.get(reverse('server:home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="home-players-count"')
+        self.assertNotContains(response, 'id="home-users-count"')
+        self.assertNotContains(response, 'id="home-workshop-count"')
+        snap.assert_called_once_with(
+            include_status=False, include_users=False,
+            include_config=False, query_rcon=False,
+        )
+
+    def test_home_stats_returns_filtered_data(self):
+        self.client.force_login(self._user(
+            'home3', ['view_server_status', 'manage_pz_users', 'change_server_config'],
+        ))
+        with mock.patch('server.dashboard.snapshot', return_value=self._fixture()) as snap:
+            response = self.client.get(reverse('server:home-stats'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['players']['names'], ['Alice'])
+        snap.assert_called_once_with(
+            include_status=True, include_users=True,
+            include_config=True, query_rcon=True,
+        )
+
+    def test_home_stats_uses_user_permissions(self):
+        self.client.force_login(self._user('home4', ['view_server_status']))
+        with mock.patch('server.dashboard.snapshot', return_value=self._fixture()) as snap:
+            response = self.client.get(reverse('server:home-stats'))
+        self.assertEqual(response.status_code, 200)
+        snap.assert_called_once_with(
+            include_status=True, include_users=False,
+            include_config=False, query_rcon=True,
+        )

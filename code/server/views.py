@@ -24,11 +24,37 @@ logger = logging.getLogger(__name__)
 
 @login_required
 def home(request):
-    """Simple frontend landing page. Requires an authenticated Django user.
+    """Landing dashboard: server status, players, users, mods and metrics."""
+    from . import dashboard
 
-    PZ status for the header comes from the `pz_status` context processor.
-    """
-    return render(request, 'server/home.html')
+    can_status = request.user.has_perm('server.view_server_status')
+    can_users = request.user.has_perm('server.manage_pz_users')
+    can_config = request.user.has_perm('server.change_server_config')
+    data = dashboard.snapshot(
+        include_status=can_status,
+        include_users=can_users,
+        include_config=can_config,
+        query_rcon=False,
+    )
+    return render(request, 'server/home.html', {
+        'dashboard': data,
+        'can_status': can_status,
+        'can_users': can_users,
+        'can_config': can_config,
+    })
+
+
+@login_required
+def home_stats(request):
+    """Live JSON snapshot for the home dashboard (permission-filtered)."""
+    from . import dashboard
+
+    return JsonResponse(dashboard.snapshot(
+        include_status=request.user.has_perm('server.view_server_status'),
+        include_users=request.user.has_perm('server.manage_pz_users'),
+        include_config=request.user.has_perm('server.change_server_config'),
+        query_rcon=True,
+    ))
 
 
 # --- Project Zomboid process control -----------------------------------

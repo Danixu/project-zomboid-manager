@@ -17,6 +17,7 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     # Protected frontend.
     path('', views.home, name='home'),
+    path('home/stats/', views.home_stats, name='home-stats'),
     # --- User & group management (no Django admin) ----------------------
     path('users/', accounts_views.users, name='users'),
     path('users/create/', accounts_views.user_create, name='user-create'),

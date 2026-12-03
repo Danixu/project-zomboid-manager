@@ -1,16 +1,140 @@
 {% extends "server/base.html" %}
 {% load i18n %}
 {% load static %}
+{% load pz_icons %}
 
-{% block title %}{% trans "Home" %} · Project Zomboid Manager{% endblock %}
-{% block topbar_title %}{% trans "Home" %}{% endblock %}
+{% block title %}{% trans "Dashboard" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Dashboard" %}{% endblock %}
 
 {% block content %}
-  <h1>Project Zomboid Manager</h1>
-  <p class="muted">
-    {% blocktrans with username=request.user.username %}Dedicated-server management panel for Project Zomboid. Logged in as <strong>{{ username }}</strong>.{% endblocktrans %}
-  </p>
-  <p class="muted small">{% trans "Server status and controls are in the header." %}</p>
+  <section class="card home-hero">
+    <div class="home-hero-text">
+      <h1>{% trans "Dashboard" %}</h1>
+      <p class="muted">
+        {% blocktrans with username=request.user.username %}Welcome back, <strong>{{ username }}</strong>.{% endblocktrans %}
+        {% if dashboard.server_name %}
+          <span class="home-server-chip">{{ dashboard.server_name }}</span>
+        {% endif %}
+      </p>
+      {% if can_status and dashboard.profile_mismatch %}
+        <ul class="messages">
+          <li class="warning">
+            {% blocktrans with selected=dashboard.selected_name active=dashboard.server_name %}The selected profile is “{{ selected }}” but the running server uses “{{ active }}”. Restart it to apply the selection.{% endblocktrans %}
+          </li>
+        </ul>
+      {% endif %}
+    </div>
+    <div class="home-hero-actions">
+      {% if perms.server.change_server_config %}
+        <a class="btn btn-ghost" href="{% url 'server:server-config' %}">{% trans "Server settings" %}</a>
+      {% endif %}
+      {% if perms.server.view_server_logs %}
+        <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}">{% trans "Server Logs" %}</a>
+      {% endif %}
+      {% if perms.server.use_rcon %}
+        <a class="btn btn-ghost" href="{% url 'server:rcon' %}">{% trans "RCON Console" %}</a>
+      {% endif %}
+      {% if perms.server.change_server_config %}
+        <a class="btn btn-ghost" href="{% url 'server:workshop' %}">{% trans "Workshop" %}</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="home-grid" id="home-dashboard"
+       data-stats-url="{% url 'server:home-stats' %}"
+       data-i18n-running="{% trans 'Running' %}"
+       data-i18n-stopped="{% trans 'Stopped' %}"
+       data-i18n-starting="{% trans 'Starting' %}"
+       data-i18n-stopping="{% trans 'Stopping' %}"
+       data-i18n-offline="{% trans 'Server stopped.' %}"
+       data-i18n-pending="{% trans 'Updating…' %}"
+       data-i18n-no-players="{% trans 'No players connected.' %}"
+       data-i18n-rcon-disabled="{% trans 'RCON is disabled.' %}"
+       data-i18n-rcon-error="{% trans 'RCON error.' %}"
+       data-i18n-auth-error="{% trans 'RCON authentication failed.' %}">
+
+    {% if can_status %}
+      <article class="card home-stat">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'server' %}</span> {% trans "Server" %}</span>
+          <span class="badge {% if dashboard.status == 'running' %}ok{% elif dashboard.status == 'starting' or dashboard.status == 'stopping' %}warn{% else %}danger{% endif %}" id="home-status-badge">
+            <span class="dot"></span><span id="home-status-label">{% if dashboard.status == 'running' %}{% trans "Running" %}{% elif dashboard.status == 'starting' %}{% trans "Starting" %}{% elif dashboard.status == 'stopping' %}{% trans "Stopping" %}{% else %}{% trans "Stopped" %}{% endif %}</span>
+          </span>
+        </div>
+        <div class="home-stat-value" id="home-server-name">{{ dashboard.server_name|default:"—" }}</div>
+        <div class="home-stat-sub">
+          <span>v<span id="home-version">{{ dashboard.version|default:"—" }}</span></span>
+          <span>·</span>
+          <span>{% trans "Uptime" %}: <span id="home-uptime">{{ dashboard.uptime|default:"—" }}</span></span>
+        </div>
+      </article>
+
+      <article class="card home-stat">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'users' %}</span> {% trans "Players online" %}</span>
+        </div>
+        <div class="home-stat-value" id="home-players-count">{{ dashboard.players.count|default_if_none:"—" }}</div>
+        <div class="home-stat-sub" id="home-players-note">
+          {% if dashboard.players.error == 'offline' %}{% trans "Server stopped." %}
+          {% elif dashboard.players.error == 'starting' %}{% trans "Server starting…" %}
+          {% elif dashboard.players.error == 'stopping' %}{% trans "Server stopping…" %}
+          {% elif dashboard.players.error == 'disabled' %}{% trans "RCON is disabled." %}
+          {% elif dashboard.players.error == 'auth' %}{% trans "RCON authentication failed." %}
+          {% elif dashboard.players.error == 'rcon' %}{% trans "RCON error." %}
+          {% elif dashboard.players.error == 'pending' %}{% trans "Updating…" %}
+          {% elif dashboard.players.count == 0 %}{% trans "No players connected." %}
+          {% endif %}
+        </div>
+        <ul class="home-player-list" id="home-players-list">
+          {% for name in dashboard.players.names|slice:":8" %}<li>{{ name }}</li>{% endfor %}
+        </ul>
+      </article>
+
+      <a class="card home-stat home-stat-link" href="{% url 'server:pz-logs' %}">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'logs' %}</span> {% trans "Server log" %}</span>
+        </div>
+        <div class="home-stat-value small" id="home-log-size">{{ dashboard.log.size_text|default:"—" }}</div>
+        <div class="home-stat-sub">{% trans "Last update" %}: <span id="home-log-updated">—</span></div>
+      </a>
+    {% endif %}
+
+    {% if can_users %}
+      <a class="card home-stat home-stat-link" href="{% url 'server:pz-users' %}">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'users' %}</span> {% trans "Registered users" %}</span>
+        </div>
+        <div class="home-stat-value" id="home-users-count">{{ dashboard.users|default_if_none:"—" }}</div>
+        <div class="home-stat-sub">{% trans "Bans" %}: <span id="home-bans-count">{{ dashboard.bans|default_if_none:"—" }}</span></div>
+      </a>
+    {% endif %}
+
+    {% if can_config %}
+      <a class="card home-stat home-stat-link" href="{% url 'server:workshop' %}">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'workshop' %}</span> {% trans "Workshop items" %}</span>
+        </div>
+        <div class="home-stat-value" id="home-workshop-count">{{ dashboard.workshop|default_if_none:"—" }}</div>
+        <div class="home-stat-sub">WorkshopItems</div>
+      </a>
+
+      <a class="card home-stat home-stat-link" href="{% url 'server:server-config' %}">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'tools' %}</span> {% trans "Mods" %}</span>
+        </div>
+        <div class="home-stat-value" id="home-mods-count">{{ dashboard.mods|default_if_none:"—" }}</div>
+        <div class="home-stat-sub">Mods</div>
+      </a>
+
+      <a class="card home-stat home-stat-link" href="{% url 'server:server-config' %}">
+        <div class="home-stat-head">
+          <span class="home-stat-label"><span class="home-stat-ico">{% icon 'map' %}</span> {% trans "Maps" %}</span>
+        </div>
+        <div class="home-stat-value" id="home-maps-count">{{ dashboard.maps|default_if_none:"—" }}</div>
+        <div class="home-stat-sub">Map</div>
+      </a>
+    {% endif %}
+  </div>
 
   {% if perms.server.view_server_status %}
     {% include "server/_system_metrics.html" %}
@@ -18,6 +142,9 @@
 {% endblock %}
 
 {% block extra_js %}
+  {% if can_status or can_users or can_config %}
+    <script src="{% static 'server/js/home.js' %}"></script>
+  {% endif %}
   {% if perms.server.view_server_status %}
     <script src="{% static 'server/js/system_metrics.js' %}"></script>
   {% endif %}

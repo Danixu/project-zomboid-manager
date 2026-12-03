@@ -918,6 +918,30 @@ def active_server_name() -> str | None:
     return name or None
 
 
+def process_uptime_seconds() -> int | None:
+    """Seconds since the running PZ process started, or None if unknown."""
+    pid = _current_pid()
+    if pid is None:
+        return None
+    start_ticks = _proc_starttime(pid)
+    if not start_ticks:
+        return None
+    try:
+        boot_time = None
+        with open('/proc/stat', encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                if line.startswith('btime '):
+                    boot_time = int(line.split()[1])
+                    break
+        if boot_time is None:
+            return None
+        hz = os.sysconf('SC_CLK_TCK')
+        started = boot_time + int(start_ticks) / hz
+        return max(0, int(time.time() - started))
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+
 def is_running() -> bool:
     """Whether a PZ server process we started is currently alive.
 

@@ -8,12 +8,6 @@
 {% block title %}{% trans "Server Logs" %} · Project Zomboid Manager{% endblock %}
 {% block topbar_title %}{% trans "Server Logs" %}{% endblock %}
 
-{% block topbar_extra %}
-  <a class="btn btn-ghost" href="{% url 'server:pz-logs-download' %}" title="{% trans 'Download the raw log file' %}">
-    {% trans "Download" %}
-  </a>
-{% endblock %}
-
 {% block content %}
   <div class="card logs-card" id="logs-page"
        data-feed-url="{% url 'server:pz-logs-feed' %}"
@@ -65,6 +59,8 @@
       <button type="button" class="btn btn-ghost" id="logs-pause">{% trans "Pause" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-copy">{% trans "Copy" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-refresh">{% trans "Refresh" %}</button>
+      <a class="btn btn-ghost" id="logs-download" href="{% url 'server:pz-logs-download' %}"
+         title="{% trans 'Download the raw log file' %}">{% trans "Download" %}</a>
       <button type="button" class="btn btn-ghost" id="logs-more" {% if not has_more %}hidden{% endif %}>
         {% trans "Load more" %}
       </button>
