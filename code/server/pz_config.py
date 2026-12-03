@@ -128,7 +128,7 @@ SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
   [{'name': 'LANG',
     'label': 'Language',
     'kind': 'locale',
-    'help': 'Server language. Only locales generated in this image/container can be used.'}]),
+    'help': 'Server language. Lists the languages supported by Project Zomboid whose locale is generated in this image/container.'}]),
  ('Other settings',
   [{'name': 'STEAMVAC',
     'label': 'Steam VAC',
@@ -287,16 +287,29 @@ def env() -> dict[str, str]:
     return {k: v for k, v in data.items() if v != ''}
 
 
-def cli_args() -> list[str]:
-    """CLI args appended to the PZ launcher.
+def jvm_args(servername: str | None = None) -> list[str]:
+    """JVM arguments; they MUST appear before the ``--`` separator.
 
-    Best path is env + danixu86 `entry.sh`; but the image's real
-    `start-server.sh` execs `ProjectZomboid64 "$@"` and does NOT read these
-    envs, so we ALSO emit the matching CLI args for those keys. This makes
-    the settings work with a plain `start-server.sh`, an `entry.sh`, or a
-    custom wrapper (extra args are harmless duplicates where env is used).
+    Mirrors the JVM section of the base image's entry.sh: memory and
+    ``-Dsoftreset``.
     """
-    data = load()
+    data = load(servername)
+    args: list[str] = []
+    xms, xmx = data.get('MIN_MEMORY'), data.get('MAX_MEMORY')
+    if xms and xmx:
+        args.extend([f'-Xms{xms}', f'-Xmx{xmx}'])
+    elif xmx:
+        args.append(f'-Xmx{xmx}')
+    elif xms:
+        args.append(f'-Xms{xms}')
+    if data.get('SOFTRESET', '').lower() in ('1', 'true'):
+        args.append('-Dsoftreset')
+    return args
+
+
+def game_args(servername: str | None = None) -> list[str]:
+    """Game/server arguments; they MUST appear after the ``--`` separator."""
+    data = load(servername)
     args: list[str] = []
     # command-line-capable keys (ProjectZomboid64 / PZ dedicated server)
     def add(flag, key):
@@ -323,17 +336,17 @@ def cli_args() -> list[str]:
     flag('-nosteam', 'NOSTEAM')
     flag('-coop', 'COOP')
     flag('-debug', 'DEBUG')
-    flag('-Dsoftreset', 'SOFTRESET')
-    # memory -> -Xms (MIN_MEMORY) + -Xmx (MAX_MEMORY); also mirrored in env
-    # for `entry.sh`. Keep them equal if you prefer no heap-resize stutter.
-    xms, xmx = data.get('MIN_MEMORY'), data.get('MAX_MEMORY')
-    if xms and xmx:
-        args.extend([f'-Xms{xms}', f'-Xmx{xmx}'])
-    elif xmx:
-        args.append(f'-Xmx{xmx}')
-    elif xms:
-        args.append(f'-Xms{xms}')
     return args
+
+
+def cli_args(servername: str | None = None, extra: list[str] | None = None) -> list[str]:
+    """Full PZ argv: JVM args, ``--``, extra game args, configured game args.
+
+    ``extra`` is typically ``PZ_SERVER_ARGS``; it is treated as game arguments
+    (after ``--``). The separator is critical: everything before it is parsed
+    by the JVM, everything after it by Project Zomboid.
+    """
+    return jvm_args(servername) + ['--'] + list(extra or []) + game_args(servername)
 
 
 
@@ -988,6 +1001,75 @@ def list_locales() -> list[str]:
                 name = name[:-5] + '.UTF-8'
             locales.add(name)
     return sorted(locales)
+
+
+# PZ language code (media/lua/shared/Translate/<CODE>) -> (POSIX locale, label).
+# Only languages PZ actually ships are offered, and only when the locale is
+# generated in the image (glibc silently ignores missing locales).
+PZ_LANGUAGES: dict[str, tuple[str, str]] = {
+    'AR': ('ar_SA.UTF-8', 'العربية'),
+    'CA': ('ca_ES.UTF-8', 'Català'),
+    'CH': ('zh_TW.UTF-8', '中文（繁體）'),
+    'CN': ('zh_CN.UTF-8', '中文（简体）'),
+    'CS': ('cs_CZ.UTF-8', 'Čeština'),
+    'DA': ('da_DK.UTF-8', 'Dansk'),
+    'DE': ('de_DE.UTF-8', 'Deutsch'),
+    'EN': ('en_US.UTF-8', 'English'),
+    'ES': ('es_ES.UTF-8', 'Español'),
+    'ES_CL': ('es_CL.UTF-8', 'Español (Chile)'),
+    'ES_MX': ('es_MX.UTF-8', 'Español (México)'),
+    'FI': ('fi_FI.UTF-8', 'Suomi'),
+    'FR': ('fr_FR.UTF-8', 'Français'),
+    'HU': ('hu_HU.UTF-8', 'Magyar'),
+    'ID': ('id_ID.UTF-8', 'Bahasa Indonesia'),
+    'IT': ('it_IT.UTF-8', 'Italiano'),
+    'JP': ('ja_JP.UTF-8', '日本語'),
+    'KO': ('ko_KR.UTF-8', '한국어'),
+    'NL': ('nl_NL.UTF-8', 'Nederlands'),
+    'NO': ('nb_NO.UTF-8', 'Norsk'),
+    'PL': ('pl_PL.UTF-8', 'Polski'),
+    'PT': ('pt_PT.UTF-8', 'Português'),
+    'PTBR': ('pt_BR.UTF-8', 'Português (Brasil)'),
+    'RO': ('ro_RO.UTF-8', 'Română'),
+    'RU': ('ru_RU.UTF-8', 'Русский'),
+    'TH': ('th_TH.UTF-8', 'ไทย'),
+    'TR': ('tr_TR.UTF-8', 'Türkçe'),
+    'UA': ('uk_UA.UTF-8', 'Українська'),
+}
+
+
+def list_pz_languages() -> list[str]:
+    """Language codes shipped by the local PZ install (Translate/*)."""
+    install = server_install_dir()
+    if install is None:
+        return []
+    base = install / 'media' / 'lua' / 'shared' / 'Translate'
+    try:
+        return sorted(p.name for p in base.iterdir() if p.is_dir())
+    except OSError:
+        return []
+
+
+def list_locale_options() -> list[dict[str, str]]:
+    """PZ languages whose locale is generated in this image.
+
+    Returns ``[{'value': <locale>, 'label': <native name>, 'code': <PZ>}]``.
+    This is the intersection of PZ's ``Translate`` directories and
+    ``locale -a``, so the dropdown only offers combinations that will work.
+    """
+    generated = set(list_locales())
+    shipped = set(list_pz_languages())
+    options: list[dict[str, str]] = []
+    for code, (locale, label) in PZ_LANGUAGES.items():
+        if shipped and code not in shipped:
+            continue
+        if locale not in generated:
+            continue
+        options.append({'value': locale, 'label': label, 'code': code})
+    # Safety net: never offer an empty dropdown when English is available.
+    if not options and 'en_US.UTF-8' in generated:
+        options.append({'value': 'en_US.UTF-8', 'label': 'English', 'code': 'EN'})
+    return sorted(options, key=lambda item: item['label'].lower())
 
 
 # --- App-level (NOT per-server-profile) persisted settings -----------------

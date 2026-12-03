@@ -418,10 +418,8 @@ UsePhysicsHitReaction=false
 ChatMessageCharacterLimit=200
 
 # Min: 1 Max: 30 Default: 3
-ChatMessageSlowModeTime=3root@e96574839cf8:/root/Zomboid/Server# vim servertest.ini 
-root@e96574839cf8:/root/Zomboid/Server# cat servertest
-cat: servertest: No such file or directory
-root@e96574839cf8:/root/Zomboid/Server# cat servertest.ini 
+ChatMessageSlowModeTime=3
+
 # Players can hurt and kill other players
 PVP=true
 

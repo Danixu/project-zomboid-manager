@@ -689,6 +689,21 @@ class ServerConfigSelectionTests(TestCase):
         self.assertContains(res, 'mods_lock.js')
         self.assertContains(res, 'cfg-locked-hint')
 
+    def test_server_config_shows_launch_command_and_pz_languages(self):
+        self.client.force_login(self._perm_user('cfg4'))
+        options = [{'value': 'en_US.UTF-8', 'label': 'English', 'code': 'EN'}]
+        with mock.patch('server.pz_config.read_server_ini', return_value={}), \
+             mock.patch('server.pz_config.list_locale_options', return_value=options), \
+             mock.patch(
+                 'server.pz_server.launch_command',
+                 return_value='/pz/start-server.sh -Xmx1g -- -port 16261',
+             ):
+            res = self.client.get(reverse('server:server-config'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'cfg-command')
+        self.assertContains(res, '/pz/start-server.sh -Xmx1g -- -port 16261')
+        self.assertContains(res, 'English (en_US.UTF-8)')
+
 
 class ServerPresetApplicationTests(TestCase):
     """`apply_server_preset()` mirrors entry.sh's Sandbox preset copy (in Python)."""
@@ -1242,6 +1257,234 @@ class PzUsersViewTests(TestCase):
 # ---------------------------------------------------------------------------
 # Graceful shutdown (quit on the PZ console, then wait before SIGKILL)
 # ---------------------------------------------------------------------------
+
+
+class PzRunAsUserTests(TestCase):
+    """PZ is launched with the configured unprivileged user (default steam)."""
+
+    def _entry(self, uid=1000, gid=1000):
+        from types import SimpleNamespace
+        return SimpleNamespace(
+            pw_uid=uid, pw_gid=gid, pw_name='steam', pw_dir='/home/steam',
+        )
+
+    def test_resolve_none_when_not_root(self):
+        with mock.patch.object(pz_server.os, 'geteuid', return_value=1000):
+            self.assertIsNone(pz_server._resolve_pz_user())
+
+    def test_resolve_none_when_disabled(self):
+        with mock.patch.object(pz_server.os, 'geteuid', return_value=0), \
+             mock.patch.object(pz_server, '_setting', return_value='root'):
+            self.assertIsNone(pz_server._resolve_pz_user())
+
+    def test_resolve_returns_passwd_entry(self):
+        entry = self._entry()
+        with mock.patch.object(pz_server.os, 'geteuid', return_value=0), \
+             mock.patch.object(pz_server, '_setting', return_value='steam'), \
+             mock.patch('pwd.getpwnam', return_value=entry):
+            self.assertIs(pz_server._resolve_pz_user(), entry)
+
+    def test_resolve_none_for_unknown_user(self):
+        with mock.patch.object(pz_server.os, 'geteuid', return_value=0), \
+             mock.patch.object(pz_server, '_setting', return_value='ghost'), \
+             mock.patch('pwd.getpwnam', side_effect=KeyError):
+            self.assertIsNone(pz_server._resolve_pz_user())
+
+    def test_launch_passes_user_and_group(self):
+        entry = self._entry()
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'pz.log'
+            with mock.patch.object(pz_server.subprocess, 'Popen') as popen, \
+                 mock.patch.object(pz_server, '_open_console_fifo', return_value=None):
+                pz_server._launch_once(
+                    Path('/bin/true'), [], Path(tmp), {}, log, run_as=entry,
+                )
+        kwargs = popen.call_args.kwargs
+        self.assertEqual(kwargs['user'], 1000)
+        self.assertEqual(kwargs['group'], 1000)
+        self.assertEqual(kwargs['extra_groups'], [])
+
+    def test_launch_without_run_as_keeps_current_user(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'pz.log'
+            with mock.patch.object(pz_server.subprocess, 'Popen') as popen, \
+                 mock.patch.object(pz_server, '_open_console_fifo', return_value=None):
+                pz_server._launch_once(Path('/bin/true'), [], Path(tmp), {}, log)
+        kwargs = popen.call_args.kwargs
+        self.assertNotIn('user', kwargs)
+        self.assertNotIn('group', kwargs)
+
+    def test_prepare_permissions_chowns_cache_and_workshop(self):
+        entry = self._entry()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cache = base / 'Zomboid'
+            cache.mkdir()
+            (cache / 'Server').mkdir()
+            install = base / 'install'
+            workshop = install / 'steamapps' / 'workshop'
+            workshop.mkdir(parents=True)
+            with mock.patch.object(pz_server.os, 'geteuid', return_value=0), \
+                 mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_config.server_install_dir', return_value=install), \
+                 mock.patch.object(pz_server.os, 'lchown') as lchown, \
+                 mock.patch.object(pz_server.os, 'chmod') as chmod:
+                pz_server._prepare_runtime_permissions(entry)
+        chowned = {call.args[0] for call in lchown.call_args_list}
+        self.assertIn(str(cache), chowned)
+        self.assertIn(str(cache / 'Server'), chowned)
+        self.assertIn(str(workshop), chowned)
+        chmod.assert_any_call(cache, 0o755)
+
+    def test_prepare_permissions_skips_when_not_root(self):
+        entry = self._entry()
+        with mock.patch.object(pz_server.os, 'geteuid', return_value=1000), \
+             mock.patch.object(pz_server, '_chown_tree') as chown_tree:
+            pz_server._prepare_runtime_permissions(entry)
+        chown_tree.assert_not_called()
+
+    def test_start_attempts_passes_run_as_to_launcher(self):
+        entry = self._entry()
+        child = mock.Mock(pid=4242)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            binary = base / 'start-server.sh'
+            binary.write_text('')
+            run_dir = base / 'run'
+            run_dir.mkdir()
+            with mock.patch.object(pz_server, 'process', None), \
+                 mock.patch.object(pz_server, '_cancel_start', mock.Mock(is_set=lambda: False)), \
+                 mock.patch.object(pz_server, '_config_args', return_value=[]), \
+                 mock.patch.object(pz_server, '_config_env', return_value={}), \
+                 mock.patch.object(pz_server, '_ensure_server_ini'), \
+                 mock.patch.object(pz_server, '_apply_pre_start_actions'), \
+                 mock.patch('server.pz_config.apply_server_preset', return_value=True), \
+                 mock.patch('server.pz_config.install_mod_maps', return_value={}), \
+                 mock.patch.object(pz_server, '_resolve_pz_user', return_value=entry), \
+                 mock.patch.object(pz_server, '_prepare_runtime_permissions') as prep, \
+                 mock.patch.object(pz_server, '_process_survives', return_value=True), \
+                 mock.patch.object(pz_server, '_write_pidfile'), \
+                 mock.patch('server.pz_config.disarm_server_preset'), \
+                 mock.patch.object(pz_server, '_launch_once', return_value=child) as launch:
+                result = pz_server._start_attempts(
+                    binary=binary, pidfile=run_dir / 'pz.pid', run_dir=run_dir,
+                    max_retries=0, delay=0,
+                )
+                log_text = (run_dir / pz_server.LOGFILE_NAME).read_text(encoding='utf-8')
+        self.assertIs(result, child)
+        prep.assert_called_once_with(entry)
+        self.assertIs(launch.call_args.kwargs['run_as'], entry)
+        self.assertIn('[manager] Launching:', log_text)
+
+
+class PzCommandLineTests(TestCase):
+    """JVM/game argument separation and safe command display."""
+
+    def _data(self, **overrides):
+        data = {
+            'MIN_MEMORY': '1g', 'MAX_MEMORY': '2g', 'SOFTRESET': '1',
+            'PORT': '16261', 'SERVERNAME': 'servertest',
+            'ADMINUSERNAME': 'admin', 'ADMINPASSWORD': 'secret',
+            'MODFOLDERS': 'workshop,steam,mods',
+            'STEAMPORT1': '8766', 'STEAMPORT2': '8767', 'IP': '0.0.0.0',
+            'STEAMVAC': '1', 'NOSTEAM': '1', 'COOP': '1', 'DEBUG': '1',
+        }
+        data.update(overrides)
+        return data
+
+    def _args(self, extra=None, data=None):
+        from . import pz_config
+        data = data or self._data()
+        with mock.patch.object(pz_config, 'load', return_value=data), \
+             mock.patch.object(pz_config, 'app_setting', return_value='/tmp/Zomboid'):
+            return pz_config.cli_args(extra=extra)
+
+    def test_separator_splits_jvm_and_game_args(self):
+        args = self._args(extra=['-custom'])
+        self.assertEqual(args.count('--'), 1)
+        split = args.index('--')
+        jvm, game = args[:split], args[split + 1:]
+        self.assertIn('-Xms1g', jvm)
+        self.assertIn('-Xmx2g', jvm)
+        self.assertIn('-Dsoftreset', jvm)
+        self.assertIn('-custom', game)
+        self.assertIn('-port', game)
+        self.assertNotIn('-port', jvm)
+        self.assertNotIn('-Xms1g', game)
+        self.assertNotIn('-Dsoftreset', game)
+
+    def test_memory_and_softreset_appear_once(self):
+        args = self._args()
+        self.assertEqual(args.count('-Xms1g'), 1)
+        self.assertEqual(args.count('-Xmx2g'), 1)
+        self.assertEqual(args.count('-Dsoftreset'), 1)
+
+    def test_softreset_disabled_emits_no_jvm_flag(self):
+        args = self._args(data=self._data(SOFTRESET='0'))
+        self.assertNotIn('-Dsoftreset', args)
+
+    def test_format_command_redacts_admin_password(self):
+        cmd = [
+            '/pz/start-server.sh', '-adminusername', 'admin',
+            '-adminpassword', 'secret', '--', '-port', '16261',
+        ]
+        text = pz_server.format_command(cmd)
+        self.assertNotIn('secret', text)
+        self.assertIn('-adminpassword', text)
+        self.assertIn('***', text)
+        self.assertIn('secret', pz_server.format_command(cmd, redact=False))
+
+    def test_launch_command_shows_binary_and_hides_password(self):
+        with mock.patch.object(pz_server, 'find_binary', return_value=Path('/pz/start-server.sh')), \
+             mock.patch.object(pz_server, '_setting', return_value=''), \
+             mock.patch.object(
+                 pz_server, '_config_args',
+                 return_value=['-Xmx1g', '--', '-adminpassword', 'secret'],
+             ):
+            text = pz_server.launch_command()
+        self.assertIn('/pz/start-server.sh', text)
+        self.assertIn('--', text)
+        self.assertNotIn('secret', text)
+
+
+class PzLocaleOptionsTests(TestCase):
+    """LANG options are PZ languages whose locale exists in the image."""
+
+    def test_intersection_of_pz_languages_and_generated_locales(self):
+        from . import pz_config
+        with mock.patch.object(pz_config, 'list_locales',
+                               return_value=['en_US.UTF-8', 'es_ES.UTF-8']), \
+             mock.patch.object(pz_config, 'list_pz_languages',
+                               return_value=['EN', 'ES', 'DE']):
+            options = pz_config.list_locale_options()
+        self.assertEqual([o['code'] for o in options], ['EN', 'ES'])
+        self.assertEqual([o['value'] for o in options],
+                         ['en_US.UTF-8', 'es_ES.UTF-8'])
+        self.assertEqual([o['label'] for o in options], ['English', 'Español'])
+
+    def test_generated_locale_not_shipped_by_pz_is_omitted(self):
+        from . import pz_config
+        with mock.patch.object(pz_config, 'list_locales',
+                               return_value=['en_US.UTF-8', 'fr_FR.UTF-8']), \
+             mock.patch.object(pz_config, 'list_pz_languages', return_value=['EN']):
+            options = pz_config.list_locale_options()
+        self.assertEqual([o['value'] for o in options], ['en_US.UTF-8'])
+
+    def test_falls_back_to_english_when_language_scan_is_empty(self):
+        from . import pz_config
+        with mock.patch.object(pz_config, 'list_locales', return_value=['en_US.UTF-8']), \
+             mock.patch.object(pz_config, 'list_pz_languages', return_value=[]):
+            options = pz_config.list_locale_options()
+        self.assertEqual([o['value'] for o in options], ['en_US.UTF-8'])
+
+    def test_list_pz_languages_scans_translate_dirs(self):
+        from . import pz_config
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'media' / 'lua' / 'shared' / 'Translate'
+            (base / 'EN').mkdir(parents=True)
+            (base / 'ES').mkdir()
+            with mock.patch('server.pz_config.server_install_dir', return_value=Path(tmp)):
+                self.assertEqual(pz_config.list_pz_languages(), ['EN', 'ES'])
 
 
 class PzServerGracefulStopTests(TestCase):

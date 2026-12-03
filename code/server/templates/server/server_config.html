@@ -59,9 +59,9 @@
                 {% if f.name == 'LANG' %}
                   <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
                     {% for loc in available_locales %}
-                      <option value="{{ loc }}" {% if cfg|get_item:'LANG' == loc %}selected{% endif %}>{{ loc }}</option>
+                      <option value="{{ loc.value }}" {% if cfg|get_item:'LANG' == loc.value %}selected{% endif %}>{{ loc.label }} ({{ loc.value }})</option>
                     {% endfor %}
-                    {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locales %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}{% endif %}{% endwith %}
+                    {% with cur=cfg|get_item:'LANG' %}{% if cur %}{% if cur not in available_locale_values %}<option value="{{ cur }}" selected>{{ cur }} ({% trans "not available in this image" %})</option>{% endif %}{% endif %}{% endwith %}
                   </select></span>
                 {% elif f.name == 'PUBLICDESCRIPTION' %}
                   <textarea class="cfg-textarea" name="{{ f.name }}" rows="1" title="{% trans f.help %}">{{ cfg|get_item:f.name }}</textarea>
@@ -118,6 +118,11 @@
         {% endfor %}
       </fieldset>
     {% endfor %}
+    <details class="cfg-command">
+      <summary>{% trans "Command to be executed" %}</summary>
+      <pre><code>{{ launch_command }}</code></pre>
+      <p class="muted small">{% trans "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts." %}</p>
+    </details>
     <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
   </form>
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>

@@ -44,6 +44,15 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   cancel retries, robust **pidfile** (no duplicate instance across reloads /
   restarts / containers, PID-reuse + zombie + self checks), **`PZ_AUTOSTART`** (app-level DB; **not** env),
   not launched for `migrate`/`test`/etc., `PZ_SERVER_ARGS` passthrough.
+  PZ/Java runs as **`steam`** (`PZ_RUN_USER`) when the manager is root; the
+  app chowns `Zomboid`/workshop and grants traverse access to the cache path.
+- **Visible launch command.** The settings page shows the exact PZ command
+  line (admin password hidden) and the same line is written to the PZ log on
+  start. JVM args (`-Xms`/`-Xmx`/`-Dsoftreset`) stay before the required `--`
+  separator; game args stay after it.
+- **PZ language selector.** `LANG` offers the intersection of the languages
+  shipped by the local PZ install (`media/lua/shared/Translate/*`) and the
+  locales generated in the image (`locale -a`), so every listed option works.
 - **Live Server Logs.** `pz-server.log` = PZ subprocess **stdout+stderr**,
   **truncated on each start**; page `/logs/`, **real-time** (`/logs/feed/` +
   `setInterval`), last **50** + **load more**, permission-gated.
@@ -149,14 +158,17 @@ PZ_SERVER_DIR: /home/steam/pz-dedicated
 PZ_AUTOSTART: "1"   # app-level DB; NOT env
 ```
 
-`start-server.sh` passes `"$@"`; `PZ_SERVER_ARGS` are appended. **PZ admin
-and server options are configured in this app** (`ADMINUSERNAME`/`ADMINPASSWORD`,
-`RCONPASSWORD`, `SERVERNAME`, `NOSTEAM`, … per-server `_ENV_NAMES` + INI, app
-380870 base); this app passes matching CLI + INI itself. With `ENTRYPOINT []`
-the base image's `entry.sh` isn't run. `PZ_SERVER_BINARY`→wrapper still works. 
+`start-server.sh` passes `"$@"`; `PZ_SERVER_ARGS` are appended as **game**
+args (after the `--` separator). **PZ admin and server options are configured
+in this app** (`ADMINUSERNAME`/`ADMINPASSWORD`, `RCONPASSWORD`, `SERVERNAME`,
+`NOSTEAM`, … per-server `_ENV_NAMES` + INI, app 380870 base); this app passes
+matching CLI + INI itself. With `ENTRYPOINT []` the base image's `entry.sh`
+isn't run. `PZ_SERVER_BINARY`→wrapper still works. Docker mounts `./data` at
+`/home/steam/Zomboid`, the default `CACHEDIR`.
 
 `PZ_SERVER_ARGS` = `shlex.split`. `LD_LIBRARY_PATH` prepended; `cwd`=binary
-dir; `stdin=DEVNULL`; `start_new_session`; **`env=os.environ.copy()`, then sanitized**: `_ENV_NAMES | {CACHEDIR,
+dir; `stdin`=console FIFO (`run/pz-console.fifo`); `start_new_session`;
+**`env=os.environ.copy()`, then sanitized**: `_ENV_NAMES | {CACHEDIR,
 `PZ_SERVER_BINARY`, `PZ_SERVER_DIR`, `PZ_SERVER_ARGS`, `PZ_AUTOSTART`}` are
 **popped**, `_config_env()` re-injects app values + `-cachedir`, `CACHEDIR`
 re-applied, `LD_LIBRARY_PATH` prepended. `ADMINPASSWORD`, `PZ_AUTOSTART`,`CACHEDIR`,
@@ -182,6 +194,7 @@ App-level `PZ_*` (app `_setting`, **app-level `AppSetting` DB → `os.environ` �
 | `PZ_START_RETRIES` | `5` | extra attempts; total `1+N`; `0`=no retry; `_setting`; app-DB; `.env` no; not popped |
 | `PZ_RETRY_DELAY` | `5` | seconds between attempts; cancellable; `_setting`; app-DB; `.env` no; not popped |
 | `PZ_RUN_DIR` | `<repo>/code/run` | `pz-server.pid`, `pz-server.log`; `_setting`; app-DB; `.env` no; not popped |
+| `PZ_RUN_USER` | `steam` | PZ/Java runs as this user when the manager is root (POSIX); `root`/empty = keep current user; `_setting`; app-DB/env |
 | `PZ_VERSION` | — | version override (`unknown` otherwise); `_setting`; app-DB; `.env` no; not popped |
 | `DJANGO_SETTINGS_MODULE` | `ProjectZomboidManager.settings` | |
 

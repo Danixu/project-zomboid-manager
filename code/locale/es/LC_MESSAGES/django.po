@@ -749,8 +749,17 @@ msgstr "Mostrar este servidor en la lista pública de servidores del juego."
 msgid "Enable Steam VAC anti-cheat (SteamVAC in server.ini)."
 msgstr "Activar antitrampas Steam VAC (SteamVAC en server.ini)."
 
-msgid "Server language. Only locales generated in this image/container can be used."
-msgstr "Idioma del servidor. Solo se pueden usar los locales generados en esta imagen/contenedor."
+msgid "Server language. Lists the languages supported by Project Zomboid whose locale is generated in this image/container."
+msgstr "Idioma del servidor. Muestra los idiomas soportados por Project Zomboid cuyo locale está generado en esta imagen/contenedor."
+
+msgid "not available in this image"
+msgstr "no disponible en esta imagen"
+
+msgid "Command to be executed"
+msgstr "Comando que se ejecutará"
+
+msgid "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts."
+msgstr "Refleja los ajustes guardados; la contraseña de administrador está oculta. El mismo comando se escribe en el log de PZ al arrancar el servidor."
 
 msgid "Replace the world with this preset instead of adding it."
 msgstr "Reemplazar el mundo con este preset en vez de añadirlo."

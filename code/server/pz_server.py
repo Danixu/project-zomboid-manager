@@ -417,10 +417,19 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     delay = _resolve_delay(delay)
     attempts = max_retries + 1
 
-    args = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
-    args = args + _config_args()           # structured config -> CLI args
+    extra_args = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
+    args = _config_args(extra_args)        # JVM args, --, extra + game args
+    cmd_display = format_command([str(binary), *args])
+    logger.info('Launching PZ: %s', cmd_display)
     cwd = binary.parent
     env = os.environ.copy()
+    run_as = _resolve_pz_user()
+    if run_as is not None:
+        # Keep PZ's own home/user env consistent with the uid it runs as.
+        env['HOME'] = run_as.pw_dir
+        env['HOMEDIR'] = run_as.pw_dir
+        env['USER'] = run_as.pw_name
+        env['LOGNAME'] = run_as.pw_name
     # page-configured options come only from the DB (panel); don't leak env
     try:
         from . import pz_config as _cfg
@@ -465,6 +474,12 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     except OSError as exc:
         logger.error('Could not open PZ log file %s: %s', log_path, exc)
         return None
+    # Make the exact (redacted) command visible in the Live Logs page.
+    try:
+        with open(log_path, 'a', encoding='utf-8') as fh:
+            fh.write(f'[manager] Launching: {cmd_display}\n')
+    except OSError as exc:
+        logger.warning('Could not write the launch command to %s: %s', log_path, exc)
 
     # Apply the selected Sandbox preset before PZ reads it. Abort the start
     # when a configured preset is invalid/missing (same as the base entry.sh).
@@ -487,6 +502,10 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
     # Apply persisted pre-start actions (forced Steam updates / client swap).
     _apply_pre_start_actions()
 
+    # Drop privileges: chown what PZ needs, then launch it as `steam`.
+    if run_as is not None:
+        _prepare_runtime_permissions(run_as)
+
     # --- retry loop ----------------------------------------------------
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
@@ -494,7 +513,9 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
             logger.info('PZ start cancelled before attempt %d/%d.', attempt, attempts)
             return None
         try:
-            child = _launch_once(binary, args, cwd, env, log_path, _console_path())
+            child = _launch_once(
+                binary, args, cwd, env, log_path, _console_path(), run_as=run_as,
+            )
         except OSError as exc:
             child = None
             last_error = exc
@@ -645,6 +666,114 @@ def console_available() -> bool:
     return True
 
 
+PZ_RUN_USER_DEFAULT = 'steam'
+
+
+def _resolve_pz_user():
+    """Return the passwd entry PZ should run as, or None for the current user.
+
+    Controlled by ``PZ_RUN_USER`` (app setting / env; default ``steam``).
+    Privileges are only dropped when the manager runs as root on POSIX and
+    the configured user exists. ``PZ_RUN_USER=root`` (or empty) keeps the
+    current user, which preserves the old behaviour.
+    """
+    if os.name == 'nt' or not hasattr(os, 'geteuid') or os.geteuid() != 0:
+        return None
+    wanted = str(_setting('PZ_RUN_USER', PZ_RUN_USER_DEFAULT) or '').strip()
+    if not wanted or wanted.lower() in {'0', 'root', 'current', 'none'}:
+        return None
+    try:
+        import pwd
+        return pwd.getpwnam(wanted)
+    except (ImportError, KeyError):
+        logger.warning(
+            'PZ_RUN_USER=%r not found; PZ will run as the current user.', wanted
+        )
+        return None
+
+
+def _ensure_traversable(path: Path) -> None:
+    """Add other-execute to ancestors so the PZ user can reach ``path``.
+
+    Needed when the cache lives under a private directory (for example a
+    custom path under another user's home). Only traversal is granted; read
+    or list access is not.
+    """
+    try:
+        parents = list(path.resolve().parents)
+    except OSError:
+        return
+    for parent in reversed(parents):  # / first, then downwards
+        try:
+            mode = parent.stat().st_mode
+        except OSError:
+            continue
+        if mode & 0o001:
+            continue
+        try:
+            os.chmod(parent, stat.S_IMODE(mode) | 0o001)
+            logger.info('Granted traverse permission on %s for the PZ user.', parent)
+        except OSError as exc:
+            logger.warning('Could not make %s traversable: %s', parent, exc)
+
+
+def _chown_tree(path: Path, uid: int, gid: int) -> None:
+    """Recursively chown ``path`` to uid:gid, changing only what differs."""
+    chown = getattr(os, 'lchown', os.chown)
+
+    def one(target: str) -> None:
+        try:
+            st = os.lstat(target)
+            if st.st_uid == uid and st.st_gid == gid:
+                return
+            chown(target, uid, gid)
+        except OSError as exc:
+            logger.warning('Could not chown %s: %s', target, exc)
+
+    one(str(path))
+    for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+        for name in dirnames + filenames:
+            one(os.path.join(dirpath, name))
+
+
+def _prepare_runtime_permissions(user) -> None:
+    """Mirror entry.sh's chown/chmod so the unprivileged PZ user can write.
+
+    ``chown -R <user> <workshop> <Zomboid>`` + ``chmod 755 <Zomboid>``, but
+    only paths whose owner/group differ are touched.
+    """
+    if os.name == 'nt' or not hasattr(os, 'geteuid') or os.geteuid() != 0:
+        return
+    try:
+        from . import pz_config
+        cache_dir = pz_config._cache_dir()
+        install = pz_config.server_install_dir()
+    except Exception as exc:  # noqa: BLE001 - permissions must never block a start
+        logger.warning('Could not resolve PZ directories for permissions: %s', exc)
+        return
+
+    try:
+        _ensure_traversable(cache_dir)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        logger.warning('Could not prepare the PZ cache dir %s: %s', cache_dir, exc)
+
+    targets = [cache_dir]
+    if install is not None:
+        targets.append(install / 'steamapps' / 'workshop')
+    for target in targets:
+        if not target.exists():
+            continue
+        _chown_tree(target, user.pw_uid, user.pw_gid)
+        if target == cache_dir:
+            try:
+                os.chmod(target, 0o755)
+            except OSError as exc:
+                logger.warning('Could not chmod %s: %s', target, exc)
+    logger.info('PZ will run as %s (uid=%s gid=%s).',
+                user.pw_name, user.pw_uid, user.pw_gid)
+
+
 def _launch_once(
     binary: Path,
     args: list[str],
@@ -652,11 +781,14 @@ def _launch_once(
     env: dict[str, str],
     log_path: Path,
     console_path: Path | None = None,
+    run_as=None,
 ) -> subprocess.Popen[bytes]:
     """One Popen attempt, appending child output to ``log_path``.
 
     stdin is the console FIFO when available, so the server can receive
-    ``quit`` (save + exit) instead of being killed outright.
+    ``quit`` (save + exit) instead of being killed outright. When ``run_as``
+    is a passwd entry, the PZ/Java process is launched with that uid/gid
+    (the manager stays root so it can signal/chown/create the FIFO).
     """
     log_file = open(log_path, 'ab')  # noqa: SIM115 - handed to the child
     console_fd: int | None = None
@@ -666,6 +798,13 @@ def _launch_once(
             console_fd = _open_console_fifo(console_path)
             if console_fd is not None:
                 stdin = console_fd
+        popen_kwargs: dict = {}
+        if run_as is not None:
+            popen_kwargs = {
+                'user': run_as.pw_uid,
+                'group': run_as.pw_gid,
+                'extra_groups': [],
+            }
         return subprocess.Popen(  # noqa: S603 - trusted configured binary
             [str(binary), *args],
             cwd=str(cwd),
@@ -674,6 +813,7 @@ def _launch_once(
             stderr=subprocess.STDOUT,
             env=env,
             start_new_session=True,  # detach: Ctrl+C on Django won't kill PZ
+            **popen_kwargs,
         )
     finally:
         log_file.close()  # the child has its own copy of the fd
@@ -1085,13 +1225,58 @@ def autostart() -> None:
     start_server()
 
 
-def _config_args() -> list[str]:
-    """Extra CLI args from server.pz_config (applied on top of PZ_SERVER_ARGS)."""
+def _config_args(extra: list[str] | None = None, servername: str | None = None) -> list[str]:
+    """Full argv from server.pz_config (JVM, ``--``, extra, game args)."""
     try:
         from . import pz_config
-        return pz_config.cli_args()
+        return pz_config.cli_args(servername=servername, extra=extra)
     except Exception:
         return []
+
+
+_SECRET_FLAGS = frozenset({'-adminpassword'})
+
+
+def _redact_argv(argv: list[str]) -> list[str]:
+    """Hide secret flag values (admin password) from logs/UI."""
+    out: list[str] = []
+    redact_next = False
+    for token in argv:
+        if redact_next:
+            out.append('***')
+            redact_next = False
+            continue
+        if token in _SECRET_FLAGS:
+            out.append(token)
+            redact_next = True
+            continue
+        for flag in _SECRET_FLAGS:
+            if token.startswith(flag + '='):
+                out.append(flag + '=***')
+                break
+        else:
+            out.append(token)
+    return out
+
+
+def format_command(argv: list[str], redact: bool = True) -> str:
+    """Shell-like rendering of an argv for logs/UI (admin password hidden)."""
+    return shlex.join(_redact_argv(argv) if redact else argv)
+
+
+def launch_command(servername: str | None = None, redact: bool = True) -> str:
+    """The PZ command line the manager would run right now (for display)."""
+    try:
+        binary = find_binary()
+    except Exception:  # noqa: BLE001 - display must never break the page
+        binary = None
+    try:
+        extra = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
+    except ValueError:
+        extra = []
+    args = _config_args(extra, servername=servername)
+    cmd = [str(binary) if binary is not None else '<ProjectZomboidServer>', *args]
+    return format_command(cmd, redact=redact)
 
 
 def _ensure_server_ini() -> None:

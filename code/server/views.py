@@ -228,13 +228,16 @@ def server_config(request):
     # saved selection (only saving the form selects a profile). This keeps
     # PZ Users unlocked if the user merely browses other profiles.
     preview = (request.GET.get('servername') or '').strip() or None
+    locale_options = pz_config.list_locale_options()
     return render(request, 'server/server_config.html', {
         'cfg': pz_config.load(preview),
         'sections': pz_config.SECTIONS,
         'available_inis': pz_config.list_server_inis(preview),
         'available_ips': pz_config.list_network_ips(),
-        'available_locales': pz_config.list_locales(),
+        'available_locales': locale_options,
+        'available_locale_values': [option['value'] for option in locale_options],
         'available_presets': pz_config.list_server_presets(preview),
+        'launch_command': pz_server.launch_command(servername=preview),
 
         'restart_needed': True,
     })
