@@ -63,7 +63,9 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   Workshop/mod/map counts, log size and quick links. Cards are
   permission-filtered and refreshed from `/home/stats/`.
 - **System performance card** (home page, `server.view_server_status`):
-  **CPU / RAM / disk / network** with **last-hour sparklines**; live updates.
+  **CPU / RAM / disk / network** with live values, **15 min / 1 h / 6 h /
+  24 h** ranges, gradient sparklines, **min/avg/max** stats and a hover
+  tooltip; live updates.
   **Works inside a container AND natively on Linux** — in containers it reads
   **cgroup v1/v2** (container-scoped CPU time + memory vs the container's own
   limits, quota/cpuset-aware) and the container network namespace, falling
@@ -258,15 +260,16 @@ inline SVG sparklines). JSON API (`@login_required` + `server.view_server_status
   `disk` (`percent`,`used`,`total`,`free`,`path`), `network`
   (`rx_bytes_per_sec`,`tx_bytes_per_sec`, totals), `container` flag,
   `sample_interval_seconds`.
-- `GET /server-metrics/history/?minutes=60` — last-hour series
-  `[{t,cpu,mem,disk,rx,tx}]`, oldest→newest (`minutes` clamped 1..1440).
+- `GET /server-metrics/history/?minutes=60&points=180` — downsampled series
+  `[{t,cpu,mem,disk,rx,tx}]` plus raw-row `stats` (min/avg/max per metric),
+  `samples`, oldest→newest (`minutes` 1..1440, `points` 20..1000).
 
 A **background daemon thread** (`server.metrics_sampler`, started in
 `ServerConfig.ready`; one process samples via a `run/metrics-sampler.lock`
 flock; skipped for `migrate`/`test`/etc. + reloader parent + `PZ_METRICS_ENABLED=0`)
 samples every **`PZ_METRICS_SAMPLE_INTERVAL`** s (default **10**), stores
 `SystemMetricSample` rows, prunes beyond **`PZ_METRICS_RETENTION`** s (default
-**7200**); never crashes the app; table missing → empty. Nothing external:
+**86400 = 24 h**); never crashes the app; table missing → empty. Nothing external:
 pure stdlib `/proc` + cgroup + `statvfs`, no `psutil`.
 
 **Container vs native** (`metrics.in_container()`): Docker/`/run/.containerenv`/

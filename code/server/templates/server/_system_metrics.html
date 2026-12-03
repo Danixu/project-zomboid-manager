@@ -3,7 +3,7 @@
 {% comment %}
 Home-page system-performance card. Data comes from:
   GET server:system-metrics          (current snapshot JSON)
-  GET server:system-metrics-history  (last-hour time series JSON)
+  GET server:system-metrics-history  (time series + min/avg/max)
 JS: server/static/server/js/system_metrics.js (vanilla, no framework, SVG sparklines).
 Only rendered for users with `server.view_server_status`.
 {% endcomment %}
@@ -13,7 +13,15 @@ Only rendered for users with `server.view_server_status`.
   data-history-url="{% url 'server:system-metrics-history' %}"
   data-i18n-container="{% trans 'container' %}"
   data-i18n-native="{% trans 'native' %}"
-  data-i18n-last-hour="{% trans 'last hour' %}"
+  data-i18n-range="{% trans 'Range' %}"
+  data-i18n-15min="{% trans '15 min' %}"
+  data-i18n-1hour="{% trans '1 hour' %}"
+  data-i18n-6hours="{% trans '6 hours' %}"
+  data-i18n-24hours="{% trans '24 hours' %}"
+  data-i18n-min="{% trans 'min' %}"
+  data-i18n-avg="{% trans 'avg' %}"
+  data-i18n-max="{% trans 'max' %}"
+  data-i18n-samples="{% trans 'samples' %}"
   data-i18n-updated="{% trans 'updated' %}"
   data-i18n-collecting="{% trans 'Collecting data…' %}"
   data-i18n-no-data="{% trans 'No samples yet.' %}"
@@ -23,60 +31,72 @@ Only rendered for users with `server.view_server_status`.
   data-i18n-free="{% trans 'free' %}"
   data-i18n-used="{% trans 'used' %}"
   data-i18n-of="{% trans 'of' %}"
-  data-i18n-cores="{% trans 'cores' %}">
+  data-i18n-cores="{% trans 'cores' %}"
+  data-i18n-cpu="{% trans 'CPU' %}"
+  data-i18n-mem="{% trans 'RAM' %}"
+  data-i18n-disk="{% trans 'Disk' %}"
+  data-i18n-net="{% trans 'Network' %}">
   <header class="card-head metrics-head">
     <h2 class="card-title" id="system-metrics-title"><span class="card-title-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "Server performance" %}</h2>
     <div class="metrics-head-meta">
       <span class="badge" id="metrics-scope"><span class="dot" aria-hidden="true"></span><span id="metrics-scope-label">…</span></span>
-      <span class="metrics-window" id="metrics-window">{% trans "last hour" %}</span>
+      <label class="metrics-range-label" for="metrics-range">{% trans "Range" %}</label>
+      <select id="metrics-range" class="metrics-range">
+        <option value="15">{% trans "15 min" %}</option>
+        <option value="60" selected>{% trans "1 hour" %}</option>
+        <option value="360">{% trans "6 hours" %}</option>
+        <option value="1440">{% trans "24 hours" %}</option>
+      </select>
     </div>
   </header>
 
   <div class="metrics-grid" id="metrics-grid">
     {# CPU #}
     <article class="metric-tile metric-cpu" data-metric="cpu">
-      <div class="metric-name">{% trans "CPU" %}</div>
+      <div class="metric-name"><span class="metric-ico" aria-hidden="true">{% icon 'cpu' %}</span> {% trans "CPU" %}</div>
       <div class="metric-value-row">
         <span class="metric-value" id="metric-cpu-value">—</span>
         <span class="metric-unit">%</span>
       </div>
       <div class="metric-sub" id="metric-cpu-sub"></div>
-      <svg class="metric-spark" id="metric-cpu-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'CPU usage, last hour' %}"></svg>
+      <svg class="metric-spark" id="metric-cpu-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'CPU usage' %}"></svg>
+      <div class="metric-range" id="metric-cpu-range"></div>
     </article>
 
     {# RAM #}
     <article class="metric-tile metric-mem" data-metric="mem">
-      <div class="metric-name">{% trans "RAM" %}</div>
+      <div class="metric-name"><span class="metric-ico" aria-hidden="true">{% icon 'memory' %}</span> {% trans "RAM" %}</div>
       <div class="metric-value-row">
         <span class="metric-value" id="metric-mem-value">—</span>
         <span class="metric-unit">%</span>
       </div>
       <div class="metric-sub" id="metric-mem-sub"></div>
-      <svg class="metric-spark" id="metric-mem-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'RAM usage, last hour' %}"></svg>
+      <svg class="metric-spark" id="metric-mem-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'RAM usage' %}"></svg>
+      <div class="metric-range" id="metric-mem-range"></div>
     </article>
 
     {# Disk #}
     <article class="metric-tile metric-disk" data-metric="disk">
-      <div class="metric-name">{% trans "Disk" %}</div>
+      <div class="metric-name"><span class="metric-ico" aria-hidden="true">{% icon 'disk' %}</span> {% trans "Disk" %}</div>
       <div class="metric-value-row">
         <span class="metric-value" id="metric-disk-value">—</span>
         <span class="metric-unit">%</span>
       </div>
       <div class="metric-sub" id="metric-disk-sub"></div>
-      <svg class="metric-spark" id="metric-disk-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Disk usage, last hour' %}"></svg>
+      <svg class="metric-spark" id="metric-disk-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Disk usage' %}"></svg>
+      <div class="metric-range" id="metric-disk-range"></div>
     </article>
 
     {# Network #}
     <article class="metric-tile metric-net" data-metric="net">
-      <div class="metric-name">{% trans "Network" %}</div>
+      <div class="metric-name"><span class="metric-ico" aria-hidden="true">{% icon 'network' %}</span> {% trans "Network" %}</div>
       <div class="metric-value-row metric-net-row">
-        <span class="metric-value" id="metric-net-rx">—</span>
-        <span class="metric-net-sep" aria-hidden="true">↓</span>
-        <span class="metric-value" id="metric-net-tx">—</span>
-        <span class="metric-net-sep" aria-hidden="true">↑</span>
+        <span class="metric-net-sep" aria-hidden="true">↓</span><span class="metric-value" id="metric-net-rx">—</span>
+        <span class="metric-net-sep" aria-hidden="true">↑</span><span class="metric-value" id="metric-net-tx">—</span>
       </div>
       <div class="metric-sub" id="metric-net-sub"></div>
-      <svg class="metric-spark" id="metric-net-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Network throughput, last hour' %}"></svg>
+      <svg class="metric-spark" id="metric-net-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{% trans 'Network throughput' %}"></svg>
+      <div class="metric-range" id="metric-net-range"></div>
     </article>
   </div>
 

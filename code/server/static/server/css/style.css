@@ -532,6 +532,14 @@ dialog.modal .stack { max-width: none; width: 100%; }
   font-size: .74rem; color: var(--text-muted);
   border: 1px solid var(--border-strong); border-radius: 999px; padding: .2rem .55rem;
 }
+.metrics-range-label { font-size: .72rem; color: var(--text-muted); font-weight: 600; }
+.metrics-range {
+  width: auto; appearance: none; padding: .3rem 1.8rem .3rem .55rem; font-size: .8rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%;
+  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+}
 
 .metrics-grid {
   display: grid;
@@ -541,6 +549,7 @@ dialog.modal .stack { max-width: none; width: 100%; }
 }
 
 .metric-tile {
+  position: relative;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -549,9 +558,12 @@ dialog.modal .stack { max-width: none; width: 100%; }
 }
 
 .metric-name {
+  display: flex; align-items: center; gap: .35rem;
   font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: var(--text-muted); margin-bottom: .3rem;
 }
+.metric-ico { display: inline-flex; width: .85rem; height: .85rem; color: var(--metric-color, var(--accent-2)); }
+.metric-ico svg { width: .85rem; height: .85rem; display: block; }
 
 .metric-value-row { display: flex; align-items: baseline; gap: .3rem; }
 .metric-value { font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -565,6 +577,7 @@ dialog.modal .stack { max-width: none; width: 100%; }
   font-size: .78rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.metric-range { font-size: .72rem; color: var(--text-dim); font-variant-numeric: tabular-nums; margin-top: .2rem; overflow-wrap: anywhere; }
 
 /* per-metric accent colour */
 .metric-cpu  { --metric-color: var(--accent-2); }
@@ -573,6 +586,8 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .metric-net  { --metric-color: var(--ok); }
 .metric-cpu .metric-value, .metric-mem .metric-value,
 .metric-disk .metric-value, .metric-net .metric-value { color: var(--metric-color); }
+.metric-tile .metric-value.is-warn { color: var(--warn); }
+.metric-tile .metric-value.is-critical { color: var(--danger-2); }
 
 /* sparkline */
 .metric-spark {
@@ -585,6 +600,9 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .spark-line { stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .spark-area { fill: currentColor; }
 .spark-dot  { fill: currentColor; }
+.spark-baseline { stroke: var(--border); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.spark-guide { stroke: var(--text-dim); stroke-width: .5; vector-effect: non-scaling-stroke; stroke-dasharray: 2 2; }
+.spark-tip { position: fixed; z-index: 30; pointer-events: none; background: var(--panel-3); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: .3rem .5rem; font-size: .72rem; box-shadow: var(--shadow); white-space: nowrap; transform: translateY(-100%); }
 .spark-rx { color: var(--ok); stroke: var(--ok); }
 .spark-tx { color: var(--warn); stroke: var(--warn); }
 .spark-rx.spark-dot { fill: var(--ok); }

@@ -14,7 +14,7 @@ reloader parent).
 Settings (environment variable wins, then Django setting, then default):
 - ``PZ_METRICS_ENABLED``: set to 0/false/no/off to disable sampling.
 - ``PZ_METRICS_SAMPLE_INTERVAL``: seconds between samples (default 10).
-- ``PZ_METRICS_RETENTION``: seconds of history to keep (default 7200 = 2h).
+- ``PZ_METRICS_RETENTION``: seconds of history to keep (default 86400 = 24h).
 - ``PZ_METRICS_DISK_PATH``: filesystem path to measure (default ``/``).
 """
 
@@ -34,7 +34,7 @@ from . import metrics
 logger = logging.getLogger(__name__)
 
 DEFAULT_SAMPLE_INTERVAL = 10.0   # seconds
-DEFAULT_RETENTION = 7200.0       # keep 2h; graphs show last hour
+DEFAULT_RETENTION = 86400.0      # keep 24h so the dashboard can show 24h graphs
 
 _FALSY = {'0', 'false', 'no', 'off'}
 

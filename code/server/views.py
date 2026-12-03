@@ -382,6 +382,52 @@ def _metric_row_to_dict(row) -> dict:
     }
 
 
+_METRIC_KEYS = ('cpu', 'mem', 'disk', 'rx', 'tx')
+
+
+def _series_average(chunk: list[dict], key: str):
+    values = [row[key] for row in chunk if row.get(key) is not None]
+    if not values:
+        return None
+    return round(sum(values) / len(values), 3)
+
+
+def _downsample_series(rows: list[dict], max_points: int) -> list[dict]:
+    """Average bucket ``rows`` down to at most ``max_points`` points."""
+    total = len(rows)
+    if total <= max_points:
+        return rows
+    bucket = total / float(max_points)
+    out: list[dict] = []
+    for index in range(max_points):
+        start = int(index * bucket)
+        end = max(start + 1, int((index + 1) * bucket))
+        chunk = rows[start:end]
+        if not chunk:
+            continue
+        out.append({
+            't': chunk[-1]['t'],
+            **{key: _series_average(chunk, key) for key in _METRIC_KEYS},
+        })
+    return out
+
+
+def _series_stats(rows: list[dict]) -> dict:
+    """Min / average / max per series (computed from raw rows)."""
+    stats = {}
+    for key in _METRIC_KEYS:
+        values = [row[key] for row in rows if row.get(key) is not None]
+        if not values:
+            stats[key] = None
+            continue
+        stats[key] = {
+            'min': round(min(values), 3),
+            'avg': round(sum(values) / len(values), 3),
+            'max': round(max(values), 3),
+        }
+    return stats
+
+
 @login_required
 @permission_required('server.view_server_status', raise_exception=True)
 def system_metrics(request):
@@ -422,9 +468,11 @@ def system_metrics(request):
 @login_required
 @permission_required('server.view_server_status', raise_exception=True)
 def system_metrics_history(request):
-    """Time series for graphs. `?minutes=60` (default 60, clamped 1..1440).
+    """Time series + statistics for the dashboard graphs.
 
-    Returns `series`: [{t, cpu, mem, disk, rx, tx}, ...] ordered oldest→newest.
+    ``?minutes=60`` (clamped 1..1440) selects the window and ``?points=180``
+    (clamped 20..1000) caps the number of plotted points. The raw rows are
+    still used to compute min/avg/max, so downsampling does not hide spikes.
     """
     from datetime import timedelta
 
@@ -438,12 +486,17 @@ def system_metrics_history(request):
     except (TypeError, ValueError):
         minutes = 60
     minutes = max(1, min(minutes, 1440))
+    try:
+        points = int(request.GET.get('points', 180))
+    except (TypeError, ValueError):
+        points = 180
+    points = max(20, min(points, 1000))
 
     since = timezone.now() - timedelta(minutes=minutes)
-    series = []
+    raw = []
     try:
         qs = SystemMetricSample.objects.filter(timestamp__gte=since).order_by('timestamp')
-        series = [
+        raw = [
             {
                 't': row.timestamp.timestamp(),
                 'cpu': row.cpu_percent,
@@ -455,12 +508,15 @@ def system_metrics_history(request):
             for row in qs.iterator()
         ]
     except Exception:  # noqa: BLE001 - e.g. table not migrated yet
-        series = []
+        raw = []
     return JsonResponse({
         'minutes': minutes,
         'interval_seconds': metrics_sampler.sample_interval(),
         'container': metrics.in_container(),
-        'series': series,
+        'series': _downsample_series(raw, points),
+        'stats': _series_stats(raw),
+        'samples': len(raw),
+        'points': points,
     })
 
 

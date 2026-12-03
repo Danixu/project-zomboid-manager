@@ -200,7 +200,7 @@ class CollectorTests(TestCase):
 
 class SamplerTests(TestCase):
     def test_record_once_creates_row_and_prunes(self):
-        old = timezone.now() - timedelta(hours=5)
+        old = timezone.now() - timedelta(hours=25)
         SystemMetricSample.objects.create(timestamp=old, cpu_percent=1.0)
         before = SystemMetricSample.objects.count()
 
@@ -283,6 +283,34 @@ class SystemMetricsViewTests(TestCase):
         self.assertEqual(d['series'][0]['rx'], 100.0)
         self.assertEqual(d['series'][1]['tx'], 200.0)
         self.assertTrue(all(set(s) >= {'t', 'cpu', 'mem', 'disk', 'rx', 'tx'} for s in d['series']))
+        self.assertEqual(d['samples'], 2)
+        self.assertEqual(d['stats']['cpu']['min'], 10.0)
+        self.assertEqual(d['stats']['cpu']['max'], 20.0)
+        self.assertEqual(d['stats']['cpu']['avg'], 15.0)
+
+    def test_history_downsamples_and_keeps_stats(self):
+        self.client.force_login(_user_with_status_perm('viewer4'))
+        now = timezone.now()
+        rows = [
+            SystemMetricSample(
+                timestamp=now - timedelta(seconds=10 * (399 - i)),
+                cpu_percent=float(i),
+                mem_percent=50.0,
+                disk_percent=40.0,
+                net_rx_bytes_per_sec=float(i * 100),
+                net_tx_bytes_per_sec=float(i * 50),
+            )
+            for i in range(400)
+        ]
+        SystemMetricSample.objects.bulk_create(rows)
+        d = self.client.get(
+            reverse('server:system-metrics-history') + '?minutes=1440&points=50'
+        ).json()
+        self.assertEqual(d['samples'], 400)
+        self.assertLessEqual(len(d['series']), 50)
+        self.assertEqual(d['stats']['cpu']['min'], 0.0)
+        self.assertEqual(d['stats']['cpu']['max'], 399.0)
+        self.assertAlmostEqual(d['stats']['cpu']['avg'], 199.5, places=1)
 
     def test_history_minutes_clamped(self):
         self.client.force_login(_user_with_status_perm('viewer3'))

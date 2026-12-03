@@ -1445,3 +1445,42 @@ msgstr "PNG, JPG o GIF."
 
 msgid "Changes are saved immediately."
 msgstr "Los cambios se guardan inmediatamente."
+
+msgid "Range"
+msgstr "Rango"
+
+msgid "15 min"
+msgstr "15 min"
+
+msgid "1 hour"
+msgstr "1 hora"
+
+msgid "6 hours"
+msgstr "6 horas"
+
+msgid "24 hours"
+msgstr "24 horas"
+
+msgid "min"
+msgstr "mín"
+
+msgid "avg"
+msgstr "media"
+
+msgid "max"
+msgstr "máx"
+
+msgid "samples"
+msgstr "muestras"
+
+msgid "CPU usage"
+msgstr "Uso de CPU"
+
+msgid "RAM usage"
+msgstr "Uso de RAM"
+
+msgid "Disk usage"
+msgstr "Uso de disco"
+
+msgid "Network throughput"
+msgstr "Tráfico de red"
