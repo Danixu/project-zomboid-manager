@@ -29,10 +29,10 @@ apagado ordenado, usuario/permisos), no solo opciones de la UI.
 | `SERVERNAME`, `IP`, `PORT` | ✅ | `pz_config.cli_args()` |
 | `STEAMVAC`, `STEAMPORT1`, `STEAMPORT2` | ✅ | `pz_config.cli_args()` |
 | `PASSWORD`, `RCONPASSWORD`, `PUBLIC`, `DISPLAYNAME`, `UDPPORT` | ✅ | `pz_config.write_server_ini()` |
-| `MOD_IDS`, `WORKSHOP_IDS` | ⚠️ | se escriben siempre; no respetan `SELF_MANAGED_MODS` |
-| `SERVERPRESET` / `SERVERPRESETREPLACE` | ❌ | solo UI + `disarm_server_preset()`; no copia el preset |
-| `search_folder.sh` (detectar/copiar mapas) | ❌ | no implementado |
-| `Map=` + `_spawnregions.lua` | ❌ | no implementado |
+| `MOD_IDS`, `WORKSHOP_IDS` | ✅ | `write_server_ini()` respeta `SELF_MANAGED_MODS` |
+| `SERVERPRESET` / `SERVERPRESETREPLACE` | ✅ | `pz_config.apply_server_preset()` antes de arrancar |
+| `search_folder.sh` (detectar/copiar mapas) | ✅ | `pz_config.install_mod_maps()` |
+| `Map=` + `_spawnregions.lua` | ✅ | `merge_map_entries()` + `_add_spawn_regions()` |
 | `LD_LIBRARY_PATH` | ✅ | `pz_server._start_attempts()` |
 | Aviso de `LANG` no generado | ⚠️ | la UI solo lista locales generados; no avisa de un valor guardado inválido |
 | `chown -R steam:steam` + `chmod 755 Zomboid` | ❌ | no se hace |
@@ -59,35 +59,53 @@ apagado ordenado, usuario/permisos), no solo opciones de la UI.
       arranque con la FIFO y comprobar que `docker compose stop` guarda antes
       de salir.
 
-### 2. Presets de mundo
+### 2. Presets de mundo — ✅ implementado
 
-- [ ] Copiar `media/lua/shared/Sandbox/<SERVERPRESET>.lua` a
+- [x] Copiar `media/lua/shared/Sandbox/<SERVERPRESET>.lua` a
       `<CACHEDIR>/Server/<SERVERNAME>_SandboxVars.lua` cuando no exista o
-      cuando `SERVERPRESETREPLACE` esté activo.
-- [ ] Validar que el preset existe y abortar/avisar si no.
-- [ ] Ejecutar `dos2unix` y `chmod 644` sobre el archivo copiado.
-- [ ] Mantener `disarm_server_preset()` para que el reemplazo no se repita en
-      cada arranque.
-- [ ] Añadir tests de esta preparación previa al arranque.
+      cuando `SERVERPRESETREPLACE` esté activo
+      (`pz_config.apply_server_preset()`).
+- [x] Validar que el preset existe y abortar el arranque si no
+      (mismo comportamiento que `entry.sh`), incluso si el mundo ya existe.
+- [x] Normalizar CRLF→LF, reescribir la primera línea `return …` como
+      `SandboxVars = {` y fijar modo `644`, todo con `pathlib`/`bytes`
+      (sin `dos2unix`, `sed` ni `chmod` externos).
+- [x] Mantener `disarm_server_preset()` para que el reemplazo no se repita en
+      cada arranque (se desarma tras un arranque correcto).
+- [x] Tests de copia, reemplazo, mundo existente, preset inexistente, nombre
+      inválido, install dir desconocido y aborto del arranque.
 
-### 3. Mapas de mods y spawnregions
+### 3. Mapas de mods y spawnregions — ✅ implementado
 
-- [ ] Implementar el equivalente a `search_folder.sh`: escanear
-      `steamapps/workshop/content/108600/*/mods/*/media/maps`.
-- [ ] Copiar solo los mapas que falten a `media/maps`.
-- [ ] Fusionar `Map=` conservando el orden actual, sin duplicados y dejando
-      `Muldraugh, KY` al final.
-- [ ] Añadir los `spawnpoints.lua` de los mapas nuevos a
-      `<SERVERNAME>_spawnregions.lua` si el archivo ya existe.
-- [ ] Añadir tests para mapas duplicados, mapas nuevos y archivo de
-      spawnregions inexistente.
+- [x] Implementar el equivalente a `search_folder.sh`: escanear
+      `<STEAMAPPDIR>/steamapps/workshop/content/108600/*/mods/*/media/maps`
+      (`pz_config.install_mod_maps()`).
+- [x] Copiar solo los mapas que falten a `<STEAMAPPDIR>/media/maps`
+      (`shutil.copytree`; nunca sobrescribe uno existente).
+- [x] Fusionar `Map=` conservando el orden actual, sin duplicados y dejando
+      `Muldraugh, KY` al final (`merge_map_entries()` +
+      `set_server_ini_value()`).
+- [x] Añadir los `spawnpoints.lua` de los mapas nuevos a
+      `<SERVERNAME>_spawnregions.lua` si el archivo ya existe
+      (`_add_spawn_regions()`), sin duplicar entradas en arranques sucesivos.
+- [x] Ignorar nombres de mapa inseguros (`;`, comillas, saltos de línea) y
+      no fallar si no hay taller, mapas o spawnregions.
+- [x] Tests para mapas duplicados, mapas nuevos, mapa existente, orden/base,
+      spawnpoints, archivo de spawnregions inexistente y nombres inseguros.
 
-### 4. `SELF_MANAGED_MODS`
+### 4. `SELF_MANAGED_MODS` — ✅ implementado
 
-- [ ] Cuando `SELF_MANAGED_MODS=1`, no escribir `Mods` ni `WorkshopItems` en
-      el INI.
-- [ ] Mantener el comportamiento actual cuando esté desactivado.
-- [ ] Añadir test para evitar que se sobrescriba la configuración manual.
+- [x] Cuando `SELF_MANAGED_MODS=1`, `write_server_ini()` no escribe ni borra
+      `Mods` ni `WorkshopItems`, dejando la configuración manual intacta.
+- [x] El flag se lee de los valores recibidos y, si no está, del perfil
+      guardado (cubre `_ensure_server_ini()` y el guardado del formulario).
+- [x] Mantiene el comportamiento actual cuando está desactivado (incluido
+      vaciar las claves si los IDs están vacíos).
+- [x] Tests: no sobrescribir, no borrar, flag leído del perfil y
+      comportamiento normal al desactivarlo.
+- [x] Extra UI: al marcar «Mods autogestionados», los campos **Workshop IDs**
+      y **Mod IDs** quedan en solo lectura, atenuados y con un aviso visible
+      (`mods_lock.js`), para que quede claro que la app no los gestiona.
 
 ### 5. Usuario y permisos
 
@@ -104,6 +122,13 @@ apagado ordenado, usuario/permisos), no solo opciones de la UI.
 - [ ] Avisar si `LANG` no está generado en la imagen.
 - [ ] Revisar si merece la pena alinear el orden de argumentos con `entry.sh`.
 
+## Extra: transporte de gestión de usuarios
+
+- [x] RCON preferente (respuesta/errores).
+- [x] Fallback a la consola FIFO si RCON está desactivado.
+- [x] Aviso en la UI: “enviado por consola, sin confirmación de RCON”.
+- [x] Lecturas de usuarios/roles/baneos siguen siendo SQLite read-only.
+
 ## Referencias de código
 
 - `code/server/pz_server.py`
@@ -117,6 +142,7 @@ apagado ordenado, usuario/permisos), no solo opciones de la UI.
   - `SECTIONS`, `APP_SECTIONS`, `DEFAULTS`, `APP_DEFAULTS`.
   - `cli_args()`, `env()`.
   - `INI_KEYS`, `write_server_ini()`.
-  - `disarm_server_preset()`.
+  - `list_server_presets()`, `apply_server_preset()`, `disarm_server_preset()`.
+  - `install_mod_maps()`, `merge_map_entries()`, `set_server_ini_value()`.
 - `code/server/templates/server/server_config.html` — selector de presets.
 - `Dockerfile` — `ENTRYPOINT []`, `CMD` de Django.

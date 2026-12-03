@@ -12,6 +12,9 @@
     data-i18n-stopped="{% trans 'Stopped'|escapejs %}"
     data-i18n-locked="{% trans 'Locked'|escapejs %}"
     data-i18n-rcon-ready="{% trans 'RCON ready'|escapejs %}"
+    data-i18n-console-ready="{% trans 'Console ready'|escapejs %}"
+    data-i18n-no-transport="{% trans 'No RCON or console transport available.'|escapejs %}"
+    data-i18n-sent-console="{% trans 'Sent via console (no RCON confirmation).'|escapejs %}"
     data-i18n-not-running="{% trans 'Project Zomboid server is not running.'|escapejs %}"
     data-i18n-unknown-active="{% trans 'Cannot determine which profile the server is using.'|escapejs %}"
     data-i18n-locked-generic="{% trans 'User management is locked.'|escapejs %}"
@@ -45,7 +48,7 @@
     </header>
 
     <p class="muted small">
-      {% blocktrans %}Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> (Project Zomboid persists them itself — the database is never edited directly).{% endblocktrans %}
+      {% blocktrans %}Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly).{% endblocktrans %}
     </p>
 
     {# profile lock banner #}
@@ -58,6 +61,7 @@
     </div>
 
     <p class="muted small" id="pzu-error"></p>
+    <p class="muted small" id="pzu-notice"></p>
 
     <div class="table-wrap">
       <table class="table" id="pzu-table">

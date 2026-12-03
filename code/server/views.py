@@ -522,10 +522,14 @@ def pz_users_data(request):
     from . import pz_users
 
     lock = pz_users.profile_lock()
-    data = {'lock': lock, 'users': [], 'roles': [], 'bans': None, 'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None}
+    servername = lock['active'] or lock['selected']
+    data = {
+        'lock': lock, 'users': [], 'roles': [], 'bans': None,
+        'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None,
+        'transport': pz_users.available_transport(servername),
+    }
     if lock['locked']:
         return JsonResponse(data)
-    servername = lock['active'] or lock['selected']
     try:
         data['users'] = pz_users.list_users(servername=servername)
         data['roles'] = pz_users.list_roles(servername=servername)
@@ -539,11 +543,12 @@ def pz_users_data(request):
 @permission_required(PZU_PERM, raise_exception=True)
 @require_POST
 def pz_user_action(request):
-    """Apply a user-management action via RCON. POST (CSRF). Re-checks lock.
+    """Apply a user-management action via RCON or the console FIFO.
 
-    Never writes PZ SQLite; PZ applies + persists. Passwords are not echoed.
+    POST (CSRF), re-checks the profile lock. Never writes PZ SQLite; PZ
+    applies + persists. Passwords are not echoed.
     """
-    from . import pz_users, rcon, rcon_config
+    from . import pz_users
 
     # Re-evaluate lock server-side (never trust client state).
     lock = pz_users.profile_lock()
@@ -574,18 +579,14 @@ def pz_user_action(request):
     except ValueError as exc:
         return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
 
-    cfg = rcon_config.resolve_rcon_config(servername=servername)
     if not lock['running']:
         return JsonResponse({'ok': False, 'error': _('Project Zomboid server is not running.')}, status=409)
-    if not cfg.rcon_enabled:
-        return JsonResponse({'ok': False, 'error': _('RCON is not enabled: set an RCON password in the server config.')}, status=400)
 
     try:
-        output = rcon.rcon_execute(cfg.host, cfg.port, cfg.password, command, timeout=cfg.timeout)
-    except rcon.RconAuthError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=401)
-    except rcon.RconError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+        result = pz_users.execute_command(command, servername=servername)
+    except pz_users.PzUserCommandError as exc:
+        status = {'auth': 401, 'rcon': 502}.get(exc.kind, 400)
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=status)
 
     # Re-read state from PZ SQLite (PZ has applied + persisted; small race tolerated).
     try:
@@ -597,4 +598,8 @@ def pz_user_action(request):
     except pz_users.PzDbError:
         bans = None
     # NOTE: `command` is intentionally NOT returned (adduser/setpassword carry secrets).
-    return JsonResponse({'ok': True, 'action': action, 'output': output, 'users': users, 'bans': bans, 'lock': lock})
+    return JsonResponse({
+        'ok': True, 'action': action, 'output': result['output'],
+        'transport': result['transport'], 'confirmed': result['confirmed'],
+        'users': users, 'bans': bans, 'lock': lock,
+    })

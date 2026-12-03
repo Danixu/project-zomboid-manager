@@ -176,7 +176,7 @@ App-level `PZ_*` (app `_setting`, **app-level `AppSetting` DB → `os.environ` �
 | Var | Default | Notes |
 |-----|---------|-------|
 | `PZ_SERVER_BINARY` | `start-server.sh`/`ProjectZomboidServer(64)`/`PZ_SERVER_DIR`/`PATH` | launcher path; app `_setting` app-DB→env→…; app-DB wins; `.env` no; `_start_attempts` pops child |
-| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir; `_setting`; `Dockerfile`; app-DB wins; `list_server_presets` `os.environ`; `_start_attempts` pops |
+| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir; `_setting`; `Dockerfile`; app-DB wins; `server_install_dir()`/`list_server_presets` (`STEAMAPPDIR`→env→app-DB); `_start_attempts` pops |
 | `PZ_SERVER_ARGS` | `''` | extra args `shlex.split`; `_setting`; app-DB wins; `.env` no; popped child |
 | `PZ_AUTOSTART` | `0` (app-level `AppSetting`; **not** env; `_ENV_NAMES` no) | app `app_flag('PZ_AUTOSTART', default=False)`; set in app-settings; default OFF; skipped `test`/`migrate`/`check`/…, reloader; `_start_attempts` pops |
 | `PZ_START_RETRIES` | `5` | extra attempts; total `1+N`; `0`=no retry; `_setting`; app-DB; `.env` no; not popped |
@@ -321,8 +321,10 @@ from the selected PZ ini / app `RCONPASSWORD`, **RCON disabled when
 PZ's RCON is a remote wrapper over the **same console commands** (`save`,
 `quit`, `players`, `adduser`, …). The manager uses the stdin FIFO
 (`run/pz-console.fifo`) for lifecycle (`quit`) because it also works when
-RCON is disabled, and RCON for interactive/admin commands (user management
-already mutates PZ through RCON; the DB is only read, never edited).
+RCON is disabled. User management prefers RCON (it returns output/errors) and
+falls back to the console FIFO when RCON is disabled; the PZ database is only
+read, never edited. The console fallback is fire-and-forget: the UI shows
+“sent via console, no RCON confirmation”.
 
 - `POST /rcon/exec/` (CSRF + perm) `command` → `{ok,command,output}` /
   `{ok:false,error}` (empty→400, not running→409, RCON off→400,

@@ -23,6 +23,9 @@
   var ds = root.dataset;
   var T = {
     stopped: ds.i18nStopped || 'Stopped', locked: ds.i18nLocked || 'Locked', rconReady: ds.i18nRconReady || 'RCON ready',
+    consoleReady: ds.i18nConsoleReady || 'Console ready',
+    noTransport: ds.i18nNoTransport || 'No RCON or console transport available.',
+    sentConsole: ds.i18nSentConsole || 'Sent via console (no RCON confirmation).',
     notRunning: ds.i18nNotRunning || 'Project Zomboid server is not running.',
     unknownActive: ds.i18nUnknownActive || 'Cannot determine which profile the server is using.',
     lockedGeneric: ds.i18nLockedGeneric || 'User management is locked.',
@@ -50,7 +53,7 @@
   function setText(id, t) { var n = document.getElementById(id); if (n) n.textContent = t; }
 
   // ---------- lock UI ----------
-  function renderLock(lock) {
+  function renderLock(lock, transport) {
     locked = !!(lock && lock.locked);
     addBtn.disabled = locked;
     if (locked) {
@@ -69,7 +72,9 @@
     // status badge
     if (!lock.running) { statusLabel.textContent = T.stopped; setStatus('danger'); }
     else if (locked) { statusLabel.textContent = T.locked; setStatus('warn'); }
-    else { statusLabel.textContent = T.rconReady; setStatus('ok'); }
+    else if (transport === 'rcon') { statusLabel.textContent = T.rconReady; setStatus('ok'); }
+    else if (transport === 'console') { statusLabel.textContent = T.consoleReady; setStatus('ok'); }
+    else { statusLabel.textContent = T.noTransport; setStatus('warn'); }
 
     var meta = [];
     if (lock.selected) meta.push('selected=' + lock.selected);
@@ -223,9 +228,13 @@
     fetch(actionUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken() }, body: bodyParams })
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: 'bad response' }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
-        if (d.lock) renderLock(d.lock);
-        if (!d.ok) { setText('pzu-error', d.error || T.error); }
-        else { setText('pzu-error', ''); if (d.bans) renderBans(d.bans); if (d.users) renderUsers(d.users); else refresh(); }
+        if (d.lock) renderLock(d.lock, d.transport);
+        if (!d.ok) { setText('pzu-error', d.error || T.error); setText('pzu-notice', ''); }
+        else {
+          setText('pzu-error', '');
+          setText('pzu-notice', d.transport === 'console' ? T.sentConsole : '');
+          if (d.bans) renderBans(d.bans); if (d.users) renderUsers(d.users); else refresh();
+        }
       })
       .catch(function (e) { setText('pzu-error', String(e)); });
   }
@@ -235,7 +244,7 @@
     fetch(dataUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
       .then(function (d) {
-        renderLock(d.lock || {});
+        renderLock(d.lock || {}, d.transport);
         roles = d.roles || []; accessLevels = d.access_levels || [];
         setText('pzu-error', d.error || '');
         renderBans(d.bans);     // compute banned sets first

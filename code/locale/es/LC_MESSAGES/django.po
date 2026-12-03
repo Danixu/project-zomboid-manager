@@ -625,6 +625,9 @@ msgid "Mod IDs"
 msgstr "IDs de mods"
 msgid "Self-managed mods"
 msgstr "Mods autogestionados"
+
+msgid "Locked while Self-managed mods is enabled."
+msgstr "Bloqueado mientras «Mods autogestionados» esté activado."
 msgid "Cache dir"
 msgstr "Carpeta de caché"
 msgid "Debug"
@@ -965,8 +968,8 @@ msgstr "Usuarios PZ"
 msgid "Project Zomboid users"
 msgstr "Usuarios de Project Zomboid"
 
-msgid "Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> (Project Zomboid persists them itself — the database is never edited directly)."
-msgstr "Estado de solo lectura de la base de datos del servidor PZ; los cambios se aplican en vivo vía <strong>RCON</strong> (Project Zomboid los persiste él mismo — la base de datos no se edita directamente)."
+msgid "Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly)."
+msgstr "Estado de solo lectura de la base de datos del servidor PZ; los cambios se aplican en vivo vía <strong>RCON</strong> o la consola del servidor cuando RCON está desactivado (Project Zomboid los persiste él mismo — la base de datos no se edita directamente)."
 
 msgid "Role"
 msgstr "Rol"
@@ -988,6 +991,15 @@ msgstr "Bloqueado"
 
 msgid "RCON ready"
 msgstr "RCON listo"
+
+msgid "Console ready"
+msgstr "Consola lista"
+
+msgid "No RCON or console transport available."
+msgstr "No hay RCON ni consola disponibles."
+
+msgid "Sent via console (no RCON confirmation)."
+msgstr "Enviado por consola (sin confirmación de RCON)."
 
 msgid "Cannot determine which profile the server is using."
 msgstr "No se puede determinar qué perfil está usando el servidor."

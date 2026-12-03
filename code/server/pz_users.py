@@ -28,6 +28,7 @@ PZ DB: `<CACHEDIR>/db/<SERVERNAME>.db`; INI `<CACHEDIR>/Server/<SERVERNAME>.ini`
 from __future__ import annotations
 
 import sqlite3
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +43,19 @@ ACCESS_LEVELS = ('banned', 'user', 'priority', 'observer', 'gm', 'moderator', 'a
 
 class PzDbError(Exception):
     """PZ database could not be read."""
+
+
+class PzUserCommandError(Exception):
+    """A user-management command could not be delivered.
+
+    ``kind`` is one of ``auth`` (RCON authentication failed), ``rcon``
+    (other RCON failure) or ``unavailable`` (neither RCON nor the console
+    FIFO is available).
+    """
+
+    def __init__(self, message: str, kind: str = 'unavailable'):
+        super().__init__(message)
+        self.kind = kind
 
 
 # ---------------------------------------------------------------------------
@@ -269,14 +283,25 @@ def user_state(username: str, servername: str | None = None) -> dict | None:
 # ---------------------------------------------------------------------------
 
 def pz_quote(value: str) -> str:
-    """Quote a PZ console argument; strip NUL + double-quote."""
-    return '"' + (value or '').replace('\x00', '').replace('"', '').strip() + '"'
+    """Quote a PZ console argument; strip NUL, quotes and line breaks."""
+    cleaned = (
+        (value or '')
+        .replace('\x00', '')
+        .replace('"', '')
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+        .strip()
+    )
+    return '"' + cleaned + '"'
 
 
 def _req(value, name):
     if value is None or not str(value).strip():
         raise ValueError(f'missing required field: {name}')
-    return str(value).strip()
+    text = str(value).strip()
+    if any(ch in text for ch in ('\x00', '\r', '\n')):
+        raise ValueError(f'invalid characters in {name}')
+    return text
 
 
 # Supported management actions -> native PZ RCON command.
@@ -353,3 +378,69 @@ def build_rcon_command(
     if action == 'unbanip':
         return f'unbanip {_req(ip, "ip")}'
     raise ValueError(f'unknown action: {action!r}')  # pragma: no cover
+
+
+# ---------------------------------------------------------------------------
+# Command transport: RCON first, console FIFO fallback
+# ---------------------------------------------------------------------------
+
+CONSOLE_SETTLE_SECONDS = 0.2
+
+
+def available_transport(servername: str | None = None) -> str:
+    """Preferred transport for mutations: ``'rcon'``, ``'console'`` or ``''``.
+
+    RCON is preferred because it returns command output and errors. When it is
+    disabled (empty ``RCONPassword``), the stdin FIFO is used instead, which
+    works without RCON but has no response channel.
+    """
+    try:
+        from . import rcon_config
+
+        if rcon_config.resolve_rcon_config(servername=servername).rcon_enabled:
+            return 'rcon'
+    except Exception:  # noqa: BLE001 - status display must never break
+        pass
+    if pz_server.console_available():
+        return 'console'
+    return ''
+
+
+def execute_command(command: str, *, servername: str | None = None) -> dict:
+    """Deliver one user-management command via RCON or the console FIFO.
+
+    Returns ``{'transport': 'rcon'|'console', 'output': str,
+    'confirmed': bool}``. RCON is used when configured; otherwise the command
+    is written to the PZ console FIFO and a short settle delay lets PZ apply
+    and persist it before the caller re-reads the database. The console has no
+    response channel, so ``confirmed`` is False in that case.
+
+    Raises :class:`PzUserCommandError` when neither transport is available or
+    RCON fails.
+    """
+    from . import rcon, rcon_config
+
+    try:
+        cfg = rcon_config.resolve_rcon_config(servername=servername)
+    except Exception as exc:  # noqa: BLE001
+        raise PzUserCommandError(f'Could not resolve RCON settings: {exc}') from exc
+
+    if cfg.rcon_enabled:
+        try:
+            output = rcon.rcon_execute(
+                cfg.host, cfg.port, cfg.password, command, timeout=cfg.timeout
+            )
+        except rcon.RconAuthError as exc:
+            raise PzUserCommandError(str(exc), kind='auth') from exc
+        except rcon.RconError as exc:
+            raise PzUserCommandError(str(exc), kind='rcon') from exc
+        return {'transport': 'rcon', 'output': output, 'confirmed': True}
+
+    if pz_server.send_console_command(command):
+        time.sleep(CONSOLE_SETTLE_SECONDS)
+        return {'transport': 'console', 'output': '', 'confirmed': False}
+
+    raise PzUserCommandError(
+        'RCON is not enabled and the PZ console is unavailable. '
+        'Set an RCON password or restart PZ from the manager.'
+    )

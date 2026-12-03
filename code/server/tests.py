@@ -681,6 +681,345 @@ class ServerConfigSelectionTests(TestCase):
         self.assertFalse(ServerProfile.objects.get(name='prod').is_selected)
         self.assertTrue(ServerProfile.objects.get(name='test').is_selected)
 
+    def test_self_managed_mods_lock_hint_is_rendered(self):
+        self.client.force_login(self._perm_user('cfg3'))
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            res = self.client.get(reverse('server:server-config'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'mods_lock.js')
+        self.assertContains(res, 'cfg-locked-hint')
+
+
+class ServerPresetApplicationTests(TestCase):
+    """`apply_server_preset()` mirrors entry.sh's Sandbox preset copy (in Python)."""
+
+    def setUp(self):
+        from . import pz_config
+        self.pz_config = pz_config
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.cache = self.base / 'cache'
+        self.install = self.base / 'install'
+        self.sandbox = self.install / 'media' / 'lua' / 'shared' / 'Sandbox'
+        self.sandbox.mkdir(parents=True)
+        self.dest = self.cache / 'Server' / 'servertest_SandboxVars.lua'
+
+    def _preset(self, name='Apocalypse', content='return {\n    Version = 6,\n}\n'):
+        (self.sandbox / f'{name}.lua').write_bytes(content.encode())
+
+    def _run(self, **overrides):
+        data = {'SERVERPRESET': 'Apocalypse', 'SERVERNAME': 'servertest',
+                'SERVERPRESETREPLACE': '0'}
+        data.update(overrides)
+        with mock.patch('server.pz_config.load', return_value=data), \
+             mock.patch('server.pz_config._cache_dir', return_value=self.cache), \
+             mock.patch('server.pz_config.server_install_dir', return_value=self.install):
+            return self.pz_config.apply_server_preset()
+
+    def test_no_preset_is_noop(self):
+        self.assertTrue(self._run(SERVERPRESET=''))
+        self.assertFalse(self.dest.exists())
+
+    def test_copies_preset_and_rewrites_return_line(self):
+        self._preset(content='return {\r\n    Version = 6,\r\n}\r\n')
+        self.assertTrue(self._run())
+        raw = self.dest.read_bytes()
+        self.assertTrue(raw.startswith(b'SandboxVars = {'))
+        self.assertNotIn(b'\r', raw)
+        self.assertEqual(stat.S_IMODE(self.dest.stat().st_mode), 0o644)
+
+    def test_existing_world_is_not_overwritten_by_default(self):
+        self._preset()
+        self.dest.parent.mkdir(parents=True)
+        self.dest.write_text('KEEP')
+        self.assertTrue(self._run())
+        self.assertEqual(self.dest.read_text(), 'KEEP')
+
+    def test_replace_flag_overwrites_existing_world(self):
+        self._preset()
+        self.dest.parent.mkdir(parents=True)
+        self.dest.write_text('OLD')
+        self.assertTrue(self._run(SERVERPRESETREPLACE='1'))
+        self.assertTrue(self.dest.read_text().startswith('SandboxVars = {'))
+
+    def test_replace_accepts_true(self):
+        self._preset()
+        self.dest.parent.mkdir(parents=True)
+        self.dest.write_text('OLD')
+        self.assertTrue(self._run(SERVERPRESETREPLACE='true'))
+        self.assertTrue(self.dest.read_text().startswith('SandboxVars = {'))
+
+    def test_missing_preset_aborts(self):
+        self.assertFalse(self._run())
+
+    def test_missing_preset_aborts_even_when_world_exists(self):
+        self.dest.parent.mkdir(parents=True)
+        self.dest.write_text('KEEP')
+        self.assertFalse(self._run())
+
+    def test_invalid_preset_name_is_rejected(self):
+        self.assertFalse(self._run(SERVERPRESET='../evil'))
+
+    def test_unknown_install_dir_aborts(self):
+        data = {'SERVERPRESET': 'Apocalypse', 'SERVERNAME': 'servertest',
+                'SERVERPRESETREPLACE': '0'}
+        with mock.patch('server.pz_config.load', return_value=data), \
+             mock.patch('server.pz_config._cache_dir', return_value=self.cache), \
+             mock.patch('server.pz_config.server_install_dir', return_value=None):
+            self.assertFalse(self.pz_config.apply_server_preset())
+
+    def test_list_server_presets_scans_install_and_includes_current(self):
+        self._preset('Apocalypse')
+        self._preset('Rising')
+        with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
+             mock.patch('server.pz_config._saved', return_value={'SERVERPRESET': 'Current'}):
+            self.assertEqual(
+                self.pz_config.list_server_presets(),
+                ['Apocalypse', 'Rising', 'Current'],
+            )
+
+
+class PresetStartIntegrationTests(TestCase):
+    def test_start_aborts_when_preset_cannot_be_applied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            binary = base / 'start-server.sh'
+            binary.write_text('')
+            run_dir = base / 'run'
+            run_dir.mkdir()
+            with mock.patch.object(pz_server, '_config_args', return_value=[]), \
+                 mock.patch.object(pz_server, '_config_env', return_value={}), \
+                 mock.patch.object(pz_server, '_ensure_server_ini'), \
+                 mock.patch.object(pz_server, '_apply_pre_start_actions'), \
+                 mock.patch('server.pz_config.apply_server_preset', return_value=False), \
+                 mock.patch.object(pz_server, '_launch_once') as launch:
+                result = pz_server._start_attempts(
+                    binary=binary, pidfile=run_dir / 'pz.pid', run_dir=run_dir,
+                    max_retries=0, delay=0,
+                )
+        self.assertIsNone(result)
+        launch.assert_not_called()
+
+
+class ModMapInstallTests(TestCase):
+    """`install_mod_maps()` mirrors search_folder.sh + entry.sh Map= merge."""
+
+    def setUp(self):
+        from . import pz_config
+        self.pz_config = pz_config
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.install = self.base / 'install'
+        self.cache = self.base / 'cache'
+        self.content = self.install / 'steamapps' / 'workshop' / 'content' / '108600'
+        (self.install / 'media' / 'maps').mkdir(parents=True)
+        self.content.mkdir(parents=True)
+        self.ini = self.cache / 'Server' / 'servertest.ini'
+        self.spawn = self.cache / 'Server' / 'servertest_spawnregions.lua'
+
+    def _add_mod_map(self, workshop_id, mod, map_name, spawnpoints=False):
+        root = self.content / workshop_id / 'mods' / mod / 'media' / 'maps' / map_name
+        root.mkdir(parents=True)
+        (root / 'map.info').write_text('x')
+        if spawnpoints:
+            (root / 'spawnpoints.lua').write_text('return {}')
+        return root
+
+    def _run(self):
+        with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
+             mock.patch('server.pz_config._cache_dir', return_value=self.cache), \
+             mock.patch('server.pz_config._saved', return_value={'SERVERNAME': 'servertest'}):
+            return self.pz_config.install_mod_maps()
+
+    def _write_ini(self, text):
+        self.ini.parent.mkdir(parents=True, exist_ok=True)
+        self.ini.write_text(text)
+
+    def _map_line(self):
+        for line in self.ini.read_text().splitlines():
+            if line.startswith('Map='):
+                return line[len('Map='):]
+        return None
+
+    def test_copies_missing_map_and_merges_into_existing_ini(self):
+        self._add_mod_map('111', 'AZSpawnMod', 'AZSpawn')
+        self._write_ini('Map=Custom;Muldraugh, KY\nOther=1\n')
+        result = self._run()
+
+        dest = self.install / 'media' / 'maps' / 'AZSpawn'
+        self.assertTrue((dest / 'map.info').is_file())
+        self.assertEqual(result['copied'], ['AZSpawn'])
+        self.assertEqual(result['maps'], ['AZSpawn'])
+        self.assertEqual(self._map_line(), 'Custom;AZSpawn;Muldraugh, KY')
+        self.assertIn('Other=1', self.ini.read_text())
+
+    def test_duplicate_maps_are_copied_and_merged_once(self):
+        self._add_mod_map('111', 'ModA', 'AZSpawn')
+        self._add_mod_map('222', 'ModB', 'AZSpawn')
+        self._add_mod_map('222', 'ModB', 'OtherMap')
+        self._write_ini('Map=Muldraugh, KY\n')
+        result = self._run()
+
+        self.assertEqual(result['copied'], ['AZSpawn', 'OtherMap'])
+        self.assertEqual(result['maps'], ['AZSpawn', 'OtherMap'])
+        self.assertEqual(self._map_line(), 'AZSpawn;OtherMap;Muldraugh, KY')
+
+    def test_existing_map_directory_is_not_overwritten(self):
+        existing = self.install / 'media' / 'maps' / 'AZSpawn'
+        existing.mkdir(parents=True)
+        (existing / 'keep.txt').write_text('keep')
+        self._add_mod_map('111', 'ModA', 'AZSpawn')
+        self._write_ini('Map=Muldraugh, KY\n')
+        result = self._run()
+
+        self.assertEqual(result['copied'], [])
+        self.assertTrue((existing / 'keep.txt').is_file())
+        self.assertFalse((existing / 'map.info').exists())
+
+    def test_base_map_stays_last_and_is_not_duplicated(self):
+        self._add_mod_map('111', 'ModA', 'A')
+        self._add_mod_map('111', 'ModA', 'B')
+        self._write_ini('Map=Muldraugh, KY;A;A\n')
+        self._run()
+        self.assertEqual(self._map_line(), 'A;B;Muldraugh, KY')
+
+    def test_no_detected_maps_leaves_ini_untouched(self):
+        self._write_ini('Map=Custom;Muldraugh, KY\n')
+        result = self._run()
+        self.assertEqual(result['maps'], [])
+        self.assertEqual(self._map_line(), 'Custom;Muldraugh, KY')
+
+    def test_unsafe_map_names_are_skipped(self):
+        self._add_mod_map('111', 'ModA', 'bad;name')
+        self._write_ini('Map=Muldraugh, KY\n')
+        result = self._run()
+        self.assertEqual(result['maps'], [])
+        self.assertFalse((self.install / 'media' / 'maps' / 'bad;name').exists())
+
+    def test_missing_workshop_dir_is_not_an_error(self):
+        self.content.rmdir()
+        self._write_ini('Map=Custom\n')
+        result = self._run()
+        self.assertEqual(result['maps'], [])
+        self.assertEqual(self._map_line(), 'Custom')
+
+    def test_spawn_regions_added_once_for_maps_with_spawnpoints(self):
+        self._add_mod_map('111', 'ModA', 'AZSpawn', spawnpoints=True)
+        self._write_ini('Map=Muldraugh, KY\n')
+        self.spawn.parent.mkdir(parents=True, exist_ok=True)
+        self.spawn.write_text(
+            'function SpawnRegions()\n'
+            '\treturn {\n'
+            '\t\t{ name = "Muldraugh, KY", file = "media/maps/Muldraugh, KY/spawnpoints.lua" },\n'
+            '\t}\n'
+            'end\n'
+        )
+        result = self._run()
+        self.assertEqual(result['spawn_regions'], ['AZSpawn'])
+        text = self.spawn.read_text()
+        self.assertIn(
+            '{ name = "AZSpawn", file = "media/maps/AZSpawn/spawnpoints.lua" },',
+            text,
+        )
+        self.assertEqual(text.count('"AZSpawn"'), 1)
+
+        # A second run must not duplicate the entry.
+        self._run()
+        self.assertEqual(self.spawn.read_text().count('"AZSpawn"'), 1)
+
+    def test_spawn_regions_skipped_without_spawnpoints_file(self):
+        self._add_mod_map('111', 'ModA', 'NoSpawn')
+        self._write_ini('Map=Muldraugh, KY\n')
+        self.spawn.parent.mkdir(parents=True, exist_ok=True)
+        original = (
+            'function SpawnRegions()\n'
+            '\treturn {\n'
+            '\t}\n'
+            'end\n'
+        )
+        self.spawn.write_text(original)
+        result = self._run()
+        self.assertEqual(result['spawn_regions'], [])
+        self.assertEqual(self.spawn.read_text(), original)
+
+    def test_missing_spawnregions_file_is_not_an_error(self):
+        self._add_mod_map('111', 'ModA', 'AZSpawn', spawnpoints=True)
+        self._write_ini('Map=Muldraugh, KY\n')
+        result = self._run()
+        self.assertEqual(result['spawn_regions'], [])
+
+
+class SelfManagedModsIniTests(TestCase):
+    """SELF_MANAGED_MODS must leave Mods/WorkshopItems untouched in the INI."""
+
+    def setUp(self):
+        from . import pz_config
+        from .models import ServerProfile
+        self.pz_config = pz_config
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name) / 'cache'
+        self.prof = ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={'SELF_MANAGED_MODS': '1'},
+        )
+
+    def _seed(self, text):
+        path = self.cache / 'Server' / 'servertest.ini'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def _write(self, values):
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            return self.pz_config.write_server_ini(values, servername='servertest')
+
+    def test_self_managed_leaves_existing_mod_lines_untouched(self):
+        path = self._seed('Mods=ManualMod\nWorkshopItems=999\nOther=1\n')
+        self._write({'SELF_MANAGED_MODS': '1', 'MOD_IDS': 'newmod', 'WORKSHOP_IDS': '123'})
+        text = path.read_text()
+        self.assertIn('Mods=ManualMod', text)
+        self.assertIn('WorkshopItems=999', text)
+        self.assertNotIn('newmod', text)
+        self.assertIn('Other=1', text)
+
+    def test_self_managed_does_not_clear_empty_mods(self):
+        path = self._seed('Mods=ManualMod\nWorkshopItems=999\n')
+        self._write({'SELF_MANAGED_MODS': '1', 'MOD_IDS': '', 'WORKSHOP_IDS': ''})
+        text = path.read_text()
+        self.assertIn('Mods=ManualMod', text)
+        self.assertIn('WorkshopItems=999', text)
+
+    def test_flag_read_from_profile_when_not_in_values(self):
+        path = self._seed('Mods=ManualMod\nWorkshopItems=999\n')
+        self._write({'MOD_IDS': 'newmod', 'WORKSHOP_IDS': '123'})
+        text = path.read_text()
+        self.assertIn('Mods=ManualMod', text)
+        self.assertIn('WorkshopItems=999', text)
+        self.assertNotIn('newmod', text)
+
+    def test_disabled_updates_mod_lines(self):
+        self.prof.settings = {'SELF_MANAGED_MODS': '0'}
+        self.prof.save(update_fields=['settings'])
+        path = self._seed('Mods=Old\nWorkshopItems=111\n')
+        self._write({'SELF_MANAGED_MODS': '0', 'MOD_IDS': 'newmod', 'WORKSHOP_IDS': '222'})
+        text = path.read_text()
+        self.assertIn('Mods=newmod', text)
+        self.assertIn('WorkshopItems=222', text)
+        self.assertNotIn('Mods=Old', text)
+
+    def test_disabled_empty_values_remove_lines(self):
+        self.prof.settings = {'SELF_MANAGED_MODS': '0'}
+        self.prof.save(update_fields=['settings'])
+        path = self._seed('Mods=Old\nWorkshopItems=111\nOther=1\n')
+        self._write({'SELF_MANAGED_MODS': '0', 'MOD_IDS': '', 'WORKSHOP_IDS': ''})
+        text = path.read_text()
+        self.assertNotIn('Mods=', text)
+        self.assertNotIn('WorkshopItems=', text)
+        self.assertIn('Other=1', text)
+
 
 class ActiveServerNameTests(TestCase):
     def test_servername_from_proc_cmdline(self):
@@ -867,9 +1206,26 @@ class PzUsersViewTests(TestCase):
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
              mock.patch('server.pz_users.list_roles', return_value=[]), \
              mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.pz_server.send_console_command', return_value=False), \
              mock.patch('server.rcon.rcon_execute') as ex:
             res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
         self.assertEqual(res.status_code, 400); ex.assert_not_called()
+
+    def test_action_uses_console_when_rcon_disabled(self):
+        self.client.force_login(self._perm_user('pzu9'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='', timeout=1.0)
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_roles', return_value=[]), \
+             mock.patch('server.pz_users.list_users', return_value=[]), \
+             mock.patch('server.pz_users.list_bans', return_value={'entries': []}), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.pz_server.send_console_command', return_value=True) as send, \
+             mock.patch('server.pz_users.time.sleep'):
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
+        self.assertEqual(res.status_code, 200); d = res.json()
+        self.assertTrue(d['ok']); self.assertEqual(d['transport'], 'console')
+        self.assertFalse(d['confirmed']); send.assert_called_once_with('grantadmin "x"')
 
     def test_setpassword_not_echoed(self):
         self.client.force_login(self._perm_user('pzu8'))
@@ -914,6 +1270,9 @@ class PzServerGracefulStopTests(TestCase):
                 self.assertEqual(os.read(rfd, 16), b'quit\n')
             finally:
                 os.close(rfd)
+
+    def test_send_console_command_rejects_newlines(self):
+        self.assertFalse(pz_server.send_console_command('quit\nshutdown'))
 
     def test_stop_sends_quit_and_waits_for_exit(self):
         with mock.patch.object(pz_server, 'process', None), \
@@ -1009,3 +1368,56 @@ class PzStopViewTests(TestCase):
             res = self.client.post(reverse('server:pz-restart'), follow=True)
         self.assertEqual(res.status_code, 200)
         restart.assert_called_once()
+
+
+class PzUserTransportTests(TestCase):
+    def _cfg(self, password=''):
+        return rcon_config.RconConfig(host='127.0.0.1', port=27015, password=password, timeout=1.0)
+
+    def test_rcon_preferred_when_enabled(self):
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')), \
+             mock.patch('server.rcon.rcon_execute', return_value='ok') as execute:
+            result = pz_users.execute_command('players', servername='s')
+
+        self.assertEqual(result['transport'], 'rcon')
+        self.assertTrue(result['confirmed'])
+        self.assertEqual(result['output'], 'ok')
+        execute.assert_called_once()
+
+    def test_console_fallback_when_rcon_disabled(self):
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
+             mock.patch('server.pz_server.send_console_command', return_value=True) as send, \
+             mock.patch('server.pz_users.time.sleep') as sleep:
+            result = pz_users.execute_command('grantadmin "x"', servername='s')
+
+        self.assertEqual(result['transport'], 'console')
+        self.assertFalse(result['confirmed'])
+        self.assertEqual(result['output'], '')
+        send.assert_called_once_with('grantadmin "x"')
+        sleep.assert_called_once()
+
+    def test_unavailable_when_no_rcon_or_console(self):
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
+             mock.patch('server.pz_server.send_console_command', return_value=False):
+            with self.assertRaises(pz_users.PzUserCommandError) as ctx:
+                pz_users.execute_command('players')
+
+        self.assertEqual(ctx.exception.kind, 'unavailable')
+
+    def test_rcon_auth_error_is_tagged(self):
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')), \
+             mock.patch('server.rcon.rcon_execute', side_effect=rcon.RconAuthError('bad password')):
+            with self.assertRaises(pz_users.PzUserCommandError) as ctx:
+                pz_users.execute_command('players')
+
+        self.assertEqual(ctx.exception.kind, 'auth')
+
+    def test_available_transport_prefers_rcon_then_console(self):
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')):
+            self.assertEqual(pz_users.available_transport(), 'rcon')
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
+             mock.patch('server.pz_server.console_available', return_value=True):
+            self.assertEqual(pz_users.available_transport(), 'console')
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
+             mock.patch('server.pz_server.console_available', return_value=False):
+            self.assertEqual(pz_users.available_transport(), '')

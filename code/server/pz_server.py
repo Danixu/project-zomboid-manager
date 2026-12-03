@@ -466,7 +466,24 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
         logger.error('Could not open PZ log file %s: %s', log_path, exc)
         return None
 
+    # Apply the selected Sandbox preset before PZ reads it. Abort the start
+    # when a configured preset is invalid/missing (same as the base entry.sh).
+    try:
+        from . import pz_config as _pz_config_preset
+        if not _pz_config_preset.apply_server_preset():
+            logger.error('Aborting PZ start: the configured server preset could not be applied.')
+            return None
+    except Exception as exc:  # noqa: BLE001 - never crash the launcher
+        logger.warning('Could not apply the PZ server preset: %s', exc)
+
     _ensure_server_ini()
+    # Copy workshop maps and merge Map= / spawn regions before launching PZ
+    # (equivalent to the base image's search_folder.sh). Never aborts a start.
+    try:
+        from . import pz_config as _pz_config_maps
+        _pz_config_maps.install_mod_maps()
+    except Exception as exc:  # noqa: BLE001 - map scanning must not crash the launcher
+        logger.warning('Could not install workshop maps: %s', exc)
     # Apply persisted pre-start actions (forced Steam updates / client swap).
     _apply_pre_start_actions()
 
@@ -587,6 +604,10 @@ def send_console_command(command: str) -> bool:
     text = (command or '').strip()
     if not text:
         return False
+    if '\n' in text or '\r' in text:
+        # A newline would be parsed by PZ as a second console command.
+        logger.warning('Refusing PZ console command containing a newline.')
+        return False
     path = _console_path()
     try:
         fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK)
@@ -604,6 +625,23 @@ def send_console_command(command: str) -> bool:
         except OSError:
             pass
     logger.info('Sent %r to the PZ console.', text)
+    return True
+
+
+def console_available() -> bool:
+    """Whether a live PZ process is reading from the console FIFO.
+
+    Opening the FIFO write-only without blocking only succeeds when a reader
+    is present, so a stale FIFO left by a dead process returns False.
+    """
+    try:
+        fd = os.open(_console_path(), os.O_WRONLY | os.O_NONBLOCK)
+    except OSError:
+        return False
+    try:
+        os.close(fd)
+    except OSError:
+        pass
     return True
 
 

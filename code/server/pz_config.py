@@ -11,10 +11,15 @@ AND known `INI_KEYS` written to `<cache>/Server/<NAME>.ini`
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
+import shutil
 from pathlib import Path
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 # field: (label, section, kind, env_name, cli_arg, help)
@@ -431,14 +436,29 @@ def list_server_inis(current: str | None = None) -> list[str]:
     return names
 
 
+def server_install_dir() -> Path | None:
+    """PZ install directory used for presets, or None if unknown.
+
+    Mirrors the lookup used by the launcher: ``STEAMAPPDIR`` first, then the
+    app-level ``PZ_SERVER_DIR`` setting / environment variable.
+    """
+    base = (
+        os.environ.get('STEAMAPPDIR')
+        or os.environ.get('PZ_SERVER_DIR')
+        or app_setting('PZ_SERVER_DIR', '')
+        or ''
+    )
+    return Path(base).expanduser() if base else None
+
+
 def list_server_presets(servername: str | None = None) -> list[str]:
     """Names of PZ world presets available locally.
 
-    Scans `<STEAMAPPDIR>/media/lua/shared/Sandbox/*.lua` (same dir the base
+    Scans `<install>/media/lua/shared/Sandbox/*.lua` (same dir the base
     image's bash uses) and returns the file stems as preset names.
     """
-    base = os.environ.get('STEAMAPPDIR') or os.environ.get('PZ_SERVER_DIR') or ''
-    sandbox_dir = Path(base) / 'media' / 'lua' / 'shared' / 'Sandbox' if base else None
+    install = server_install_dir()
+    sandbox_dir = install / 'media' / 'lua' / 'shared' / 'Sandbox' if install else None
     names: list[str] = []
     if sandbox_dir is not None:
         try:
@@ -450,6 +470,259 @@ def list_server_presets(servername: str | None = None) -> list[str]:
     if current and current not in names:
         names.append(current)
     return names
+
+
+_PRESET_NAME_RE = re.compile(r'[A-Za-z0-9_. -]+')
+
+
+def apply_server_preset(servername: str | None = None) -> bool:
+    """Copy the selected Sandbox preset into the server profile.
+
+    Mirrors the base image's ``entry.sh``: the preset is copied to
+    ``<cache>/Server/<name>_SandboxVars.lua`` when that file does not exist or
+    when ``SERVERPRESETREPLACE`` is armed. The first ``return`` line is
+    rewritten to ``SandboxVars = {``, line endings are normalised to LF and
+    the file mode is set to 644 — all with Python, no external tools.
+
+    Returns False when a configured preset is invalid/missing or cannot be
+    written, so the caller can abort the start (as ``entry.sh`` does).
+    """
+    data = load(servername)
+    preset = str(data.get('SERVERPRESET') or '').strip()
+    if not preset:
+        return True
+    if not _PRESET_NAME_RE.fullmatch(preset) or preset in ('.', '..'):
+        logger.error('Invalid SERVERPRESET %r; refusing to copy it.', preset)
+        return False
+
+    name = (servername or data.get('SERVERNAME') or 'servertest').strip() or 'servertest'
+    dest = _cache_dir() / 'Server' / f'{name}_SandboxVars.lua'
+    replace = str(data.get('SERVERPRESETREPLACE') or '').strip().lower() in ('1', 'true')
+
+    install = server_install_dir()
+    source = (
+        install / 'media' / 'lua' / 'shared' / 'Sandbox' / f'{preset}.lua'
+        if install is not None else None
+    )
+    # Validate the configured preset even when the world already exists.
+    if source is not None and not source.is_file():
+        logger.error(
+            'SERVERPRESET=%s does not exist at %s; aborting PZ start.', preset, source
+        )
+        return False
+
+    if dest.exists() and not replace:
+        return True
+    if source is None:
+        logger.error('SERVERPRESET=%s is set but the PZ install dir is unknown.', preset)
+        return False
+
+    try:
+        raw = source.read_bytes()
+        # dos2unix equivalent: CRLF and lone CR -> LF.
+        raw = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+        lines = raw.split(b'\n')
+        if lines and lines[0].lstrip().startswith(b'return'):
+            indent = lines[0][:len(lines[0]) - len(lines[0].lstrip())]
+            lines[0] = indent + b'SandboxVars = {'
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b'\n'.join(lines))
+        dest.chmod(0o644)
+    except OSError as exc:
+        logger.error('Could not apply SERVERPRESET=%s to %s: %s', preset, dest, exc)
+        return False
+
+    logger.info('Applied world preset %s -> %s', preset, dest)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Workshop maps + spawn regions (equivalent of the base image's search_folder.sh)
+# ---------------------------------------------------------------------------
+
+WORKSHOP_APP_ID = '108600'
+BASE_MAP = 'Muldraugh, KY'
+_MAP_NAME_RE = re.compile(r'[^;\r\n"\\]+')
+
+
+def workshop_content_dir() -> Path | None:
+    """Workshop content directory to scan for maps, or None if unknown."""
+    install = server_install_dir()
+    if install is None:
+        return None
+    return install / 'steamapps' / 'workshop' / 'content' / WORKSHOP_APP_ID
+
+
+def _iter_mod_map_dirs(content_dir: Path):
+    """Yield ``(map_name, source_dir)`` for every map shipped by workshop mods.
+
+    Mirrors ``search_folder.sh``: ``<content>/<item>/mods/<mod>/media/maps/*``.
+    Directories are scanned in sorted order for deterministic results.
+    """
+    try:
+        items = sorted(p for p in content_dir.iterdir() if p.is_dir())
+    except OSError:
+        return
+    for item in items:
+        mods_dir = item / 'mods'
+        if not mods_dir.is_dir():
+            continue
+        try:
+            mods = sorted(p for p in mods_dir.iterdir() if p.is_dir())
+        except OSError:
+            continue
+        for mod in mods:
+            maps_dir = mod / 'media' / 'maps'
+            if not maps_dir.is_dir():
+                continue
+            try:
+                map_dirs = sorted(p for p in maps_dir.iterdir() if p.is_dir())
+            except OSError:
+                continue
+            for source in map_dirs:
+                yield source.name, source
+
+
+def _is_safe_map_name(name: str) -> bool:
+    """Whether a map directory name can be used in ``Map=`` / a Lua string."""
+    return bool(name) and name not in ('.', '..') and bool(_MAP_NAME_RE.fullmatch(name))
+
+
+def merge_map_entries(current: str, found: list[str]) -> str:
+    """Merge detected maps into an existing ``Map=`` value.
+
+    Keeps the current order, appends newly found maps, removes duplicates and
+    always leaves ``Muldraugh, KY`` last (where PZ expects the base map).
+    """
+    merged: list[str] = []
+    seen: set[str] = set()
+
+    def add(entry: str) -> None:
+        entry = (entry or '').strip()
+        if not entry or entry == BASE_MAP or entry in seen:
+            return
+        seen.add(entry)
+        merged.append(entry)
+
+    for entry in (current or '').split(';'):
+        add(entry)
+    for entry in found:
+        add(entry)
+    return ';'.join(merged + [BASE_MAP])
+
+
+def _spawnregions_path(servername: str | None = None) -> Path:
+    name = servername or _saved().get('SERVERNAME') or 'servertest'
+    return _cache_dir() / 'Server' / f'{name}_spawnregions.lua'
+
+
+def _add_spawn_regions(maps: list[str], servername: str | None = None) -> list[str]:
+    """Add spawn regions for ``maps`` to the server's spawnregions Lua file.
+
+    Only maps that ship a ``spawnpoints.lua`` are added. The file is created by
+    PZ on its first run, so a missing file is not an error (same as entry.sh).
+    """
+    install = server_install_dir()
+    if install is None:
+        return []
+    path = _spawnregions_path(servername)
+    if not path.is_file():
+        logger.info('Spawn regions file %s does not exist yet; skipping.', path)
+        return []
+    try:
+        lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError as exc:
+        logger.warning('Could not read spawn regions file %s: %s', path, exc)
+        return []
+
+    # Find the `return {` that follows `function SpawnRegions()`.
+    insert_at = None
+    in_function = False
+    for index, line in enumerate(lines):
+        if 'function SpawnRegions' in line:
+            in_function = True
+            continue
+        if in_function and 'return' in line and '{' in line:
+            insert_at = index + 1
+            break
+    if insert_at is None:
+        logger.warning('Could not find the SpawnRegions() table in %s.', path)
+        return []
+
+    text = '\n'.join(lines)
+    added: list[str] = []
+    for map_name in maps:
+        if f'"{map_name}"' in text:
+            continue
+        spawn = install / 'media' / 'maps' / map_name / 'spawnpoints.lua'
+        if not spawn.is_file():
+            continue
+        entry = (
+            f'\t\t{{ name = "{map_name}", '
+            f'file = "media/maps/{map_name}/spawnpoints.lua" }},'
+        )
+        lines.insert(insert_at, entry)
+        insert_at += 1
+        text = '\n'.join(lines)
+        added.append(map_name)
+
+    if added:
+        try:
+            path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        except OSError as exc:
+            logger.warning('Could not write spawn regions file %s: %s', path, exc)
+            return []
+        logger.info('Added spawn regions for %s', ', '.join(added))
+    return added
+
+
+def install_mod_maps(servername: str | None = None) -> dict:
+    """Copy workshop maps and merge ``Map=`` / spawn regions before PZ starts.
+
+    Equivalent to ``search_folder.sh`` + the merge logic in ``entry.sh``:
+    only maps missing from ``<install>/media/maps`` are copied, the existing
+    ``Map=`` order is preserved, duplicates are dropped and ``Muldraugh, KY``
+    stays last. Never raises; returns a summary dict for tests/logging.
+    """
+    result: dict = {'maps': [], 'copied': [], 'map_line': None, 'spawn_regions': []}
+    install = server_install_dir()
+    content = workshop_content_dir()
+    if install is None or content is None or not content.is_dir():
+        return result
+
+    maps_dest = install / 'media' / 'maps'
+    found: list[str] = []
+    for name, source in _iter_mod_map_dirs(content):
+        if not _is_safe_map_name(name):
+            logger.warning('Skipping map with unsafe name %r from %s', name, source)
+            continue
+        found.append(name)
+        dest = maps_dest / name
+        if dest.exists():
+            continue
+        try:
+            maps_dest.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, dest)
+        except OSError as exc:
+            logger.warning('Could not copy mod map %s -> %s: %s', source, dest, exc)
+            continue
+        result['copied'].append(name)
+        logger.info('Copied mod map %s -> %s', source, dest)
+
+    result['maps'] = list(dict.fromkeys(found))
+    if not result['maps']:
+        return result
+
+    current = read_server_ini(servername).get('Map', '')
+    result['map_line'] = merge_map_entries(current, result['maps'])
+    try:
+        set_server_ini_value('Map', result['map_line'], servername=servername)
+    except OSError as exc:
+        logger.warning('Could not write Map= to the server INI: %s', exc)
+        return result
+
+    result['spawn_regions'] = _add_spawn_regions(result['maps'], servername=servername)
+    return result
 
 
 def select_server(name: str) -> None:
@@ -586,14 +859,24 @@ def write_server_ini(values: dict[str, str], servername: str | None = None) -> P
     Preserves unknown lines; updates known keys; appends missing ones.
     INI-related keys are applied before PZ starts. App-level profile data
     lives in the DB (ServerProfile), not on disk.
+
+    When ``SELF_MANAGED_MODS`` is enabled, ``Mods``/``WorkshopItems`` are left
+    untouched (same as the base image's entry.sh) so manual mod lists survive.
     """
     name = servername or values.get('SERVERNAME') or _saved().get('SERVERNAME') or 'servertest'
     path = server_ini_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
 
+    self_managed_flag = values.get('SELF_MANAGED_MODS')
+    if self_managed_flag is None:
+        self_managed_flag = _saved(servername).get('SELF_MANAGED_MODS', '0')
+    self_managed = _norm_bool(self_managed_flag) == '1'
+
     updates: dict[str, str | None] = {}
     for field, key in INI_KEYS.items():
         if field not in values:
+            continue
+        if self_managed and field in ('MOD_IDS', 'WORKSHOP_IDS'):
             continue
         raw = (values.get(field) or '').strip()
         if raw == '':
@@ -621,6 +904,40 @@ def write_server_ini(values: dict[str, str], servername: str | None = None) -> P
             out.append(f'{k}={v}')
 
     header = '# Project Zomboid server config (created by Project Zomboid Manager)\n' if not path.exists() and not lines else ''
+    path.write_text(header + '\n'.join(out).rstrip('\n') + '\n', encoding='utf-8')
+    return path
+
+
+def set_server_ini_value(key: str, value: str, servername: str | None = None) -> Path:
+    """Set one raw INI key (e.g. ``Map``), preserving every other line.
+
+    Replacement never duplicates the key: the first matching line is rewritten
+    and later duplicates are removed; a missing key is appended.
+    """
+    name = servername or _saved().get('SERVERNAME') or 'servertest'
+    path = server_ini_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existed = path.exists()
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if existed else []
+    out: list[str] = []
+    written = False
+    for line in lines:
+        st = line.strip()
+        if (
+            st and not st.startswith(('#', ';')) and '=' in st
+            and st.partition('=')[0].strip() == key
+        ):
+            if not written:
+                out.append(f'{key}={value}')
+                written = True
+            continue
+        out.append(line)
+    if not written:
+        out.append(f'{key}={value}')
+
+    header = '' if existed or lines else (
+        '# Project Zomboid server config (created by Project Zomboid Manager)\n'
+    )
     path.write_text(header + '\n'.join(out).rstrip('\n') + '\n', encoding='utf-8')
     return path
 

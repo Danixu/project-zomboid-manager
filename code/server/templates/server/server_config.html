@@ -107,6 +107,9 @@
                     {% endwith %}
                   {% else %}
                     <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                    {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
+                      <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
+                    {% endif %}
                   {% endif %}
                 {% endif %}
               {% endif %}
@@ -141,4 +144,4 @@
   </div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'server/js/settings_reset.js' %}"></script><script src="{% static 'server/js/mods_lock.js' %}"></script>{% endblock %}

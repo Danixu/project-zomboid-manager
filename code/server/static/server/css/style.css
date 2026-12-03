@@ -425,6 +425,13 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-section legend { font-weight: 700; color: var(--accent-2); padding: 0 .4rem; }
 .cfg-field { display: flex; flex-direction: column; gap: .2rem; margin: .6rem 0; font-size: .88rem; }
 .cfg-field input[type="checkbox"] { align-self: flex-start; }
+.cfg-field input.cfg-locked {
+  opacity: .55;
+  cursor: not-allowed;
+  background: var(--panel-2);
+  color: var(--text-dim);
+}
+.cfg-locked-hint { color: var(--text-dim) !important; font-style: italic; }
 .pwd-wrap { position: relative; display: block; }
 .pwd-wrap input { padding-right: 2.4rem; }
 .pwd-toggle {
