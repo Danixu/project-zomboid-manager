@@ -18,6 +18,8 @@
   var locked = true;
   var roles = [];          // [{name,...}]
   var accessLevels = [];   // names
+  var bannedNames = [];    // usernames banned (role=banned or in bannedip)
+  var bannedSteam = [];    // banned SteamIDs
   var ds = root.dataset;
   var T = {
     stopped: ds.i18nStopped || 'Stopped', locked: ds.i18nLocked || 'Locked', rconReady: ds.i18nRconReady || 'RCON ready',
@@ -28,8 +30,11 @@
     noBans: ds.i18nNoBans || 'No bans.',
     kickReason: ds.i18nKickReason || 'Kick reason (optional)', banReason: ds.i18nBanReason || 'Ban reason (optional)',
     newPassword: ds.i18nNewPassword || 'New password', newUsername: ds.i18nNewUsername || 'New username',
-    kick: ds.i18nKick || 'Kick', ban: ds.i18nBan || 'Ban', unban: ds.i18nUnban || 'Unban', remove: ds.i18nRemove || 'Remove', passwordBtn: ds.i18nPasswordBtn || 'Password',
-    banConfirm: ds.i18nBanConfirm || 'Ban this user?', removeConfirm: ds.i18nRemoveConfirm || 'Remove this user from whitelist?', error: ds.i18nError || 'Error'
+    role: ds.i18nRole || 'Role', kick: ds.i18nKick || 'Kick', ban: ds.i18nBan || 'Ban', unban: ds.i18nUnban || 'Unban', passwordBtn: ds.i18nPasswordBtn || 'Password', del: ds.i18nDelete || 'Delete',
+    banConfirm: ds.i18nBanConfirm || 'Ban this user?', deleteConfirm: ds.i18nDeleteConfirm || 'Remove this user from whitelist?', error: ds.i18nError || 'Error',
+    bannedUsers: ds.i18nBannedUsers || 'Banned users', steamBans: ds.i18nSteamBans || 'Banned SteamIDs', ipBans: ds.i18nIpBans || 'Banned IPs',
+    reason: ds.i18nReason || 'Reason', type: ds.i18nType || 'Type',
+    usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP'
   };
 
   function csrfToken() {
@@ -77,14 +82,16 @@
   // ---------- render users ----------
   function renderUsers(users) {
     clear(body);
-    if (!users || !users.length) { var tr = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 6; td.className = 'muted'; td.textContent = '—'; tr.appendChild(td); body.appendChild(tr); return; }
+    if (!users || !users.length) { var tr = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 5; td.className = 'muted'; td.textContent = '—'; tr.appendChild(td); body.appendChild(tr); return; }
     users.forEach(function (u) {
       var tr = document.createElement('tr');
       tr.appendChild(cell(u.username));
-      // role selector
+      // role selector (unified `.combo` style)
       var roleTd = document.createElement('td');
+      var combo = document.createElement('span'); combo.className = 'combo pz-role';
       var sel = document.createElement('select');
       sel.dataset.user = u.username || '';
+      sel.setAttribute('aria-label', T.role || 'Role');
       var names = roles.length ? roles.map(function (r) { return r.name; }) : accessLevels;
       // ensure current role present
       if (u.role_name && names.indexOf(u.role_name) === -1) names = [u.role_name].concat(names);
@@ -96,18 +103,22 @@
       sel.addEventListener('change', function () {
         doAction('setaccesslevel', { username: u.username, role: sel.value });
       });
-      roleTd.appendChild(sel); tr.appendChild(roleTd);
+      combo.appendChild(sel); roleTd.appendChild(combo); tr.appendChild(roleTd);
 
       tr.appendChild(cell(u.steamid));
       tr.appendChild(cell(u.lastConnection));
-      tr.appendChild(cell(u.has_password ? '••••' : '—'));
 
       var actions = document.createElement('td'); actions.className = 'row-actions';
-      actions.appendChild(mkBtn(T.passwordBtn, function () { var p = prompt(T.newPassword + (u.username ? ' — ' + u.username : '')); if (p !== null && p !== '') doAction('setpassword', { username: u.username, password: p }); }));
-      actions.appendChild(mkBtn(T.kick, function () { var r = prompt(T.kickReason) || ''; doAction('kickuser', { username: u.username, reason: r }); }));
-      actions.appendChild(mkBtn(T.ban, function () { if (confirm(T.banConfirm + ' ' + u.username)) { var r = prompt(T.banReason) || ''; doAction('banuser', { username: u.username, reason: r }); } }, 'btn-danger'));
-      actions.appendChild(mkBtn(T.unban, function () { doAction('unbanuser', { username: u.username }); }));
-      actions.appendChild(mkBtn(T.remove, function () { if (confirm(T.removeConfirm + ' ' + u.username)) doAction('removeuserfromwhitelist', { username: u.username }); }, 'btn-danger'));
+      // icon buttons with tooltip (title + aria-label)
+      actions.appendChild(mkIcon(T.passwordBtn, 'key', function () { var p = prompt(T.newPassword + (u.username ? ' — ' + u.username : '')); if (p !== null && p !== '') doAction('setpassword', { username: u.username, password: p }); }));
+      actions.appendChild(mkIcon(T.kick, 'logout', function () { var r = prompt(T.kickReason) || ''; doAction('kickuser', { username: u.username, reason: r }); }));
+      // single toggle: Ban <-> Unban depending on current state
+      if (isBanned(u)) {
+        actions.appendChild(mkIcon(T.unban, 'unban', function () { doAction('unbanuser', { username: u.username }); }));
+      } else {
+        actions.appendChild(mkIcon(T.ban, 'ban', function () { if (confirm(T.banConfirm + ' ' + u.username)) { var r = prompt(T.banReason) || ''; doAction('banuser', { username: u.username, reason: r }); } }, 'btn-danger'));
+      }
+      actions.appendChild(mkIcon(T.del, 'trash', function () { if (confirm(T.deleteConfirm + ' ' + u.username)) doAction('removeuserfromwhitelist', { username: u.username }); }, 'btn-danger'));
       // disable actions when locked
       Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = locked; });
       tr.appendChild(actions);
@@ -115,16 +126,92 @@
     });
   }
 
-  function mkBtn(label, fn, cls) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm ' + (cls || 'btn-ghost'); b.textContent = label; b.addEventListener('click', fn); return b; }
+  function isBanned(u) {
+    if ((u.role_name || '').toLowerCase() === 'banned') return true;
+    var sid = (u.steamid || '').trim();
+    if (sid && bannedSteam.indexOf(sid) !== -1) return true;
+    if (u.username && bannedNames.indexOf(u.username) !== -1) return true;
+    return false;
+  }
+
+  // ---- icon buttons (Lucide-style inline SVG, no innerHTML; tooltip + aria-label) ----
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var ICONS = {
+    key: [
+      { t: 'circle', a: { cx: '7.5', cy: '15.5', r: '5.5' } },
+      { t: 'path', a: { d: 'm21 2-9.6 9.6' } },
+      { t: 'path', a: { d: 'm15.5 7.5 3 3L22 7l-3-3' } }
+    ],
+    logout: [
+      { t: 'path', a: { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' } },
+      { t: 'polyline', a: { points: '16 17 21 12 16 7' } },
+      { t: 'line', a: { x1: '21', x2: '9', y1: '12', y2: '12' } }
+    ],
+    ban: [
+      { t: 'circle', a: { cx: '12', cy: '12', r: '10' } },
+      { t: 'path', a: { d: 'm4.9 4.9 14.2 14.2' } }
+    ],
+    unban: [
+      { t: 'circle', a: { cx: '12', cy: '12', r: '10' } },
+      { t: 'path', a: { d: 'm9 12 2 2 4-4' } }
+    ],
+    trash: [
+      { t: 'path', a: { d: 'M3 6h18' } },
+      { t: 'path', a: { d: 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6' } },
+      { t: 'path', a: { d: 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2' } },
+      { t: 'line', a: { x1: '10', x2: '10', y1: '11', y2: '17' } },
+      { t: 'line', a: { x1: '14', x2: '14', y1: '11', y2: '17' } }
+    ]
+  };
+  function setAttrs(el, attrs) { Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); }); }
+  function svgIcon(name) {
+    var svg = document.createElementNS(SVGNS, 'svg');
+    setAttrs(svg, { xmlns: SVGNS, width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    (ICONS[name] || []).forEach(function (p) { var el = document.createElementNS(SVGNS, p.t); setAttrs(el, p.a); svg.appendChild(el); });
+    return svg;
+  }
+  function mkIcon(label, icon, fn, cls) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'btn btn-sm btn-icon ' + (cls || 'btn-ghost');
+    b.title = label; b.setAttribute('aria-label', label);   // tooltip + screen reader
+    b.appendChild(svgIcon(icon));
+    b.addEventListener('click', fn); return b;
+  }
 
   function renderBans(bans) {
     clear(bansEl);
-    if (!bans) { bansEl.textContent = '—'; return; }
-    var parts = [];
-    (bans.bannedid || []).forEach(function (b) { parts.push('SteamID ' + (b.steamid || '') + (b.reason ? ' (' + b.reason + ')' : '')); });
-    (bans.bannedip || []).forEach(function (b) { parts.push('IP ' + (b.ip || '') + (b.username ? ' [' + b.username + ']' : '') + (b.reason ? ' (' + b.reason + ')' : '')); });
-    if (!parts.length) { bansEl.textContent = T.noBans; return; }
-    parts.forEach(function (p) { var d = document.createElement('div'); d.textContent = p; bansEl.appendChild(d); });
+    if (!bans) { bansEl.textContent = '—'; bannedNames = []; bannedSteam = []; return; }
+    var bannedUsernames = bans.banned_usernames || [];
+    var bannedid = bans.bannedid || [];
+    var bannedip = bans.bannedip || [];
+    var entries = bans.entries || [];
+    // expose for the per-row ban toggle
+    bannedSteam = bannedid.map(function (b) { return (b.steamid || '').trim(); }).filter(Boolean);
+    bannedNames = bannedUsernames.concat(bannedip.map(function (b) { return (b.username || '').trim(); })).filter(Boolean);
+    // derive table rows: prefer backend `entries`, else legacy keys
+    if (!entries.length) {
+      bannedUsernames.forEach(function (name) { entries.push({ kind: 'user', username: name, steamid: '', ip: '', reason: '' }); });
+      bannedid.forEach(function (b) { entries.push({ kind: 'steamid', username: '', steamid: b.steamid || '', ip: '', reason: b.reason || '' }); });
+      bannedip.forEach(function (b) { entries.push({ kind: 'ip', username: b.username || '', steamid: '', ip: b.ip || '', reason: b.reason || '' }); });
+    }
+    if (!entries.length) { bansEl.textContent = T.noBans; return; }
+
+    var kindLabel = { user: T.usernameLbl, steamid: T.steamLbl, ip: T.ipLbl };
+    var table = document.createElement('table'); table.className = 'table pzu-bans-table';
+    var thead = document.createElement('thead'); var htr = document.createElement('tr');
+    [T.usernameLbl, T.reason, T.type, T.steamLbl, T.ipLbl].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; htr.appendChild(th); });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    entries.forEach(function (e) {
+      var tr = document.createElement('tr');
+      tr.appendChild(cell(e.username));
+      tr.appendChild(cell(e.reason));
+      tr.appendChild(cell(kindLabel[e.kind] || e.kind));
+      tr.appendChild(cell(e.steamid));
+      tr.appendChild(cell(e.ip));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); bansEl.appendChild(table);
   }
 
   // ---------- actions ----------
@@ -138,7 +225,7 @@
       .then(function (d) {
         if (d.lock) renderLock(d.lock);
         if (!d.ok) { setText('pzu-error', d.error || T.error); }
-        else { setText('pzu-error', ''); if (d.users) renderUsers(d.users); else refresh(); }
+        else { setText('pzu-error', ''); if (d.bans) renderBans(d.bans); if (d.users) renderUsers(d.users); else refresh(); }
       })
       .catch(function (e) { setText('pzu-error', String(e)); });
   }
@@ -151,8 +238,8 @@
         renderLock(d.lock || {});
         roles = d.roles || []; accessLevels = d.access_levels || [];
         setText('pzu-error', d.error || '');
+        renderBans(d.bans);     // compute banned sets first
         renderUsers(d.users || []);
-        renderBans(d.bans);
       })
       .catch(function (e) { setText('pzu-error', String(e)); });
   }

@@ -584,5 +584,9 @@ def pz_user_action(request):
         users = pz_users.list_users(servername=servername)
     except pz_users.PzDbError:
         users = None
+    try:
+        bans = pz_users.list_bans(servername=servername)
+    except pz_users.PzDbError:
+        bans = None
     # NOTE: `command` is intentionally NOT returned (adduser/setpassword carry secrets).
-    return JsonResponse({'ok': True, 'action': action, 'output': output, 'users': users, 'lock': lock})
+    return JsonResponse({'ok': True, 'action': action, 'output': output, 'users': users, 'bans': bans, 'lock': lock})

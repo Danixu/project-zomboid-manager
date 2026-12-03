@@ -52,18 +52,22 @@
 
       <h3>{% trans "Preferences" %}</h3>
       <label>{% trans "Theme" %}
-        <select name="theme">
-          <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>{% trans "Dark" %}</option>
-          <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>{% trans "Light" %}</option>
-        </select>
+        <span class="combo">
+          <select name="theme">
+            <option value="dark" {% if profile.theme == 'dark' %}selected{% endif %}>{% trans "Dark" %}</option>
+            <option value="light" {% if profile.theme == 'light' %}selected{% endif %}>{% trans "Light" %}</option>
+          </select>
+        </span>
       </label>
       <label>{% trans "Default language" %}
-        <select name="language">
-          <option value="" {% if not profile.language %}selected{% endif %}>{% trans "Follow browser" %}</option>
-          {% for code, name in available_languages %}
-            <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ name }}</option>
-          {% endfor %}
-        </select>
+        <span class="combo">
+          <select name="language">
+            <option value="" {% if not profile.language %}selected{% endif %}>{% trans "Follow browser" %}</option>
+            {% for code, name in available_languages %}
+              <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </span>
       </label>
 
       <div class="modal-actions" style="border-top:0">

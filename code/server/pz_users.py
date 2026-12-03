@@ -172,23 +172,88 @@ def list_roles(servername: str | None = None) -> list[dict]:
 
 
 def list_bans(servername: str | None = None) -> dict:
-    """Banned SteamIDs + IPs + (role=banned users count)."""
+    """Banned users + SteamIDs + IPs + reasons.
+
+    Reads PZ **read-only**. PZ `banuser` sets access level `banned` on the
+    user (NOT `bannedid`/`bannedip`); `banid`/`banip` add `bannedid`/`bannedip`.
+    PZ stores the **ban reason** in `userlog` (`type='Banned'`, `text`) AND in
+    `bannedid.reason` / `bannedip.reason`. `bannedid` has no username; we
+    cross-reference `whitelist.steamid`. Returns legacy keys + `entries`
+    (unified `{kind, username, steamid, ip, reason}`).
+    """
     conn = _readonly_conn(pz_db_path(servername))
     try:
         banned_id = [dict(r) for r in conn.execute('SELECT steamid, reason FROM bannedid')]
         banned_ip = [dict(r) for r in conn.execute('SELECT ip, username, reason FROM bannedip')]
         try:
-            banned_users = conn.execute(
-                'SELECT COUNT(*) FROM whitelist WHERE role = '
-                '(SELECT id FROM role WHERE name = \'banned\')'
-            ).fetchone()[0]
+            row = conn.execute("SELECT id FROM role WHERE name = ?", ('banned',)).fetchone()
+            banned_role_id = row[0] if row else None
+            if banned_role_id is None:
+                banned_users = []
+            else:
+                banned_users = [
+                    {'username': r['username'], 'steamid': r['steamid']}
+                    for r in conn.execute(
+                        'SELECT username, steamid FROM whitelist WHERE role = ? ORDER BY username',
+                        (banned_role_id,),
+                    ) if r['username']
+                ]
         except sqlite3.Error:
-            banned_users = 0
+            banned_users = []
+        # ban reason history in userlog (PZ logs type='Banned', text=reason)
+        reason_by_user = {}
+        try:
+            for r in conn.execute(
+                "SELECT username, text FROM userlog WHERE type = 'Banned' ORDER BY id"
+            ):
+                name = (r['username'] or '').strip()
+                if name:
+                    reason_by_user[name] = (r['text'] or '').strip()  # latest wins
+        except sqlite3.Error:
+            reason_by_user = {}
+        # steamid -> username cross-ref
+        steam_to_user = {}
+        try:
+            for r in conn.execute('SELECT username, steamid FROM whitelist'):
+                sid = (r['steamid'] or '').strip()
+                if sid:
+                    steam_to_user[sid] = r['username']
+        except sqlite3.Error:
+            steam_to_user = {}
     except sqlite3.Error as exc:
         raise PzDbError(f'cannot read bans: {exc}') from exc
     finally:
         conn.close()
-    return {'bannedid': banned_id, 'bannedip': banned_ip, 'banned_users': banned_users}
+
+    entries = []
+    banned_usernames = []
+    for u in banned_users:
+        name = u['username']
+        banned_usernames.append(name)
+        entries.append({
+            'kind': 'user', 'username': name, 'steamid': u.get('steamid') or '',
+            'ip': '', 'reason': reason_by_user.get(name, ''),
+        })
+    for b in banned_id:
+        sid = (b.get('steamid') or '').strip()
+        entries.append({
+            'kind': 'steamid', 'username': steam_to_user.get(sid, ''), 'steamid': sid,
+            'ip': '', 'reason': (b.get('reason') or '').strip(),
+        })
+    for b in banned_ip:
+        uname = (b.get('username') or '').strip()
+        entries.append({
+            'kind': 'ip', 'username': uname, 'steamid': '',
+            'ip': (b.get('ip') or '').strip(), 'reason': (b.get('reason') or '').strip(),
+        })
+    # PZ `banuser` sets access level `banned` (NOT bannedid/bannedip); count all 3.
+    return {
+        'bannedid': banned_id,
+        'bannedip': banned_ip,
+        'banned_users': len(banned_usernames),
+        'banned_usernames': banned_usernames,
+        'entries': entries,
+    }
 
 
 def user_state(username: str, servername: str | None = None) -> dict | None:

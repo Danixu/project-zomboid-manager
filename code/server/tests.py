@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import timedelta
 from unittest import mock
 
@@ -674,6 +675,52 @@ class BuildRconCommandTests(TestCase):
 
     def test_quote_strips_doublequote_and_nul(self):
         self.assertEqual(pz_users.pz_quote('a"b\x00c'), '"abc"')
+
+
+class ListBansTests(TestCase):
+    def _mk_db(self):
+        import sqlite3, tempfile
+        d = tempfile.mkdtemp(); db = os.path.join(d, 'x.db')
+        c = sqlite3.connect(db)
+        c.executescript("""
+        CREATE TABLE role(id INTEGER PRIMARY KEY,name TEXT,description TEXT,colorR REAL,colorG REAL,colorB REAL,readonly BOOLEAN,position INTEGER);
+        CREATE TABLE whitelist(id INTEGER PRIMARY KEY,world TEXT,username TEXT,password TEXT,lastConnection TEXT,role INTEGER,authType INTEGER,googleKey TEXT,steamid TEXT,ownerid TEXT,displayName TEXT);
+        CREATE TABLE bannedid(steamid TEXT NOT NULL,reason TEXT);
+        CREATE TABLE bannedip(ip TEXT NOT NULL,username TEXT,reason TEXT);
+        INSERT INTO role VALUES(1,'banned','',0,0,0,1,1000),(2,'user','',0,0,0,1,2000);
+        INSERT INTO whitelist(id,world,username,role) VALUES(1,'w','alice',1),(2,'w','carol',2);
+        INSERT INTO bannedid VALUES('76561198000000000','cheating');
+        INSERT INTO bannedip VALUES('1.2.3.4','eve','spam');
+        """)
+        c.commit(); c.close(); return db
+
+    def test_list_bans_three_sources(self):
+        from pathlib import Path
+        db = self._mk_db()
+        with mock.patch('server.pz_users.pz_db_path', return_value=Path(db)):
+            b = pz_users.list_bans()
+        # PZ `banuser` sets role=banned (NOT bannedid); bannedid + bannedip separate
+        self.assertEqual(b['banned_usernames'], ['alice'])
+        self.assertEqual(b['banned_users'], 1)
+        self.assertEqual(b['bannedid'], [{'steamid': '76561198000000000', 'reason': 'cheating'}])
+        self.assertEqual(b['bannedip'], [{'ip': '1.2.3.4', 'username': 'eve', 'reason': 'spam'}])
+
+    def test_action_returns_bans(self):
+        self.client.force_login(get_user_model().objects.create_user(username='pzuB', password='x'))
+        # grant permission
+        from django.contrib.auth.models import Permission
+        u = get_user_model().objects.get(username='pzuB'); u.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_roles', return_value=[{'name': 'user'}]), \
+             mock.patch('server.pz_users.list_users', return_value=[]), \
+             mock.patch('server.pz_users.list_bans', return_value={'bannedid': [], 'bannedip': [], 'banned_users': 1, 'banned_usernames': ['x']}), \
+             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+             mock.patch('server.rcon.rcon_execute', return_value='System banned user x'):
+            res = self.client.post(reverse('server:pz-user-action'), {'action': 'banuser', 'username': 'x'})
+        self.assertEqual(res.status_code, 200); d = res.json()
+        self.assertTrue(d['ok']); self.assertEqual(d['bans']['banned_users'], 1); self.assertEqual(d['bans']['banned_usernames'], ['x'])
 
 
 class PzUsersViewTests(TestCase):

@@ -17,17 +17,26 @@
     data-i18n-locked-generic="{% trans 'User management is locked.'|escapejs %}"
     data-i18n-lock-profile="{% trans 'Locked: you changed Server name to “%(selected)s” but the running server still uses “%(active)s”. Restart the server so it uses the new profile; it unlocks when they match.'|escapejs %}"
     data-i18n-no-bans="{% trans 'No bans.'|escapejs %}"
+    data-i18n-banned-users="{% trans 'Banned users'|escapejs %}"
+    data-i18n-steam-bans="{% trans 'Banned SteamIDs'|escapejs %}"
+    data-i18n-ip-bans="{% trans 'Banned IPs'|escapejs %}"
+    data-i18n-username="{% trans 'Username'|escapejs %}"
+    data-i18n-steamid="{% trans 'SteamID'|escapejs %}"
+    data-i18n-ip="{% trans 'IP'|escapejs %}"
+    data-i18n-reason="{% trans 'Reason'|escapejs %}"
+    data-i18n-type="{% trans 'Type'|escapejs %}"
     data-i18n-kick-reason="{% trans 'Kick reason (optional)'|escapejs %}"
     data-i18n-ban-reason="{% trans 'Ban reason (optional)'|escapejs %}"
     data-i18n-new-password="{% trans 'New password'|escapejs %}"
     data-i18n-new-username="{% trans 'New username'|escapejs %}"
+    data-i18n-role="{% trans 'Role'|escapejs %}"
     data-i18n-kick="{% trans 'Kick'|escapejs %}"
     data-i18n-ban="{% trans 'Ban'|escapejs %}"
     data-i18n-unban="{% trans 'Unban'|escapejs %}"
-    data-i18n-remove="{% trans 'Remove'|escapejs %}"
+    data-i18n-delete="{% trans 'Delete'|escapejs %}"
     data-i18n-password-btn="{% trans 'Password'|escapejs %}"
     data-i18n-ban-confirm="{% trans 'Ban this user?'|escapejs %}"
-    data-i18n-remove-confirm="{% trans 'Remove this user from whitelist?'|escapejs %}"
+    data-i18n-delete-confirm="{% trans 'Remove this user from whitelist?'|escapejs %}"
     data-i18n-error="{% trans 'Error'|escapejs %}">
 
     <header class="card-head">
@@ -57,10 +66,9 @@
           <th>{% trans "Role" %}</th>
           <th>{% trans "SteamID" %}</th>
           <th>{% trans "Last connection" %}</th>
-          <th>{% trans "Password" %}</th>
           <th class="row-actions-td">{% trans "Actions" %}</th>
         </tr></thead>
-        <tbody id="pzu-body"><tr><td colspan="6" class="muted">…</td></tr></tbody>
+        <tbody id="pzu-body"><tr><td colspan="5" class="muted">…</td></tr></tbody>
       </table>
     </div>
 

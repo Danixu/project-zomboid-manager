@@ -322,7 +322,9 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 .table th, .table td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .table th { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
 .table tr:hover td { background: var(--panel-2); }
-.row-actions { display: flex; gap: .4rem; align-items: flex-start; white-space: nowrap; justify-content: flex-end; }
+.row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; white-space: normal; justify-content: flex-end; }
+.row-actions .btn { flex: 0 0 auto; }
+.row-actions-td { min-width: 1px; }
 .row-actions-td { text-align: right; }
 .btn-placeholder { visibility: hidden; pointer-events: none; }
 .btn-icon { padding: .4rem; line-height: 1; gap: 0; }
@@ -558,3 +560,50 @@ body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid v
 }
 .rcon-input-row input[type="text"] { flex: 1 1 auto; font-family: var(--mono); }
 .rcon-input-row .btn { flex: 0 0 auto; }
+
+/* PZ user management — bans */
+.pzu-bans .pzu-ban-h { font-size: 0.9rem; margin: 0.6rem 0 0.25rem; color: var(--fg-muted, #6b7280); }
+.pzu-bans .pzu-ban-item { padding: 0.15rem 0; font-variant-numeric: tabular-nums; }
+.pzu-ban-item .muted { opacity: 0.7; }
+
+
+
+/* PZ user management — don't squeeze actions in narrow rows; let table scroll */
+.pz-users .table-wrap { overflow-x: auto; }
+.pz-users .table { table-layout: auto; }
+.pz-users .table td { vertical-align: middle; }
+.pz-users .row-actions-td { min-width: 150px; width: 1%; white-space: normal; }
+.pz-users .row-actions { flex-wrap: nowrap; white-space: nowrap; }
+.pz-users .row-actions .btn { white-space: nowrap; }
+/* PZ bans table */
+.pzu-bans-table { width: 100%; margin-top: .4rem; }
+.pzu-bans-table td, .pzu-bans-table th { white-space: normal; word-break: break-word; }
+
+
+/* PZ role combobox inside table cell: reuse .combo style, compact */
+.pz-users .pz-role { width: 100%; max-width: 12rem; }
+.pz-users .pz-role select { width: 100%; }
+.pz-users .combo select { margin: 0; }
+
+
+/* PZ users — uniform control height + aligned cells (no ragged rows) */
+.pz-users { --pzu-h: 2rem; }
+.pz-users .table td { vertical-align: middle; }
+.pz-users .table tr { height: var(--pzu-h); }
+/* role combobox height == buttons height */
+.pz-users .combo { --combo-h: var(--pzu-h); align-items: center; }
+.pz-users .combo select { height: var(--pzu-h); min-height: var(--pzu-h); padding-top: 0; padding-bottom: 0; margin: 0; }
+.pz-users .pz-role { align-items: center; }
+/* action buttons same height, centered */
+.pz-users .row-actions { align-items: center; }
+.pz-users .row-actions .btn { height: var(--pzu-h); min-height: var(--pzu-h); padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
+.pz-users .row-actions .btn-icon { padding-left: .4rem; padding-right: .4rem; }
+
+
+/* PZ users — one continuous separator per row (single tr border, no per-cell borders) */
+.pz-users .table { border-collapse: collapse; }
+.pz-users .table td { border-bottom: 0; vertical-align: middle; }
+.pz-users .table tr { border-bottom: 1px solid var(--border); }
+.pz-users .table thead tr { border-bottom: 1px solid var(--border); }
+.pz-users .table tr:last-child { border-bottom: 1px solid var(--border); }
+.pz-users .row-actions-td { border-bottom: 0; }

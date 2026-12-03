@@ -1016,7 +1016,25 @@ msgid "Ban this user?"
 msgstr "¿Banear a este usuario?"
 
 msgid "Remove this user from whitelist?"
-msgstr "¿Quitar a este usuario de la whitelist?"
+msgstr "¿Borrar a este usuario de la whitelist?"
 
 msgid "User management is locked: server profile changed; restart the server."
 msgstr "La gestión de usuarios está bloqueada: el perfil del servidor ha cambiado; reinicia el servidor."
+
+msgid "Banned users"
+msgstr "Usuarios baneados"
+
+msgid "Banned SteamIDs"
+msgstr "SteamIDs baneados"
+
+msgid "Banned IPs"
+msgstr "IPs baneadas"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "Reason"
+msgstr "Razón"
+
+msgid "Type"
+msgstr "Tipo"

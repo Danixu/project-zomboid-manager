@@ -261,6 +261,13 @@ CPU%/network rates need two samples; first sample after start is 0.
 writes**; **`password` (bcrypt `$2a$12$…`) is never read/exposed** (only
 `has_password`). Tables read: `whitelist`, `role`, `capabilities`,
 `bannedid`, `bannedip`, `allowedsteamid`. `list_users/roles/bans`.
+**Bans list** (`list_bans`, `/pz-users/data` + after each action) combines
+**all 3 sources**: `banned_usernames` (whitelist `role=banned` — what PZ
+`banuser` sets; it does **not** add to `bannedid`/`bannedip`),
+`bannedid` (SteamID bans — `banid`; `banuser -ip`/`banip` IP variants), and
+`bannedip`. `banned_users` = len(banned_usernames). UI renders grouped;
+**single per-row toggle**: Ban ↔ Unban from current state (`role=banned`
+or in ban lists).
 **Why not edit SQLite directly?** PZ keeps it in memory, reads at startup,
 **rewrites** on change/shutdown (clobbering edits), locking/corruption risk,
 bcrypt; always mutate via RCON so PZ applies + persists.
