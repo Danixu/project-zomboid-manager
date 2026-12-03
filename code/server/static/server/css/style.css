@@ -967,3 +967,23 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .avatar-upload { cursor: pointer; }
 .profile-checkbox { display: inline-flex; align-items: center; gap: .35rem; margin: 0; font-size: .85rem; font-weight: 500; color: var(--text-muted); }
 .profile-checkbox input { width: auto; }
+
+/* PZ Users action dialog */
+.pzu-dialog { max-width: min(30rem, 96vw); }
+.pzu-dialog .modal-actions { justify-content: flex-end; }
+.pzu-dialog-fields { display: flex; flex-direction: column; gap: .55rem; }
+.pzu-dialog .cfg-field { margin: .25rem 0; }
+
+/* User/group create/edit modal polish */
+.modal.modal-sm { max-width: min(32rem, 96vw); }
+.modal-head { display: flex; align-items: flex-start; gap: .65rem; margin-bottom: .85rem; }
+.modal-head h3 { margin: 0 0 .15rem; }
+.modal-head p { margin: 0; max-width: 60ch; }
+.modal-head-ico { display: inline-flex; width: 1.4rem; height: 1.4rem; flex: 0 0 auto; color: var(--accent-2); margin-top: .1rem; }
+.modal-head-ico svg { width: 1.4rem; height: 1.4rem; display: block; }
+.perm-tools { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: .25rem 0 .5rem; }
+.perm-tools .perm-filter { flex: 1 1 12rem; min-width: 8rem; }
+.perm-select-label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-size: .8rem; font-weight: 500; color: var(--text-muted); }
+.perm-select-label input { width: auto; }
+.perm-count { font-size: .68rem; }
+dialog.modal .modal-actions { justify-content: flex-end; }

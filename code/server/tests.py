@@ -1211,6 +1211,9 @@ class PzUsersViewTests(TestCase):
         self.assertContains(res, 'pzu-count')
         self.assertContains(res, 'pzu-banned-count')
         self.assertContains(res, 'pzu-bans-count')
+        self.assertContains(res, 'id="pzu-dialog"')
+        self.assertContains(res, 'pzu-dialog-fields')
+        self.assertContains(res, 'pzu-dialog-confirm')
         self.assertContains(res, 'pz_users.js')
 
     def test_data_locked_when_profile_changed(self):

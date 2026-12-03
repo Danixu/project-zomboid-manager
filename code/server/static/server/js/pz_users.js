@@ -17,6 +17,14 @@
   var refreshBtn = document.getElementById('pzu-refresh');
   var filterInput = document.getElementById('pzu-filter');
   var noMatchesEl = document.getElementById('pzu-no-matches');
+  var dialog = document.getElementById('pzu-dialog');
+  var dialogForm = document.getElementById('pzu-dialog-form');
+  var dialogTitle = document.getElementById('pzu-dialog-title');
+  var dialogMessage = document.getElementById('pzu-dialog-message');
+  var dialogFields = document.getElementById('pzu-dialog-fields');
+  var dialogConfirm = document.getElementById('pzu-dialog-confirm');
+  var dialogCancel = document.getElementById('pzu-dialog-cancel');
+  var dialogAction = null;
   var locked = true;
   var roles = [];          // [{name,...}]
   var accessLevels = [];   // names
@@ -39,6 +47,12 @@
     banConfirm: ds.i18nBanConfirm || 'Ban this user?', deleteConfirm: ds.i18nDeleteConfirm || 'Remove this user from whitelist?', error: ds.i18nError || 'Error',
     noUsers: ds.i18nNoUsers || 'No users yet.', noMatches: ds.i18nNoMatches || 'No users match the filter.',
     selected: ds.i18nSelected || 'Selected', inUse: ds.i18nInUse || 'In use', database: ds.i18nDatabase || 'Database',
+    confirm: ds.i18nConfirm || 'Confirm', save: ds.i18nSave || 'Save', password: ds.i18nPassword || 'Password',
+    addUserTitle: ds.i18nAddUserTitle || 'Add user', addUserMessage: ds.i18nAddUserMessage || 'Create a new Project Zomboid whitelist user.',
+    setPasswordTitle: ds.i18nSetPasswordTitle || 'Set password', setPasswordMessage: ds.i18nSetPasswordMessage || 'Set a new password for this user.',
+    kickTitle: ds.i18nKickTitle || 'Kick user', kickMessage: ds.i18nKickMessage || 'Kick this user from the server? The reason is optional.',
+    banTitle: ds.i18nBanTitle || 'Ban user', banMessage: ds.i18nBanMessage || 'Ban this user? The reason is optional.',
+    removeTitle: ds.i18nRemoveTitle || 'Remove user', removeMessage: ds.i18nRemoveMessage || 'Remove this user from the whitelist? This cannot be undone.',
     bannedUsers: ds.i18nBannedUsers || 'Banned users', steamBans: ds.i18nSteamBans || 'Banned SteamIDs', ipBans: ds.i18nIpBans || 'Banned IPs',
     reason: ds.i18nReason || 'Reason', type: ds.i18nType || 'Type',
     usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP'
@@ -61,6 +75,71 @@
     var item = box.querySelector('li');
     if (item) { item.textContent = text || ''; item.className = kind || 'error'; }
     box.hidden = !text;
+  }
+
+  // ---------- action dialog ----------
+  function makeDialogField(field) {
+    var label = document.createElement('label');
+    label.className = 'cfg-field';
+    label.appendChild(document.createTextNode(field.label));
+    var input;
+    if (field.kind === 'textarea') {
+      input = document.createElement('textarea');
+      input.rows = 3;
+    } else {
+      input = document.createElement('input');
+      input.type = field.kind || 'text';
+    }
+    input.name = field.name;
+    input.value = field.value || '';
+    if (field.placeholder) input.placeholder = field.placeholder;
+    if (field.required) input.required = true;
+    if (field.autocomplete) input.autocomplete = field.autocomplete;
+    label.appendChild(input);
+    return label;
+  }
+
+  function openDialog(options) {
+    if (!dialog || !dialogForm) return;
+    dialogTitle.textContent = options.title || '';
+    dialogMessage.textContent = options.message || '';
+    dialogMessage.hidden = !options.message;
+    dialogFields.textContent = '';
+    (options.fields || []).forEach(function (field) {
+      dialogFields.appendChild(makeDialogField(field));
+    });
+    dialogConfirm.textContent = options.confirmLabel || T.confirm;
+    dialogConfirm.className = 'btn ' + (options.danger ? 'btn-danger' : 'btn-primary');
+    dialogAction = options.onConfirm || null;
+    dialog.showModal();
+    var first = dialogFields.querySelector('input, textarea');
+    if (first) first.focus(); else dialogConfirm.focus();
+  }
+
+  function closeDialog() {
+    if (dialog && dialog.open) dialog.close();
+    dialogAction = null;
+  }
+
+  if (dialogForm) {
+    dialogForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var values = {};
+      Array.prototype.forEach.call(dialogFields.querySelectorAll('input, textarea'), function (input) {
+        values[input.name] = input.value;
+      });
+      var action = dialogAction;
+      if (dialog && dialog.open) dialog.close();
+      dialogAction = null;
+      if (action) action(values);
+    });
+  }
+  if (dialogCancel) dialogCancel.addEventListener('click', closeDialog);
+  if (dialog) {
+    dialog.addEventListener('close', function () { dialogAction = null; });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeDialog();
+    });
   }
 
   // ---------- lock UI ----------
@@ -151,15 +230,49 @@
 
       var actions = document.createElement('td'); actions.className = 'row-actions';
       // icon buttons with tooltip (title + aria-label)
-      actions.appendChild(mkIcon(T.passwordBtn, 'key', function () { var p = prompt(T.newPassword + (u.username ? ' — ' + u.username : '')); if (p !== null && p !== '') doAction('setpassword', { username: u.username, password: p }); }));
-      actions.appendChild(mkIcon(T.kick, 'logout', function () { var r = prompt(T.kickReason) || ''; doAction('kickuser', { username: u.username, reason: r }); }));
+      actions.appendChild(mkIcon(T.passwordBtn, 'key', function () {
+        openDialog({
+          title: T.setPasswordTitle + (u.username ? ' — ' + u.username : ''),
+          message: T.setPasswordMessage,
+          fields: [{ name: 'password', label: T.newPassword, kind: 'password', required: true, autocomplete: 'new-password' }],
+          confirmLabel: T.save,
+          onConfirm: function (values) { doAction('setpassword', { username: u.username, password: values.password }); }
+        });
+      }));
+      actions.appendChild(mkIcon(T.kick, 'logout', function () {
+        openDialog({
+          title: T.kickTitle + (u.username ? ' — ' + u.username : ''),
+          message: T.kickMessage,
+          fields: [{ name: 'reason', label: T.reason, kind: 'text' }],
+          confirmLabel: T.kick,
+          onConfirm: function (values) { doAction('kickuser', { username: u.username, reason: values.reason }); }
+        });
+      }));
       // single toggle: Ban <-> Unban depending on current state
       if (isBanned(u)) {
         actions.appendChild(mkIcon(T.unban, 'unban', function () { doAction('unbanuser', { username: u.username }); }));
       } else {
-        actions.appendChild(mkIcon(T.ban, 'ban', function () { if (confirm(T.banConfirm + ' ' + u.username)) { var r = prompt(T.banReason) || ''; doAction('banuser', { username: u.username, reason: r }); } }, 'btn-danger'));
+        actions.appendChild(mkIcon(T.ban, 'ban', function () {
+          openDialog({
+            title: T.banTitle + (u.username ? ' — ' + u.username : ''),
+            message: T.banMessage,
+            fields: [{ name: 'reason', label: T.reason, kind: 'text' }],
+            confirmLabel: T.ban,
+            danger: true,
+            onConfirm: function (values) { doAction('banuser', { username: u.username, reason: values.reason }); }
+          });
+        }, 'btn-danger'));
       }
-      actions.appendChild(mkIcon(T.del, 'trash', function () { if (confirm(T.deleteConfirm + ' ' + u.username)) doAction('removeuserfromwhitelist', { username: u.username }); }, 'btn-danger'));
+      actions.appendChild(mkIcon(T.del, 'trash', function () {
+        openDialog({
+          title: T.removeTitle + (u.username ? ' — ' + u.username : ''),
+          message: T.removeMessage,
+          fields: [],
+          confirmLabel: T.del,
+          danger: true,
+          onConfirm: function () { doAction('removeuserfromwhitelist', { username: u.username }); }
+        });
+      }, 'btn-danger'));
       // disable actions when locked
       Array.prototype.forEach.call(actions.querySelectorAll('button'), function (b) { b.disabled = locked; });
       tr.appendChild(actions);
@@ -309,9 +422,16 @@
 
   function init() {
     if (addBtn) addBtn.addEventListener('click', function () {
-      var name = prompt(T.newUsername); if (!name) return;
-      var pwd = prompt(T.newPassword); if (pwd === null) return;
-      doAction('adduser', { username: name.trim(), password: pwd });
+      openDialog({
+        title: T.addUserTitle,
+        message: T.addUserMessage,
+        fields: [
+          { name: 'username', label: T.usernameLbl, kind: 'text', required: true, autocomplete: 'off' },
+          { name: 'password', label: T.password, kind: 'password', required: true, autocomplete: 'new-password' }
+        ],
+        confirmLabel: T.addUserTitle,
+        onConfirm: function (values) { doAction('adduser', { username: values.username.trim(), password: values.password }); }
+      });
     });
     if (refreshBtn) refreshBtn.addEventListener('click', refresh);
     if (filterInput) filterInput.addEventListener('input', applyFilter);

@@ -32,6 +32,7 @@
     data-i18n-kick-reason="{% trans 'Kick reason (optional)' %}"
     data-i18n-ban-reason="{% trans 'Ban reason (optional)' %}"
     data-i18n-new-password="{% trans 'New password' %}"
+    data-i18n-password="{% trans 'Password' %}"
     data-i18n-new-username="{% trans 'New username' %}"
     data-i18n-role="{% trans 'Role' %}"
     data-i18n-kick="{% trans 'Kick' %}"
@@ -46,7 +47,19 @@
     data-i18n-selected="{% trans 'Selected' %}"
     data-i18n-in-use="{% trans 'In use' %}"
     data-i18n-database="{% trans 'Database' %}"
-    data-i18n-error="{% trans 'Error' %}">
+    data-i18n-error="{% trans 'Error' %}"
+    data-i18n-confirm="{% trans 'Confirm' %}"
+    data-i18n-save="{% trans 'Save' %}"
+    data-i18n-add-user-title="{% trans 'Add user' %}"
+    data-i18n-add-user-message="{% trans 'Create a new Project Zomboid whitelist user.' %}"
+    data-i18n-set-password-title="{% trans 'Set password' %}"
+    data-i18n-set-password-message="{% trans 'Set a new password for this user.' %}"
+    data-i18n-kick-title="{% trans 'Kick user' %}"
+    data-i18n-kick-message="{% trans 'Kick this user from the server? The reason is optional.' %}"
+    data-i18n-ban-title="{% trans 'Ban user' %}"
+    data-i18n-ban-message="{% trans 'Ban this user? The reason is optional.' %}"
+    data-i18n-remove-title="{% trans 'Remove user' %}"
+    data-i18n-remove-message="{% trans 'Remove this user from the whitelist? This cannot be undone.' %}">
 
     <header class="card-head pzu-head">
       <div>
@@ -99,6 +112,18 @@
       <div id="pzu-bans" class="muted small">…</div>
     </section>
   </div>
+
+  <dialog id="pzu-dialog" class="modal pzu-dialog">
+    <form method="dialog" id="pzu-dialog-form" class="stack">
+      <h3 id="pzu-dialog-title"></h3>
+      <p class="muted small" id="pzu-dialog-message" hidden></p>
+      <div id="pzu-dialog-fields" class="pzu-dialog-fields"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="pzu-dialog-cancel">{% trans "Cancel" %}</button>
+        <button type="submit" class="btn btn-primary" id="pzu-dialog-confirm">{% trans "Confirm" %}</button>
+      </div>
+    </form>
+  </dialog>
 
   {% comment %}CSRF token reused by JS{% endcomment %}
   <form id="pzu-csrf" style="display:none">{% csrf_token %}</form>

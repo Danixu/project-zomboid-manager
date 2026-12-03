@@ -1484,3 +1484,54 @@ msgstr "Uso de disco"
 
 msgid "Network throughput"
 msgstr "Tráfico de red"
+
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "Create a new Project Zomboid whitelist user."
+msgstr "Crea un nuevo usuario en la lista blanca de Project Zomboid."
+
+msgid "Set password"
+msgstr "Establecer contraseña"
+
+msgid "Set a new password for this user."
+msgstr "Establece una nueva contraseña para este usuario."
+
+msgid "Kick user"
+msgstr "Expulsar usuario"
+
+msgid "Kick this user from the server? The reason is optional."
+msgstr "¿Expulsar a este usuario del servidor? El motivo es opcional."
+
+msgid "Ban user"
+msgstr "Banear usuario"
+
+msgid "Ban this user? The reason is optional."
+msgstr "¿Banear a este usuario? El motivo es opcional."
+
+msgid "Remove user"
+msgstr "Eliminar usuario"
+
+msgid "Remove this user from the whitelist? This cannot be undone."
+msgstr "¿Eliminar a este usuario de la lista blanca? Esta acción no se puede deshacer."
+
+msgid "Update the group name and the permissions it grants."
+msgstr "Actualiza el nombre del grupo y los permisos que concede."
+
+msgid "Create a group and choose the permissions it grants."
+msgstr "Crea un grupo y elige los permisos que concede."
+
+msgid "Create a new application user. They can change their password later."
+msgstr "Crea un nuevo usuario de la aplicación. Podrá cambiar su contraseña más adelante."
+
+msgid "Staff can access management features. Superusers have all permissions."
+msgstr "El staff puede acceder a funciones de gestión. Los superusuarios tienen todos los permisos."
+
+msgid "Filter permissions…"
+msgstr "Filtrar permisos…"
+
+msgid "Filter permissions"
+msgstr "Filtrar permisos"
+
+msgid "No groups yet. Create one from the Groups tab."
+msgstr "Aún no hay grupos. Crea uno desde la pestaña Grupos."

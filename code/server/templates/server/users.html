@@ -93,10 +93,21 @@
       {# Popups: edit group name + permissions #}
       {% for g in groups %}
         <dialog id="edit-group-{{ g.pk }}" class="modal">
-          <h3>{% trans "Edit group" %}: {{ g.name }}</h3>
+          <header class="modal-head">
+            <span class="modal-head-ico" aria-hidden="true">{% icon 'users' %}</span>
+            <div>
+              <h3>{% trans "Edit group" %}: {{ g.name }}</h3>
+              <p class="muted small">{% trans "Update the group name and the permissions it grants." %}</p>
+            </div>
+          </header>
           <form method="post" action="{% url 'server:group-update' g.pk %}" class="stack">{% csrf_token %}
-            <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" value="{{ g.name }}" required></label>
+            <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" value="{{ g.name }}" required autocomplete="off"></label>
             <h4>{% trans "Permissions" %}</h4>
+            <div class="perm-tools">
+              <input type="search" class="perm-filter" placeholder="{% trans 'Filter permissions…' %}" aria-label="{% trans 'Filter permissions' %}" autocomplete="off">
+              <label class="perm-select-label"><input type="checkbox" class="perm-select-all"> {% trans "Select all" %}</label>
+              <span class="muted small">{% trans "Selected" %}: <span class="badge perm-count">0</span></span>
+            </div>
             <div class="perm-list"><table class="perm-table">
               <thead><tr><th></th><th>{% trans "Permission" %}</th><th>{% trans "Description" %}</th></tr></thead>
               <tbody>
@@ -112,10 +123,21 @@
 
       {# Popup: create group name + permissions #}
       <dialog id="dlg-group-create" class="modal">
-        <h3>{% trans "Add group" %}</h3>
+        <header class="modal-head">
+          <span class="modal-head-ico" aria-hidden="true">{% icon 'users' %}</span>
+          <div>
+            <h3>{% trans "Add group" %}</h3>
+            <p class="muted small">{% trans "Create a group and choose the permissions it grants." %}</p>
+          </div>
+        </header>
         <form method="post" action="{% url 'server:group-create' %}" class="stack">{% csrf_token %}
-          <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" placeholder="{% trans 'Group name' %}" required></label>
+          <label class="cfg-field">{% trans "Name" %}<input type="text" name="name" placeholder="{% trans 'Group name' %}" required autocomplete="off"></label>
           <h4>{% trans "Permissions" %}</h4>
+          <div class="perm-tools">
+            <input type="search" class="perm-filter" placeholder="{% trans 'Filter permissions…' %}" aria-label="{% trans 'Filter permissions' %}" autocomplete="off">
+            <label class="perm-select-label"><input type="checkbox" class="perm-select-all"> {% trans "Select all" %}</label>
+            <span class="muted small">{% trans "Selected" %}: <span class="badge perm-count">0</span></span>
+          </div>
           <div class="perm-list"><table class="perm-table">
             <thead><tr><th></th><th>{% trans "Permission" %}</th><th>{% trans "Description" %}</th></tr></thead>
             <tbody>
@@ -236,18 +258,30 @@
       {% endfor %}
 
       {# Popup: create user #}
-      <dialog id="dlg-user-create" class="modal">
-        <h3>{% trans "Add user" %}</h3>
+      <dialog id="dlg-user-create" class="modal modal-sm">
+        <header class="modal-head">
+          <span class="modal-head-ico" aria-hidden="true">{% icon 'user' %}</span>
+          <div>
+            <h3>{% trans "Add user" %}</h3>
+            <p class="muted small">{% trans "Create a new application user. They can change their password later." %}</p>
+          </div>
+        </header>
         <form method="post" action="{% url 'server:user-create' %}" class="stack">{% csrf_token %}
-          <label class="cfg-field">{% trans "Username" %}<input type="text" name="username" placeholder="{% trans 'Username' %}" required></label>
-          <label class="cfg-field">{% trans "Email" %}<input type="email" name="email" placeholder="{% trans 'Email' %}"></label>
-          <label class="cfg-field">{% trans "Password" %}<input type="password" name="password" placeholder="{% trans 'Password' %}"></label>
+          <label class="cfg-field">{% trans "Username" %}<input type="text" name="username" placeholder="{% trans 'Username' %}" required autocomplete="off"></label>
+          <label class="cfg-field">{% trans "Email" %}<input type="email" name="email" placeholder="{% trans 'Email' %}" autocomplete="off"></label>
+          <label class="cfg-field">{% trans "Password" %}
+            <span class="pwd-wrap">
+              <input type="password" name="password" id="create-user-password" placeholder="{% trans 'Password' %}" required autocomplete="new-password">
+              <button type="button" class="pwd-toggle" aria-label="{% trans 'Show password' %}" onclick="var i=document.getElementById('create-user-password'); i.type=i.type==='password'?'text':'password';">{% icon 'eye' %}</button>
+            </span>
+          </label>
           <div class="modal-checks">
             <label><input type="checkbox" name="is_staff"> {% trans "Staff" %}</label>
             <label><input type="checkbox" name="is_superuser"> {% trans "Superuser" %}</label>
           </div>
+          <p class="muted small">{% trans "Staff can access management features. Superusers have all permissions." %}</p>
           <fieldset class="modal-fieldset"><legend>{% trans "Groups" %}</legend>
-            {% for g in groups %}<label class="modal-check"><input type="checkbox" name="groups" value="{{ g.pk }}"> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet." %}</span>{% endfor %}
+            {% for g in groups %}<label class="modal-check"><input type="checkbox" name="groups" value="{{ g.pk }}"> {{ g.name }}</label>{% empty %}<span class="muted small">{% trans "No groups yet. Create one from the Groups tab." %}</span>{% endfor %}
           </fieldset>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">{% trans "Cancel" %}</button>
@@ -309,6 +343,56 @@
         }
         wireFilter('users-filter', 'users-no-matches');
         wireFilter('groups-filter', 'groups-no-matches');
+
+        function wirePermTools(tools) {
+          var dialog = tools.closest('dialog');
+          if (!dialog) return;
+          var input = tools.querySelector('.perm-filter');
+          var selectAll = tools.querySelector('.perm-select-all');
+          var count = tools.querySelector('.perm-count');
+          var table = dialog.querySelector('.perm-table');
+          if (!table) return;
+          function rows() {
+            return Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
+          }
+          function visibleRows() {
+            return rows().filter(function (row) { return !row.hidden; });
+          }
+          function update() {
+            var checked = table.querySelectorAll('input[name="permissions"]:checked').length;
+            if (count) count.textContent = checked;
+            if (selectAll) {
+              var visible = visibleRows();
+              var checkedVisible = visible.filter(function (row) {
+                var cb = row.querySelector('input[name="permissions"]');
+                return cb && cb.checked;
+              }).length;
+              selectAll.checked = visible.length > 0 && checkedVisible === visible.length;
+              selectAll.indeterminate = checkedVisible > 0 && checkedVisible < visible.length;
+            }
+          }
+          function apply() {
+            var query = (input && input.value || '').trim().toLowerCase();
+            rows().forEach(function (row) {
+              var show = !query || (row.textContent || '').toLowerCase().indexOf(query) !== -1;
+              row.hidden = !show;
+            });
+            update();
+          }
+          if (input) input.addEventListener('input', apply);
+          table.addEventListener('change', function (event) {
+            if (event.target && event.target.name === 'permissions') update();
+          });
+          if (selectAll) selectAll.addEventListener('change', function () {
+            visibleRows().forEach(function (row) {
+              var cb = row.querySelector('input[name="permissions"]');
+              if (cb) cb.checked = selectAll.checked;
+            });
+            update();
+          });
+          apply();
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('.perm-tools'), wirePermTools);
       })();
     </script>
   </div>
