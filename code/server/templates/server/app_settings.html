@@ -3,6 +3,7 @@
 {% block title %}{% trans "Application settings" %} · Project Zomboid Manager{% endblock %}
 {% block topbar_title %}{% trans "Application settings" %}{% endblock %}
 {% block content %}
+  <div class="card">
   <h1>{% trans "Application settings" %}</h1>
   <p class="muted small">
     {% trans "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration." %}
@@ -27,4 +28,5 @@
     {% endfor %}
     <div class="modal-actions" style="border-top:0"><button type="submit" class="btn btn-primary">{% trans "Save settings" %}</button></div>
   </form>
+  </div>
 {% endblock %}

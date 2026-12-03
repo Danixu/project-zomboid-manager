@@ -11,6 +11,7 @@
 {% endblock %}
 
 {% block content %}
+  <div class="card">
   <h1>{% trans "Server Logs" %}</h1>
   <p class="muted small">
     {% blocktrans %}Project Zomboid subprocess output, appended to{% endblocktrans %}
@@ -31,6 +32,7 @@
       </a>
     {% endif %}
     <a class="btn btn-ghost" href="{% url 'server:pz-logs' %}">{% trans "Back to start" %}</a>
+  </div>
   </div>
 
   {# Real-time updates: poll the JSON feed; safe (textContent, no innerHTML). #}

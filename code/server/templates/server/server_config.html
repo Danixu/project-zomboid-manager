@@ -17,6 +17,7 @@
 {% endblock %}
 
 {% block content %}
+  <div class="card">
   <h1>{% trans "Server settings" %}</h1>
   <p class="muted small">
     {% blocktrans %}Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply.{% endblocktrans %}
@@ -130,4 +131,5 @@
       document.addEventListener('click',function(ev){ if(!inp.contains(ev.target)) close(); });
     })();
   </script>
+  </div>
 {% endblock %}

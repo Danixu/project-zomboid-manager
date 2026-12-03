@@ -8,7 +8,7 @@
 {% block topbar_title %}{% trans "RCON Console" %}{% endblock %}
 
 {% block content %}
-  <div class="rcon-wrap" id="rcon-console"
+  <div class="card rcon-wrap" id="rcon-console"
     data-exec-url="{% url 'server:rcon-exec' %}"
     data-status-url="{% url 'server:rcon-status' %}"
     data-i18n-running="{% trans 'Running'|escapejs %}"
