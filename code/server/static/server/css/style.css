@@ -319,8 +319,13 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 /* Users & roles */
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-bottom: 1rem; }
-.table th, .table td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-.table th { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+.table th, .table td { text-align: left; padding: .5rem .6rem; vertical-align: middle; }
+.table th { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); }
+/* one continuous separator per row (tr), no per-cell doubles */
+.table td { border-bottom: 0; }
+.table tr { border-bottom: 1px solid var(--border); }
+.table thead tr { border-bottom: 1px solid var(--border); }
+.table tr:last-child { border-bottom: 1px solid var(--border); }
 .table tr:hover td { background: var(--panel-2); }
 .row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; white-space: normal; justify-content: flex-end; }
 .row-actions .btn { flex: 0 0 auto; }
@@ -345,9 +350,12 @@ body.page-logs .card-actions { justify-content: center; margin-top: 1rem; }
 /* Permissions list: 3 aligned columns (selector | permission | description) */
 .perm-list { max-height: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: .75rem; }
 .perm-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
-.perm-table thead th { text-align: left; color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; padding: .45rem .55rem; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
-.perm-table td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.perm-table tr:last-child td { border-bottom: 0; }
+.perm-table th, .perm-table td { text-align: left; padding: .5rem .6rem; vertical-align: middle; }
+.perm-table thead th { color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
+.perm-table td { border-bottom: 0; }
+.perm-table tr { border-bottom: 1px solid var(--border); }
+.perm-table thead tr { border-bottom: 1px solid var(--border); }
+.perm-table tr:last-child { border-bottom: 1px solid var(--border); }
 .perm-table tr:hover td { background: var(--panel-2); }
 .perm-sel { width: 1.5rem; }
 .perm-name { width: 1%; white-space: nowrap; }
@@ -571,7 +579,6 @@ body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid v
 /* PZ user management — don't squeeze actions in narrow rows; let table scroll */
 .pz-users .table-wrap { overflow-x: auto; }
 .pz-users .table { table-layout: auto; }
-.pz-users .table td { vertical-align: middle; }
 .pz-users .row-actions-td { min-width: 150px; width: 1%; white-space: normal; }
 .pz-users .row-actions { flex-wrap: nowrap; white-space: nowrap; }
 .pz-users .row-actions .btn { white-space: nowrap; }
@@ -588,7 +595,6 @@ body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid v
 
 /* PZ users — uniform control height + aligned cells (no ragged rows) */
 .pz-users { --pzu-h: 2rem; }
-.pz-users .table td { vertical-align: middle; }
 .pz-users .table tr { height: var(--pzu-h); }
 /* role combobox height == buttons height */
 .pz-users .combo { --combo-h: var(--pzu-h); align-items: center; }
@@ -600,10 +606,5 @@ body.page-rcon .rcon-hint code { background: var(--panel-2); border: 1px solid v
 .pz-users .row-actions .btn-icon { padding-left: .4rem; padding-right: .4rem; }
 
 
-/* PZ users — one continuous separator per row (single tr border, no per-cell borders) */
+/* PZ users — one continuous separator per row (now unified on global .table) */
 .pz-users .table { border-collapse: collapse; }
-.pz-users .table td { border-bottom: 0; vertical-align: middle; }
-.pz-users .table tr { border-bottom: 1px solid var(--border); }
-.pz-users .table thead tr { border-bottom: 1px solid var(--border); }
-.pz-users .table tr:last-child { border-bottom: 1px solid var(--border); }
-.pz-users .row-actions-td { border-bottom: 0; }
