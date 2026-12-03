@@ -49,10 +49,10 @@
       </div>
       <select id="logs-level" aria-label="{% trans 'Level' %}">
         <option value="">{% trans "All levels" %}</option>
-        <option value="info">Info</option>
-        <option value="warn">Warning</option>
-        <option value="error">Error</option>
-        <option value="debug">Debug</option>
+        <option value="info">{% trans "Info" %}</option>
+        <option value="warn">{% trans "Warning" %}</option>
+        <option value="error">{% trans "Error" %}</option>
+        <option value="debug">{% trans "Debug" %}</option>
       </select>
       <label class="logs-check"><input type="checkbox" id="logs-wrap" checked> {% trans "Wrap" %}</label>
       <label class="logs-check"><input type="checkbox" id="logs-follow" checked> {% trans "Follow" %}</label>

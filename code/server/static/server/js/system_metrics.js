@@ -193,7 +193,7 @@
     var cores = cpu.effective || cpu.count;
     var cpuSub = cores ? (fmtPct(cores) + ' ' + T.cores) : '';
     if (cpu.load_average && cpu.load_average.length === 3) {
-      cpuSub += (cpuSub ? ' · ' : '') + 'load ' + cpu.load_average.map(function (v) { return (Math.round(v * 100) / 100); }).join(' / ');
+      cpuSub += (cpuSub ? ' · ' : '') + T.load + ' ' + cpu.load_average.map(function (v) { return (Math.round(v * 100) / 100); }).join(' / ');
     }
     setText('metric-cpu-sub', cpuSub);
     setLevel('metric-cpu-value', cpu.percent, 80, 95);
@@ -314,6 +314,7 @@
       used: ds.i18nUsed || 'used',
       of: ds.i18nOf || 'of',
       cores: ds.i18nCores || 'cores',
+      load: ds.i18nLoad || 'load',
       cpu: ds.i18nCpu || 'CPU',
       mem: ds.i18nMem || 'RAM',
       disk: ds.i18nDisk || 'Disk',

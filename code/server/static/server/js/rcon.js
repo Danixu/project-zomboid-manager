@@ -22,7 +22,10 @@
     disconnected: wrap.dataset.i18nDisconnected || 'RCON not connected',
     rconDisabled: wrap.dataset.i18nRconDisabled || 'RCON disabled: no password set',
     error: wrap.dataset.i18nError || 'Error',
-    cleared: wrap.dataset.i18nCleared || 'Console cleared.'
+    cleared: wrap.dataset.i18nCleared || 'Console cleared.',
+    noOutput: wrap.dataset.i18nNoOutput || 'No output',
+    unknownError: wrap.dataset.i18nUnknownError || 'Unknown error',
+    badResponse: wrap.dataset.i18nBadResponse || 'Bad response'
   };
 
   var history = [];       // submitted commands
@@ -80,13 +83,13 @@
       headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken() },
       body: body
     })
-      .then(function (res) { return res.json().catch(function () { return { ok: false, error: 'bad response' }; }); })
+      .then(function (res) { return res.json().catch(function () { return { ok: false, error: T.badResponse }; }); })
       .then(function (d) {
         if (d && d.ok) {
           if (d.output && d.output.length) appendBlock(d.output, 'rcon-response');
-          else appendLine('(no output)', 'rcon-muted');
+          else appendLine(T.noOutput, 'rcon-muted');
         } else {
-          appendLine(T.error + ': ' + ((d && d.error) || 'unknown error'), 'rcon-error');
+          appendLine(T.error + ': ' + ((d && d.error) || T.unknownError), 'rcon-error');
         }
       })
       .catch(function (e) { appendLine(T.error + ': ' + e, 'rcon-error'); })

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 07:58+0000\n"
+"POT-Creation-Date: 2026-12-03 22:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,72 +15,75 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? "
-"1 : 2;\n"
+"Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
 
-#: server/accounts_views.py:41
+#: server/accounts_views.py:63
 msgid "Username is required."
 msgstr "Se requiere el nombre de usuario."
 
-#: server/accounts_views.py:44
+#: server/accounts_views.py:66
 msgid "That username already exists."
-msgstr "El servidor ya se está iniciando."
+msgstr "Ese nombre de usuario ya existe."
 
-#: server/accounts_views.py:53
+#: server/accounts_views.py:75
 msgid "User created."
-msgstr "Servidor reiniciado."
+msgstr "Usuario creado."
 
-#: server/accounts_views.py:74
+#: server/accounts_views.py:96
 msgid "User updated."
 msgstr "Usuario actualizado."
 
-#: server/accounts_views.py:85
+#: server/accounts_views.py:107 server/accounts_views.py:197
 msgid "You cannot delete your own account."
-msgstr "No puedes borrar tu propia cuenta."
+msgstr "No puedes eliminar tu propia cuenta."
 
-#: server/accounts_views.py:88
+#: server/accounts_views.py:110 server/accounts_views.py:205
 msgid "Cannot delete the last superuser."
-msgstr "No se puede borrar el último superusuario."
+msgstr "No se puede eliminar el último superusuario."
 
-#: server/accounts_views.py:91
+#: server/accounts_views.py:113
 msgid "User deleted."
-msgstr "Usuario borrado."
+msgstr "Usuario eliminado."
 
-#: server/accounts_views.py:102
+#: server/accounts_views.py:125 server/accounts_views.py:170
 msgid "Group name is required."
 msgstr "Se requiere el nombre del grupo."
 
-#: server/accounts_views.py:104
+#: server/accounts_views.py:127 server/accounts_views.py:172
 msgid "That group already exists."
 msgstr "Ese grupo ya existe."
 
-#: server/accounts_views.py:107
+#: server/accounts_views.py:132
 msgid "Group created."
 msgstr "Grupo creado."
 
-#: server/accounts_views.py:117
+#: server/accounts_views.py:142
 msgid "Group deleted."
-msgstr "Grupo borrado."
+msgstr "Grupo eliminado."
 
-#: server/accounts_views.py:145
+#: server/accounts_views.py:155
 msgid "Permissions updated."
 msgstr "Permisos actualizados."
 
-#: server/accounts_views.py:155
-msgid "Role name is required."
-msgstr "Se requiere el nombre del rol."
+#: server/accounts_views.py:178
+msgid "Group updated."
+msgstr "Grupo actualizado."
 
-#: server/accounts_views.py:157
-msgid "That role already exists."
-msgstr "El servidor ya se está iniciando."
+#: server/accounts_views.py:191
+msgid "No users selected."
+msgstr "No hay usuarios seleccionados."
 
-#: server/accounts_views.py:160
-msgid "Role created."
-msgstr "Servidor reiniciado."
+#: server/accounts_views.py:211
+msgid "Users deleted."
+msgstr "Usuarios eliminados."
 
-#: server/accounts_views.py:170
-msgid "Role deleted."
-msgstr "Rol borrado."
+#: server/accounts_views.py:226
+msgid "Groups deleted."
+msgstr "Grupos eliminados."
+
+#: server/accounts_views.py:228
+msgid "No groups selected."
+msgstr "No hay grupos seleccionados."
 
 #: server/templates/server/_language_switch.html:7
 #: server/templates/server/_language_switch.html:9
@@ -91,107 +94,393 @@ msgstr "Idioma"
 msgid "Go"
 msgstr "Ir"
 
-#: server/templates/server/_server_status.html:3
+#: server/templates/server/_server_status.html:4
 msgid "Server status"
 msgstr "Estado del servidor"
 
-#: server/templates/server/_server_status.html:6
-#: server/templates/server/_server_status.html:8
-#: server/templates/server/_server_status.html:10
+#: server/templates/server/_server_status.html:7
+#: server/templates/server/_server_status.html:9
+#: server/templates/server/_server_status.html:11
+#: server/templates/server/_server_status.html:13
 msgid "Status"
 msgstr "Estado"
 
-#: server/templates/server/_server_status.html:6
-#: server/templates/server/base.html:94
-msgid "Starting"
-msgstr "Iniciando"
-
 #: server/templates/server/_server_status.html:7
-#: server/templates/server/base.html:123
+#: server/templates/server/_server_status.html:27
+#: server/templates/server/base.html:129 server/templates/server/home.html:48
+#: server/templates/server/home.html:61 server/templates/server/rcon.html:17
 msgid "Stopping"
 msgstr "Deteniendo"
 
-#: server/templates/server/_server_status.html:8
-#: server/templates/server/base.html:95
+#: server/templates/server/_server_status.html:9
+#: server/templates/server/base.html:130 server/templates/server/home.html:47
+#: server/templates/server/home.html:61 server/templates/server/rcon.html:16
+msgid "Starting"
+msgstr "Iniciando"
+
+#: server/templates/server/_server_status.html:11
+#: server/templates/server/base.html:131 server/templates/server/home.html:45
+#: server/templates/server/home.html:61 server/templates/server/rcon.html:14
 msgid "Running"
 msgstr "En ejecución"
 
-#: server/templates/server/_server_status.html:10
-#: server/templates/server/base.html:96
+#: server/templates/server/_server_status.html:13
+#: server/templates/server/base.html:132 server/templates/server/home.html:46
+#: server/templates/server/home.html:61
+#: server/templates/server/pz_users.html:13
+#: server/templates/server/rcon.html:15
 msgid "Stopped"
 msgstr "Detenido"
 
-#: server/templates/server/_server_status.html:12
+#: server/templates/server/_server_status.html:15
 msgid "Version"
 msgstr "Versión"
 
-#: server/templates/server/_server_status.html:22
-#: server/templates/server/base.html:98
+#: server/templates/server/_server_status.html:29
+#: server/templates/server/base.html:134
 msgid "Stop"
 msgstr "Parar"
 
-#: server/templates/server/_server_status.html:24
-#: server/templates/server/base.html:97
+#: server/templates/server/_server_status.html:31
+#: server/templates/server/base.html:133
 msgid "Start"
 msgstr "Arrancar"
 
-#: server/templates/server/_server_status.html:31
+#: server/templates/server/_server_status.html:38
 msgid "Restart"
 msgstr "Reiniciar"
 
-#: server/templates/server/base.html:22
-msgid "Main"
-msgstr "Principal"
+#: server/templates/server/_system_metrics.html:14
+msgid "container"
+msgstr "contenedor"
 
-#: server/templates/server/base.html:25 server/templates/server/base.html:64
-#: server/templates/server/home.html:4 server/templates/server/home.html:5
+#: server/templates/server/_system_metrics.html:15
+msgid "native"
+msgstr "nativo"
+
+#: server/templates/server/_system_metrics.html:16
+#: server/templates/server/_system_metrics.html:43
+msgid "Range"
+msgstr "Rango"
+
+#: server/templates/server/_system_metrics.html:17
+#: server/templates/server/_system_metrics.html:45
+msgid "15 min"
+msgstr "15 min"
+
+#: server/templates/server/_system_metrics.html:18
+#: server/templates/server/_system_metrics.html:46
+msgid "1 hour"
+msgstr "1 hora"
+
+#: server/templates/server/_system_metrics.html:19
+#: server/templates/server/_system_metrics.html:47
+msgid "6 hours"
+msgstr "6 horas"
+
+#: server/templates/server/_system_metrics.html:20
+#: server/templates/server/_system_metrics.html:48
+msgid "24 hours"
+msgstr "24 horas"
+
+#: server/templates/server/_system_metrics.html:21
+msgid "min"
+msgstr "mín"
+
+#: server/templates/server/_system_metrics.html:22
+msgid "avg"
+msgstr "media"
+
+#: server/templates/server/_system_metrics.html:23
+msgid "max"
+msgstr "máx"
+
+#: server/templates/server/_system_metrics.html:24
+msgid "samples"
+msgstr "muestras"
+
+#: server/templates/server/_system_metrics.html:25
+msgid "updated"
+msgstr "actualizado"
+
+#: server/templates/server/_system_metrics.html:26
+msgid "Collecting data…"
+msgstr "Recopilando datos…"
+
+#: server/templates/server/_system_metrics.html:27
+msgid "No samples yet."
+msgstr "Aún no hay muestras."
+
+#: server/templates/server/_system_metrics.html:28
+msgid "Could not load metrics."
+msgstr "No se pudieron cargar las métricas."
+
+#: server/templates/server/_system_metrics.html:29
+msgid "received"
+msgstr "recibido"
+
+#: server/templates/server/_system_metrics.html:30
+msgid "sent"
+msgstr "enviado"
+
+#: server/templates/server/_system_metrics.html:31
+msgid "free"
+msgstr "libre"
+
+#: server/templates/server/_system_metrics.html:32
+msgid "used"
+msgstr "usado"
+
+#: server/templates/server/_system_metrics.html:33
+msgid "of"
+msgstr "de"
+
+#: server/templates/server/_system_metrics.html:34
+msgid "cores"
+msgstr "núcleos"
+
+#: server/templates/server/_system_metrics.html:35
+#: server/templates/server/_system_metrics.html:56
+msgid "CPU"
+msgstr "CPU"
+
+#: server/templates/server/_system_metrics.html:36
+#: server/templates/server/_system_metrics.html:68
+msgid "RAM"
+msgstr "RAM"
+
+#: server/templates/server/_system_metrics.html:37
+#: server/templates/server/_system_metrics.html:80
+msgid "Disk"
+msgstr "Disco"
+
+#: server/templates/server/_system_metrics.html:38
+#: server/templates/server/_system_metrics.html:92
+msgid "Network"
+msgstr "Red"
+
+# --- System performance card (server/_system_metrics.html) ---
+#: server/templates/server/_system_metrics.html:40
+msgid "Server performance"
+msgstr "Rendimiento del servidor"
+
+#: server/templates/server/_system_metrics.html:62
+msgid "CPU usage"
+msgstr "Uso de CPU"
+
+#: server/templates/server/_system_metrics.html:74
+msgid "RAM usage"
+msgstr "Uso de RAM"
+
+#: server/templates/server/_system_metrics.html:86
+msgid "Disk usage"
+msgstr "Uso de disco"
+
+#: server/templates/server/_system_metrics.html:98
+msgid "Network throughput"
+msgstr "Tráfico de red"
+
+#: server/templates/server/_theme_toggle.html:7
+msgid "Switch theme"
+msgstr "Cambiar tema"
+
+#: server/templates/server/app_settings.html:6
+#: server/templates/server/app_settings.html:8
+#: server/templates/server/app_settings.html:14
+#: server/templates/server/base.html:69
+msgid "Application settings"
+msgstr "Ajustes de aplicación"
+
+#: server/templates/server/app_settings.html:16
+msgid "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration."
+msgstr "Ajustes a nivel de aplicación (no por perfil de servidor), persistidos en la base de datos. Separados de la configuración del servidor Project Zomboid."
+
+#: server/templates/server/app_settings.html:20
+#: server/templates/server/base.html:49 server/templates/server/home.html:29
+#: server/templates/server/server_config.html:6
+#: server/templates/server/server_config.html:9
+#: server/templates/server/server_config.html:15
+msgid "Server settings"
+msgstr "Ajustes del servidor"
+
+#: server/templates/server/app_settings.html:25
+#: server/templates/server/server_config.html:28
+msgid "Settings sections"
+msgstr "Secciones de ajustes"
+
+#: server/templates/server/app_settings.html:26
+#: server/templates/server/profile.html:35
+#: server/templates/server/server_config.html:29
+msgid "Sections"
+msgstr "Secciones"
+
+#: server/templates/server/app_settings.html:63
+#: server/templates/server/profile.html:118
+#: server/templates/server/server_config.html:160
+msgid "Unsaved changes"
+msgstr "Cambios sin guardar"
+
+#: server/templates/server/app_settings.html:64
+msgid "Restart the app if needed."
+msgstr "Reinicia la aplicación si es necesario."
+
+#: server/templates/server/app_settings.html:66
+#: server/templates/server/profile.html:121
+#: server/templates/server/server_config.html:163
+msgid "Reset"
+msgstr "Restablecer"
+
+#: server/templates/server/app_settings.html:67
+#: server/templates/server/server_config.html:164
+msgid "Save settings"
+msgstr "Guardar ajustes"
+
+#: server/templates/server/base.html:24 server/templates/server/base.html:25
+msgid "Project Zomboid Server"
+msgstr "Servidor Project Zomboid"
+
+#: server/templates/server/base.html:28 server/templates/server/base.html:98
 msgid "Home"
 msgstr "Inicio"
 
-#: server/templates/server/base.html:29 server/templates/server/logs.html:6
-#: server/templates/server/logs.html:7 server/templates/server/logs.html:14
-#: server/templates/server/logs.html:22
+#: server/templates/server/base.html:32 server/templates/server/home.html:38
+#: server/templates/server/server_config.html:22
+#: server/templates/server/workshop.html:5
+msgid "Workshop"
+msgstr "Workshop"
+
+# --- RCON console (server/rcon.html) ---
+#: server/templates/server/base.html:38 server/templates/server/home.html:35
+#: server/templates/server/rcon.html:7 server/templates/server/rcon.html:8
+msgid "RCON Console"
+msgstr "Consola RCON"
+
+# --- PZ user management (server/pz_users.html) ---
+#: server/templates/server/base.html:44 server/templates/server/pz_users.html:6
+msgid "PZ Users"
+msgstr "Usuarios PZ"
+
+#: server/templates/server/base.html:55 server/templates/server/home.html:32
+#: server/templates/server/logs.html:8 server/templates/server/logs.html:9
+#: server/templates/server/logs.html:31 server/templates/server/logs.html:70
 msgid "Server Logs"
 msgstr "Registros del servidor"
 
-#: server/templates/server/base.html:32 server/templates/server/users.html:4
-#: server/templates/server/users.html:5 server/templates/server/users.html:8
+#: server/templates/server/base.html:62 server/templates/server/base.html:63
+msgid "Application"
+msgstr "Aplicación"
+
+#: server/templates/server/base.html:65 server/templates/server/users.html:5
+#: server/templates/server/users.html:6 server/templates/server/users.html:12
+#: server/templates/server/users.html:17
 msgid "Users & groups"
 msgstr "Usuarios y grupos"
 
-#: server/templates/server/base.html:35 server/templates/server/roles.html:4
-#: server/templates/server/roles.html:5 server/templates/server/roles.html:8
-msgid "Roles"
-msgstr "Roles"
-
-#: server/templates/server/base.html:38
-msgid "Admin"
-msgstr "Admin"
-
-#: server/templates/server/base.html:48
+#: server/templates/server/base.html:81
 msgid "superuser"
 msgstr "superusuario"
 
-#: server/templates/server/base.html:50
+#: server/templates/server/base.html:83
 msgid "user"
 msgstr "usuario"
 
-#: server/templates/server/base.html:56
+#: server/templates/server/base.html:87 server/templates/server/profile.html:6
+#: server/templates/server/profile.html:8
+#: server/templates/server/profile.html:14
+msgid "Profile"
+msgstr "Perfil"
+
+#: server/templates/server/base.html:90
 msgid "Log out"
 msgstr "Cerrar sesión"
 
-#: server/templates/server/home.html:10
-#, python-format
-msgid ""
-"Dedicated-server management panel for Project Zomboid. Logged in as "
-"<strong>%(username)s</strong>."
-msgstr ""
-"Panel de gestión del servidor dedicado de Project Zomboid. Sesión iniciada "
-"como <strong>%(username)s</strong>."
-
+#: server/templates/server/home.html:6 server/templates/server/home.html:7
 #: server/templates/server/home.html:12
-msgid "Server status and controls are in the header."
-msgstr "El estado y los controles del servidor están en la cabecera."
+msgid "Dashboard"
+msgstr "Panel"
+
+#: server/templates/server/home.html:14
+#, python-format
+msgid "Welcome back, <strong>%(username)s</strong>."
+msgstr "Bienvenido de nuevo, <strong>%(username)s</strong>."
+
+#: server/templates/server/home.html:22
+#, python-format
+msgid "The selected profile is “%(selected)s” but the running server uses “%(active)s”. Restart it to apply the selection."
+msgstr "El perfil seleccionado es «%(selected)s» pero el servidor en marcha usa «%(active)s». Reinícialo para aplicar la selección."
+
+#: server/templates/server/home.html:49 server/templates/server/home.html:78
+msgid "Server stopped."
+msgstr "Servidor detenido."
+
+#: server/templates/server/home.html:50 server/templates/server/home.html:84
+msgid "Updating…"
+msgstr "Actualizando…"
+
+#: server/templates/server/home.html:51 server/templates/server/home.html:85
+msgid "No players connected."
+msgstr "No hay jugadores conectados."
+
+#: server/templates/server/home.html:52 server/templates/server/home.html:81
+msgid "RCON is disabled."
+msgstr "RCON está desactivado."
+
+#: server/templates/server/home.html:53 server/templates/server/home.html:83
+msgid "RCON error."
+msgstr "Error de RCON."
+
+#: server/templates/server/home.html:54 server/templates/server/home.html:82
+msgid "RCON authentication failed."
+msgstr "Falló la autenticación de RCON."
+
+#: server/templates/server/home.html:59
+msgid "Server"
+msgstr "Servidor"
+
+#: server/templates/server/home.html:68
+msgid "Uptime"
+msgstr "Tiempo activo"
+
+#: server/templates/server/home.html:74
+msgid "Players online"
+msgstr "Jugadores conectados"
+
+#: server/templates/server/home.html:79
+msgid "Server starting…"
+msgstr "Servidor iniciándose…"
+
+#: server/templates/server/home.html:80
+msgid "Server stopping…"
+msgstr "Servidor deteniéndose…"
+
+#: server/templates/server/home.html:95
+msgid "Server log"
+msgstr "Registro del servidor"
+
+#: server/templates/server/home.html:98
+msgid "Last update"
+msgstr "Última actualización"
+
+#: server/templates/server/home.html:105
+msgid "Registered users"
+msgstr "Usuarios registrados"
+
+#: server/templates/server/home.html:108
+#: server/templates/server/pz_users.html:111
+msgid "Bans"
+msgstr "Baneos"
+
+#: server/templates/server/home.html:115
+msgid "Workshop items"
+msgstr "Elementos del Workshop"
+
+#: server/templates/server/home.html:123
+msgid "Mods"
+msgstr "Mods"
+
+#: server/templates/server/home.html:131
+msgid "Maps"
+msgstr "Mapas"
 
 #: server/templates/server/login.html:8 server/templates/server/login.html:22
 #: server/templates/server/login.html:48
@@ -202,12 +491,20 @@ msgstr "Iniciar sesión"
 msgid "Use your Django username and password."
 msgstr "Usa tu usuario y contraseña de Django."
 
-#: server/templates/server/login.html:33 server/templates/server/users.html:16
-#: server/templates/server/users.html:63
+#: server/templates/server/login.html:33
+#: server/templates/server/profile.html:57
+#: server/templates/server/pz_users.html:27
+#: server/templates/server/pz_users.html:98
+#: server/templates/server/users.html:241
+#: server/templates/server/users.html:270
 msgid "Username"
-msgstr "Usuario"
+msgstr "Nombre de usuario"
 
-#: server/templates/server/login.html:40 server/templates/server/users.html:65
+#: server/templates/server/login.html:40
+#: server/templates/server/pz_users.html:35
+#: server/templates/server/pz_users.html:42
+#: server/templates/server/users.html:272
+#: server/templates/server/users.html:274
 msgid "Password"
 msgstr "Contraseña"
 
@@ -215,518 +512,1112 @@ msgstr "Contraseña"
 msgid "Trouble logging in? Contact an administrator."
 msgstr "¿Problemas para entrar? Contacta con un administrador."
 
-#: server/templates/server/logs.html:10
-msgid "Refresh"
-msgstr "Actualizar"
-
-#: server/templates/server/logs.html:16
-msgid "Project Zomboid subprocess output, appended to"
-msgstr "Salida del subproceso de Project Zomboid, añadida a"
-
-#: server/templates/server/logs.html:18
-#, python-format
-msgid "Showing the last %(shown)s of %(total)s line(s)."
-msgstr "Mostrando las últimas %(shown)s de %(total)s línea(s)."
-
-#: server/templates/server/logs.html:19
+#: server/templates/server/logs.html:19 server/templates/server/logs.html:39
 msgid "Live"
 msgstr "En vivo"
 
+#: server/templates/server/logs.html:20
+msgid "Paused"
+msgstr "En pausa"
+
+#: server/templates/server/logs.html:21
+msgid "Offline"
+msgstr "Sin conexión"
+
+#: server/templates/server/logs.html:22 server/templates/server/logs.html:59
+msgid "Pause"
+msgstr "Pausar"
+
+#: server/templates/server/logs.html:23
+msgid "Resume"
+msgstr "Reanudar"
+
+#: server/templates/server/logs.html:24 server/templates/server/logs.html:60
+msgid "Copy"
+msgstr "Copiar"
+
 #: server/templates/server/logs.html:25
+msgid "Copied"
+msgstr "Copiado"
+
+#: server/templates/server/logs.html:26
 msgid "No log output yet."
 msgstr "Aún no hay salida de registro."
 
-#: server/templates/server/logs.html:30
-#, python-format
-msgid "Load %(n)s more"
-msgstr "Cargar %(n)s más"
+#: server/templates/server/logs.html:27 server/templates/server/logs.html:77
+msgid "No log output matches the filter."
+msgstr "Ninguna línea del registro coincide con el filtro."
 
 #: server/templates/server/logs.html:33
-msgid "Back to start"
-msgstr "Volver al inicio"
-
-#: server/templates/server/roles.html:10
-msgid ""
-"Roles reuse Django groups. Tick the permissions each role grants; users "
-"inherit them from their groups."
-msgstr ""
-
-#: server/templates/server/roles.html:18
-msgid "Delete this role?"
-msgstr "¿Borrar este rol?"
-
-#: server/templates/server/roles.html:19 server/templates/server/users.html:51
-#: server/templates/server/users.html:86
-msgid "Delete"
-msgstr "Borrar"
-
-#: server/templates/server/roles.html:33
-msgid "Save permissions"
-msgstr "Guardar permisos"
-
-#: server/templates/server/roles.html:37
-msgid "No roles yet."
-msgstr "Aún no hay roles."
-
-#: server/templates/server/roles.html:41 server/templates/server/roles.html:45
-msgid "Create role"
-msgstr "Crear rol"
-
-#: server/templates/server/roles.html:44
-msgid "Role name"
-msgstr "Nombre del rol"
-
-#: server/templates/server/users.html:12
-msgid "Users"
-msgstr "Usuarios"
-
-#: server/templates/server/users.html:16 server/templates/server/users.html:64
-msgid "Email"
-msgstr "Correo"
-
-#: server/templates/server/users.html:17 server/templates/server/users.html:37
-msgid "Active"
-msgstr "Activo"
-
-#: server/templates/server/users.html:17 server/templates/server/users.html:38
-#: server/templates/server/users.html:66
-msgid "Staff"
-msgstr "Staff"
-
-#: server/templates/server/users.html:17 server/templates/server/users.html:39
-#: server/templates/server/users.html:67
-msgid "Superuser"
-msgstr "superusuario"
-
-#: server/templates/server/users.html:18 server/templates/server/users.html:40
-#: server/templates/server/users.html:68 server/templates/server/users.html:79
-msgid "Groups"
-msgstr "Grupos"
-
-#: server/templates/server/users.html:23
-msgid "you"
-msgstr "tú"
-
-#: server/templates/server/users.html:31
-msgid "Edit"
-msgstr "Editar"
-
-#: server/templates/server/users.html:36
-msgid "New password (optional)"
-msgstr "Nueva contraseña (opcional)"
-
-#: server/templates/server/users.html:43 server/templates/server/users.html:71
-#: server/templates/server/users.html:89
-msgid "No groups yet."
-msgstr "Aún no hay salida de registro."
-
-#: server/templates/server/users.html:45
-msgid "Save"
-msgstr "Guardar"
-
-#: server/templates/server/users.html:49
-msgid "Delete this user?"
-msgstr "¿Borrar este usuario?"
-
-#: server/templates/server/users.html:60 server/templates/server/users.html:73
-msgid "Create user"
-msgstr "Crear usuario"
-
-#: server/templates/server/users.html:85
-msgid "Delete this group?"
-msgstr "¿Borrar este grupo?"
-
-#: server/templates/server/users.html:93
-msgid "Group name"
-msgstr "Nombre del grupo"
-
-#: server/templates/server/users.html:94
-msgid "Create group"
-msgstr "Crear grupo"
-
-#: server/views.py:41
-msgid "The server is already running."
-msgstr "El servidor ya está en ejecución."
-
-#: server/views.py:43
-msgid "The server is already starting."
-msgstr "El servidor ya se está iniciando."
-
-#: server/views.py:47
-msgid "Starting server..."
-msgstr "Iniciando servidor..."
-
-#: server/views.py:55
-msgid "Server stopped."
-msgstr "Servidor parado."
-
-#: server/views.py:61
-msgid "The server is already stopping."
-msgstr "El servidor ya se está deteniendo."
-
-#: server/views.py:66
-msgid "Stopping server (saving world)..."
-msgstr "Deteniendo servidor (guardando mundo)..."
-
-#: server/views.py:57
-msgid "The server was not running."
-msgstr "El servidor no estaba en ejecución."
-
-#: server/views.py:67
-msgid "Restarting server..."
-msgstr "Reiniciando servidor..."
-
-#~ msgid "Server started."
-#~ msgstr "Servidor arrancado."
-
-#~ msgid "Could not start the server."
-#~ msgstr "No se pudo arrancar el servidor."
-
-#~ msgid "Could not restart the server."
-#~ msgstr "No se pudo reiniciar el servidor."
-
-
-#~ msgid "Control the Project Zomboid process."
-#~ msgstr "Control del proceso de Project Zomboid."
-
-msgid "Members"
-msgstr "Miembros"
-
-msgid "Permissions"
-msgstr "Permisos"
-
-msgid "Add user"
-msgstr "Añadir usuario"
-
-msgid "Add group"
-msgstr "Añadir grupo"
-
-msgid "Edit user"
-msgstr "Editar usuario"
-
-msgid "Edit group"
-msgstr "Editar grupo"
-
-msgid "Cancel"
-msgstr "Cancelar"
-
-msgid "Group updated."
-msgstr "Grupo actualizado."
-
-msgid "Delete selected"
-msgstr "Borrar seleccionados"
-
-msgid "Delete selected users?"
-msgstr "¿Borrar los usuarios seleccionados?"
-
-msgid "No users selected."
-msgstr "No hay usuarios seleccionados."
-
-msgid "Users deleted."
-msgstr "Usuarios borrados."
-
-msgid "Select"
-msgstr "Seleccionar"
-
-msgid "Name"
-msgstr "Nombre"
-
-msgid "Groups deleted."
-msgstr "Grupos borrados."
-
-msgid "No groups selected."
-msgstr "No hay grupos seleccionados."
-
-msgid "Delete selected groups?"
-msgstr "¿Borrar los grupos seleccionados?"
-
-msgid "Permission"
-msgstr "Permiso"
-
-msgid "Description"
-msgstr "Descripción"
-
-# --- auth.Permission.name (not extractable by makemessages; names stored in DB) ---
-msgid "Can add content type"
-msgstr "Puede añadir tipo de contenido"
-msgid "Can add group"
-msgstr "Puede añadir grupo"
-msgid "Can add log entry"
-msgstr "Puede añadir entrada de registro"
-msgid "Can add permission"
-msgstr "Puede añadir permiso"
-msgid "Can add session"
-msgstr "Puede añadir sesión"
-msgid "Can add user"
-msgstr "Puede añadir usuario"
-msgid "Can change content type"
-msgstr "Puede cambiar tipo de contenido"
-msgid "Can change group"
-msgstr "Puede cambiar grupo"
-msgid "Can change log entry"
-msgstr "Puede cambiar entrada de registro"
-msgid "Can change permission"
-msgstr "Puede cambiar permiso"
-msgid "Can change session"
-msgstr "Puede cambiar sesión"
-msgid "Can change user"
-msgstr "Puede cambiar usuario"
-msgid "Can delete content type"
-msgstr "Puede borrar tipo de contenido"
-msgid "Can delete group"
-msgstr "Puede borrar grupo"
-msgid "Can delete log entry"
-msgstr "Puede borrar entrada de registro"
-msgid "Can delete permission"
-msgstr "Puede borrar permiso"
-msgid "Can delete session"
-msgstr "Puede borrar sesión"
-msgid "Can delete user"
-msgstr "Puede borrar usuario"
-msgid "Can view content type"
-msgstr "Puede ver tipo de contenido"
-msgid "Can view group"
-msgstr "Puede ver grupo"
-msgid "Can view log entry"
-msgstr "Puede ver entrada de registro"
-msgid "Can view permission"
-msgstr "Puede ver permiso"
-msgid "Can view session"
-msgstr "Puede ver sesión"
-msgid "Can view user"
-msgstr "Puede ver usuario"
-
-msgid "Switch theme"
-msgstr "Cambiar tema"
-msgid "Dark"
-msgstr "Oscuro"
-msgid "Light"
-msgstr "Claro"
-
-msgid "Can add user profile"
-msgstr "Puede añadir perfil de usuario"
-msgid "Can change user profile"
-msgstr "Puede cambiar perfil de usuario"
-msgid "Can delete user profile"
-msgstr "Puede borrar perfil de usuario"
-msgid "Can view user profile"
-msgstr "Puede ver perfil de usuario"
-msgid "Can view server status"
-msgstr "Puede ver estado del servidor"
-msgid "Can change server status"
-msgstr "Puede cambiar estado del servidor"
-msgid "Can view server logs"
-msgstr "Puede ver registros del servidor"
-
-msgid "Profile"
-msgstr "Perfil"
-
-msgid "Account"
-msgstr "Cuenta"
-
-msgid "First name"
-msgstr "Nombre"
-
-msgid "Last name"
-msgstr "Apellidos"
-
-msgid "Avatar"
-msgstr "Avatar"
-
+msgid "Project Zomboid subprocess output, appended to"
+msgstr "Salida del subproceso de Project Zomboid, añadida a"
+
+#: server/templates/server/logs.html:38
+msgid "Live updates"
+msgstr "Actualización en vivo"
+
+#: server/templates/server/logs.html:41
+msgid "Visible / total lines"
+msgstr "Líneas visibles / totales"
+
+#: server/templates/server/logs.html:45
+msgid "Log controls"
+msgstr "Controles del registro"
+
+#: server/templates/server/logs.html:47
+msgid "Filter lines…"
+msgstr "Filtrar líneas…"
+
+#: server/templates/server/logs.html:48
+msgid "Filter lines"
+msgstr "Filtrar líneas"
+
+#: server/templates/server/logs.html:50
+msgid "Level"
+msgstr "Nivel"
+
+#: server/templates/server/logs.html:51
+msgid "All levels"
+msgstr "Todos los niveles"
+
+#: server/templates/server/logs.html:57
+msgid "Wrap"
+msgstr "Ajustar"
+
+#: server/templates/server/logs.html:58
+msgid "Follow"
+msgstr "Seguir"
+
+#: server/templates/server/logs.html:61
+#: server/templates/server/pz_users.html:88
+msgid "Refresh"
+msgstr "Actualizar"
+
+#: server/templates/server/logs.html:63
+msgid "Download the raw log file"
+msgstr "Descargar el archivo de registro sin procesar"
+
+#: server/templates/server/logs.html:63
+msgid "Download"
+msgstr "Descargar"
+
+#: server/templates/server/logs.html:65
+msgid "Load more"
+msgstr "Cargar más"
+
+#: server/templates/server/logs.html:73
+msgid "Jump to latest"
+msgstr "Ir al final"
+
+#: server/templates/server/logs.html:78
+msgid "Live updates need JavaScript."
+msgstr "Las actualizaciones en vivo necesitan JavaScript."
+
+#: server/templates/server/profile.html:15
+msgid "Manage your account, avatar and preferences."
+msgstr "Gestiona tu cuenta, avatar y preferencias."
+
+#: server/templates/server/profile.html:20
+msgid "Profile sections"
+msgstr "Secciones del perfil"
+
+#: server/templates/server/profile.html:23
+#: server/templates/server/profile.html:72
 msgid "Profile picture"
 msgstr "Foto de perfil"
 
-msgid "Remove picture"
-msgstr "Quitar foto"
+#: server/templates/server/profile.html:30
+#: server/templates/server/users.html:197
+#: server/templates/server/users.html:217
+#: server/templates/server/users.html:247
+#: server/templates/server/users.html:280
+msgid "Superuser"
+msgstr "superusuario"
 
+#: server/templates/server/profile.html:30
+#: server/templates/server/users.html:194
+msgid "User"
+msgstr "Usuario"
+
+#: server/templates/server/profile.html:31
+#, python-format
+msgid "Member since %(date)s"
+msgstr "Miembro desde %(date)s"
+
+#: server/templates/server/profile.html:37
+#: server/templates/server/profile.html:54
+msgid "Account"
+msgstr "Cuenta"
+
+#: server/templates/server/profile.html:40
+#: server/templates/server/profile.html:67
+msgid "Avatar"
+msgstr "Avatar"
+
+#: server/templates/server/profile.html:43
+#: server/templates/server/profile.html:93
 msgid "Preferences"
 msgstr "Preferencias"
 
+#: server/templates/server/profile.html:58
+msgid "First name"
+msgstr "Nombre"
+
+#: server/templates/server/profile.html:59
+msgid "Last name"
+msgstr "Apellidos"
+
+#: server/templates/server/profile.html:60
+#: server/templates/server/users.html:242
+#: server/templates/server/users.html:271
+msgid "Email"
+msgstr "Correo"
+
+#: server/templates/server/profile.html:79
+msgid "Change picture"
+msgstr "Cambiar imagen"
+
+#: server/templates/server/profile.html:83
+msgid "Remove picture"
+msgstr "Quitar imagen"
+
+#: server/templates/server/profile.html:85
+msgid "PNG, JPG or GIF."
+msgstr "PNG, JPG o GIF."
+
+#: server/templates/server/profile.html:96
 msgid "Theme"
 msgstr "Tema"
 
+#: server/templates/server/profile.html:99
+msgid "Dark"
+msgstr "Oscuro"
+
+#: server/templates/server/profile.html:100
+msgid "Light"
+msgstr "Claro"
+
+#: server/templates/server/profile.html:104
 msgid "Default language"
 msgstr "Idioma por defecto"
 
+#: server/templates/server/profile.html:107
 msgid "Follow browser"
 msgstr "Seguir el navegador"
 
-msgid "Profile updated."
-msgstr "Perfil actualizado."
+#: server/templates/server/profile.html:119
+msgid "Changes are saved immediately."
+msgstr "Los cambios se guardan inmediatamente."
 
-msgid "Application"
-msgstr "Aplicación"
+#: server/templates/server/profile.html:122
+#: server/templates/server/pz_users.html:52
+#: server/templates/server/users.html:118
+#: server/templates/server/users.html:254
+msgid "Save"
+msgstr "Guardar"
 
-msgid "Server"
-msgstr "Servidor"
+#: server/templates/server/pz_users.html:7
+#: server/templates/server/pz_users.html:66
+msgid "Project Zomboid users"
+msgstr "Usuarios de Project Zomboid"
 
-msgid "Project Zomboid Server"
-msgstr "Servidor Project Zomboid"
+#: server/templates/server/pz_users.html:14
+msgid "Locked"
+msgstr "Bloqueado"
 
-msgid "Server settings"
-msgstr "Ajustes del servidor"
+#: server/templates/server/pz_users.html:15
+msgid "RCON ready"
+msgstr "RCON listo"
 
-msgid "Save settings"
-msgstr "Guardar ajustes"
+#: server/templates/server/pz_users.html:16
+msgid "Console ready"
+msgstr "Consola lista"
 
-msgid "Server & network"
-msgstr "Servidor y red"
-msgid "Admin & access"
-msgstr "Admin y acceso"
-msgid "Memory"
-msgstr "Memoria"
-msgid "Preset & mods"
-msgstr "Preset y mods"
-msgid "Data & misc"
-msgstr "Datos y varios"
-msgid "Server name"
-msgstr "Nombre del servidor"
-msgid "Display name"
-msgstr "Nombre mostrado"
-msgid "Listen IP"
-msgstr "IP de escucha"
-msgid "Game port"
-msgstr "Puerto del juego"
-msgid "UDP port 2"
-msgstr "Puerto UDP 2"
-msgid "Steam port 1"
-msgstr "Puerto Steam 1"
-msgid "Steam port 2"
-msgstr "Puerto Steam 2"
-msgid "Public listing"
-msgstr "Listado público"
-msgid "Steam VAC"
-msgstr "Steam VAC"
-msgid "No Steam"
-msgstr "Sin Steam"
-msgid "Coop"
-msgstr "Cooperativo"
-msgid "Admin username"
-msgstr "Usuario admin"
-msgid "Admin password"
-msgstr "Contraseña admin"
-msgid "Server password"
-msgstr "Contraseña del servidor"
-msgid "RCON password"
-msgstr "Contraseña RCON"
-msgid "Min memory"
-msgstr "Memoria mínima"
-msgid "Max memory"
-msgstr "Memoria máxima"
-msgid "Server preset"
-msgstr "Preset del servidor"
-msgid "Replace preset"
-msgstr "Reemplazar preset"
-msgid "Mod folders"
-msgstr "Carpetas de mods"
-msgid "Workshop IDs"
-msgstr "IDs de Workshop"
-msgid "Mod IDs"
-msgstr "IDs de mods"
-msgid "Self-managed mods"
-msgstr "Mods autogestionados"
+#: server/templates/server/pz_users.html:17
+msgid "No RCON or console transport available."
+msgstr "No hay RCON ni consola disponibles."
 
-msgid "Locked while Self-managed mods is enabled."
-msgstr "Bloqueado mientras «Mods autogestionados» esté activado."
-msgid "Cache dir"
-msgstr "Carpeta de caché"
-msgid "Debug"
-msgstr "Depuración"
-msgid "Force update"
-msgstr "Forzar actualización"
-msgid "Force steamclient update"
-msgstr "Forzar actualización steamclient"
-msgid "Soft reset"
-msgstr "Reset suave"
-msgid "Server profile name used as the PZ server name. Lowercase letters, numbers, dashes or underscores; no spaces or special characters."
-msgstr "Nombre del perfil del servidor que se usa como nombre del PZ. Solo letras minúsculas, números, guiones o guion bajo; sin espacios ni caracteres especiales."
-msgid "Name shown in the server browser."
-msgstr "Nombre mostrado en el navegador."
-msgid "Interface IP; empty = all."
-msgstr "IP de interfaz; vacío = todas."
-msgid "DefaultPort UDP; default 16261."
-msgstr "UDP DefaultPort; defecto 16261."
-msgid "Direct-connection UDPPort; default 16262 (INI)."
-msgstr "UDPPort conexión directa; defecto 16262 (INI)."
-msgid "Show on in-game browser."
-msgstr "Mostrar en el navegador del juego."
-msgid "Allow non-Steam clients."
-msgstr "Permitir clientes sin Steam."
-msgid "Run a cooperative server instead of a dedicated one."
-msgstr "Ejecutar un servidor cooperativo en vez de uno dedicado."
-msgid "Username of the server admin (applied on first start)."
-msgstr "Nombre de usuario del administrador del servidor (se aplica al primer arranque)."
-msgid "Admin password for the first start; keep it safe."
-msgstr "Contraseña de admin para el primer arranque; mantenla segura."
-msgid "Password players need to join the server; empty = open access."
-msgstr "Contraseña que deben indicar los jugadores para unirse al servidor; vacía = acceso abierto."
-msgid "Remote console (RCON) password; use a strong value."
-msgstr "Contraseña de la consola remota (RCON); usa un valor fuerte."
-msgid "-Xms initial heap, e.g. 2048m."
-msgstr "-Xms heap inicial, p. ej. 2048m."
-msgid "-Xmx max heap, e.g. 4096m."
-msgstr "-Xmx heap máxima, p. ej. 4096m."
-msgid "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
-msgstr "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
-msgid "Mod folders to load, e.g. workshop,steam,mods."
-msgstr "Carpetas de mods a cargar, p. ej. workshop,steam,mods."
-msgid ";-separated Steam Workshop item IDs; empty clears."
-msgstr "Separado por ;. IDs de Steam Workshop; vacío borra."
+#: server/templates/server/pz_users.html:18
+msgid "Sent via console (no RCON confirmation)."
+msgstr "Enviado por consola (sin confirmación de RCON)."
 
-msgid "Server data folder; keep it on persistent storage."
-msgstr "Carpeta de datos del servidor; mantenla en almacenamiento persistente."
-msgid "e.g. en_US.UTF-8, es_ES.UTF-8."
-msgstr "p. ej. en_US.UTF-8, es_ES.UTF-8."
-msgid "Reset world items and zombies on start."
-msgstr "Resetear objetos y zombis del mundo al arrancar."
+#: server/templates/server/pz_users.html:19 server/views.py:591
+#: server/views.py:690
+msgid "Project Zomboid server is not running."
+msgstr "El servidor de Project Zomboid no está en marcha."
 
-msgid "Project Zomboid server configuration. Saved here and applied to the PZ process environment on (re)start. This does not rewrite PZ's own <code>*.ini</code>. Restart the server to apply."
-msgstr "Configuración del servidor de Project Zomboid. Se guarda aquí y se aplica al entorno del proceso PZ al (re)iniciar. No reescribe el propio <code>*.ini</code> de PZ. Reinicia el servidor para aplicar."
+#: server/templates/server/pz_users.html:20
+msgid "Cannot determine which profile the server is using."
+msgstr "No se puede determinar qué perfil está usando el servidor."
 
-msgid ";-separated mod IDs; B42 entries prefixed with backslashes; empty clears."
-msgstr "Separado por ;. IDs de mods; los de B42 van con barra invertida; vacío borra."
+#: server/templates/server/pz_users.html:21
+msgid "User management is locked."
+msgstr "La gestión de usuarios está bloqueada."
 
-msgid "Can change server config"
-msgstr "Puede cambiar la configuración del servidor"
+#: server/templates/server/pz_users.html:22
+msgid "Locked: you changed Server name to “{selected}” but the running server still uses “{active}”. Restart the server so it uses the new profile; it unlocks when they match."
+msgstr "Bloqueado: has cambiado «Nombre del servidor» a «{selected}» pero el servidor en marcha sigue usando «{active}». Reinicia el servidor para que use el nuevo perfil; se desbloquea cuando coincidan."
 
+#: server/templates/server/pz_users.html:23
+msgid "No bans."
+msgstr "Sin baneos."
+
+#: server/templates/server/pz_users.html:24
+msgid "Banned users"
+msgstr "Usuarios baneados"
+
+#: server/templates/server/pz_users.html:25
+msgid "Banned SteamIDs"
+msgstr "SteamIDs baneados"
+
+#: server/templates/server/pz_users.html:26
+msgid "Banned IPs"
+msgstr "IPs baneadas"
+
+#: server/templates/server/pz_users.html:28
+#: server/templates/server/pz_users.html:100
+msgid "SteamID"
+msgstr "SteamID"
+
+#: server/templates/server/pz_users.html:29
+msgid "IP"
+msgstr "IP"
+
+#: server/templates/server/pz_users.html:30
+msgid "Reason"
+msgstr "Motivo"
+
+#: server/templates/server/pz_users.html:31
+msgid "Type"
+msgstr "Tipo"
+
+#: server/templates/server/pz_users.html:32
+msgid "Kick reason (optional)"
+msgstr "Motivo de expulsión (opcional)"
+
+#: server/templates/server/pz_users.html:33
+msgid "Ban reason (optional)"
+msgstr "Motivo de baneo (opcional)"
+
+#: server/templates/server/pz_users.html:34
+msgid "New password"
+msgstr "Nueva contraseña"
+
+#: server/templates/server/pz_users.html:36
+msgid "New username"
+msgstr "Nuevo nombre de usuario"
+
+#: server/templates/server/pz_users.html:37
+#: server/templates/server/pz_users.html:99
+msgid "Role"
+msgstr "Rol"
+
+#: server/templates/server/pz_users.html:38
+msgid "Kick"
+msgstr "Expulsar"
+
+#: server/templates/server/pz_users.html:39
+msgid "Ban"
+msgstr "Banear"
+
+#: server/templates/server/pz_users.html:40
+msgid "Unban"
+msgstr "Desbanear"
+
+#: server/templates/server/pz_users.html:41
+#: server/templates/server/users.html:83 server/templates/server/users.html:224
+msgid "Delete"
+msgstr "Eliminar"
+
+#: server/templates/server/pz_users.html:43
+msgid "Ban this user?"
+msgstr "¿Banear a este usuario?"
+
+#: server/templates/server/pz_users.html:44
+msgid "Remove this user from whitelist?"
+msgstr "¿Eliminar a este usuario de la lista blanca?"
+
+#: server/templates/server/pz_users.html:45
+#: server/templates/server/users.html:230
+msgid "No users yet."
+msgstr "Aún no hay usuarios."
+
+#: server/templates/server/pz_users.html:46
+#: server/templates/server/pz_users.html:107
+#: server/templates/server/users.html:233
+msgid "No users match the filter."
+msgstr "Ningún usuario coincide con el filtro."
+
+#: server/templates/server/pz_users.html:47
+#: server/templates/server/users.html:109
+#: server/templates/server/users.html:139
+msgid "Selected"
+msgstr "Seleccionados"
+
+#: server/templates/server/pz_users.html:48
+msgid "In use"
+msgstr "En uso"
+
+#: server/templates/server/pz_users.html:49
+msgid "Database"
+msgstr "Base de datos"
+
+#: server/templates/server/pz_users.html:50
+#: server/templates/server/rcon.html:21
+#: server/templates/server/workshop.html:20
+msgid "Error"
+msgstr "Error"
+
+#: server/templates/server/pz_users.html:51
+#: server/templates/server/pz_users.html:123
+msgid "Confirm"
+msgstr "Confirmar"
+
+#: server/templates/server/pz_users.html:53
+#: server/templates/server/pz_users.html:87
+#: server/templates/server/users.html:182
+#: server/templates/server/users.html:265
+#: server/templates/server/users.html:288
+msgid "Add user"
+msgstr "Añadir usuario"
+
+#: server/templates/server/pz_users.html:54
+msgid "Create a new Project Zomboid whitelist user."
+msgstr "Crea un nuevo usuario en la lista blanca de Project Zomboid."
+
+#: server/templates/server/pz_users.html:55
+msgid "Set password"
+msgstr "Establecer contraseña"
+
+#: server/templates/server/pz_users.html:56
+msgid "Set a new password for this user."
+msgstr "Establece una nueva contraseña para este usuario."
+
+#: server/templates/server/pz_users.html:57
+msgid "Kick user"
+msgstr "Expulsar usuario"
+
+#: server/templates/server/pz_users.html:58
+msgid "Kick this user from the server? The reason is optional."
+msgstr "¿Expulsar a este usuario del servidor? El motivo es opcional."
+
+#: server/templates/server/pz_users.html:59
+msgid "Ban user"
+msgstr "Banear usuario"
+
+#: server/templates/server/pz_users.html:60
+msgid "Ban this user? The reason is optional."
+msgstr "¿Banear a este usuario? El motivo es opcional."
+
+#: server/templates/server/pz_users.html:61
+msgid "Remove user"
+msgstr "Eliminar usuario"
+
+#: server/templates/server/pz_users.html:62
+msgid "Remove this user from the whitelist? This cannot be undone."
+msgstr "¿Eliminar a este usuario de la lista blanca? Esta acción no se puede deshacer."
+
+#: server/templates/server/pz_users.html:68
+msgid "Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly)."
+msgstr "Estado de solo lectura de la base de datos del servidor PZ; los cambios se aplican en vivo vía <strong>RCON</strong> o la consola del servidor cuando RCON está desactivado (Project Zomboid los persiste él mismo — la base de datos no se edita directamente)."
+
+#: server/templates/server/pz_users.html:75
+#: server/templates/server/users.html:19
+msgid "Users"
+msgstr "Usuarios"
+
+#: server/templates/server/pz_users.html:76
+msgid "Admins"
+msgstr "Administradores"
+
+#: server/templates/server/pz_users.html:77
+msgid "Banned"
+msgstr "Baneados"
+
+#: server/templates/server/pz_users.html:85
+#: server/templates/server/users.html:179
+msgid "Filter users…"
+msgstr "Filtrar usuarios…"
+
+#: server/templates/server/pz_users.html:85
+#: server/templates/server/users.html:179
+msgid "Filter users"
+msgstr "Filtrar usuarios"
+
+#: server/templates/server/pz_users.html:101
+msgid "Last connection"
+msgstr "Última conexión"
+
+#: server/templates/server/pz_users.html:102
+msgid "Actions"
+msgstr "Acciones"
+
+#: server/templates/server/pz_users.html:122
+#: server/templates/server/users.html:117
+#: server/templates/server/users.html:147
+#: server/templates/server/users.html:253
+#: server/templates/server/users.html:287
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: server/templates/server/rcon.html:18
+msgid "RCON connected"
+msgstr "RCON conectado"
+
+#: server/templates/server/rcon.html:19
+msgid "RCON not connected"
+msgstr "RCON desconectado"
+
+#: server/templates/server/rcon.html:20
+msgid "RCON disabled: no password set"
+msgstr "RCON desactivado: no hay contraseña configurada."
+
+#: server/templates/server/rcon.html:22
+msgid "Console cleared."
+msgstr "Consola limpiada."
+
+#: server/templates/server/rcon.html:29
+msgid "Clear"
+msgstr "Limpiar"
+
+#: server/templates/server/rcon.html:33
+msgid "Direct RCON console to the Project Zomboid server (Source RCON). Type a server command (e.g. <code>players</code>, <code>save</code>, <code>servermsg \"hi\"</code>, <code>additem \"name\" \"Item\"</code>) and press Enter. Requires <strong>RCONPassword</strong> set and the server running. ↑/↓ for history."
+msgstr "Consola RCON directa al servidor de Project Zomboid (Source RCON). Escribe un comando de servidor (p. ej. <code>players</code>, <code>save</code>, <code>servermsg \"hola\"</code>, <code>additem \"nombre\" \"Item\"</code>) y pulsa Intro. Requiere <strong>RCONPassword</strong> configurado y el servidor en marcha. ↑/↓ para el historial."
+
+#: server/templates/server/rcon.html:37
+msgid "RCON appears disabled: no RCON password configured. Set <strong>RCON password</strong> in Server settings and restart the server."
+msgstr "RCON parece deshabilitado: no hay contraseña RCON configurada. Establece la <strong>contraseña RCON</strong> en Ajustes del servidor y reinicia el servidor."
+
+#: server/templates/server/rcon.html:41
+msgid "RCON output"
+msgstr "Salida RCON"
+
+#: server/templates/server/rcon.html:49
+msgid "Enter a Project Zomboid server command…"
+msgstr "Introduce un comando de servidor de Project Zomboid…"
+
+#: server/templates/server/rcon.html:50
+msgid "RCON command"
+msgstr "Comando RCON"
+
+#: server/templates/server/rcon.html:51
+msgid "Send"
+msgstr "Enviar"
+
+#: server/templates/server/server_config.html:17
+msgid "Project Zomboid server configuration. Saved in the app DB (+ PZ server INI); applied to the PZ process on (re)start via environment, CLI args and known <code>*.ini</code> keys (the app rewrites those INI keys; it preserves unknown lines). Restart the server to apply."
+msgstr "Configuración del servidor de Project Zomboid. Se guarda en la base de datos de la aplicación (+ INI del servidor PZ); se aplica al proceso PZ al (re)iniciar mediante variables de entorno, argumentos CLI y las claves conocidas de <code>*.ini</code> (la aplicación reescribe esas claves del INI; conserva las líneas desconocidas). Reinicia el servidor para aplicarla."
+
+#: server/templates/server/server_config.html:38
+msgid "Command"
+msgstr "Comando"
+
+#: server/templates/server/server_config.html:48
+msgid "Server profile"
+msgstr "Perfil de servidor"
+
+#: server/templates/server/server_config.html:51
+msgid "Choose an existing server profile or create a new one."
+msgstr "Elige un perfil de servidor existente o crea uno nuevo."
+
+#: server/templates/server/server_config.html:59
 msgid "Create new server profile"
 msgstr "Crear nuevo perfil de servidor"
 
+#: server/templates/server/server_config.html:66
+msgid "Previewing"
+msgstr "Previsualizando"
+
+#: server/templates/server/server_config.html:67
+#, python-format
+msgid "“%(name)s” is only being previewed; save to select it."
+msgstr "«%(name)s» solo se está previsualizando; guarda para seleccionarlo."
+
+#: server/templates/server/server_config.html:91
+msgid "not available in this image"
+msgstr "no disponible en esta imagen"
+
+#: server/templates/server/server_config.html:98
+msgid "All interfaces"
+msgstr "Todas las interfaces"
+
+#: server/templates/server/server_config.html:111
+#: server/templates/server/users.html:275
+msgid "Show password"
+msgstr "Mostrar contraseña"
+
+#: server/templates/server/server_config.html:138
+msgid "Locked while Self-managed mods is enabled."
+msgstr "Bloqueado mientras «Mods autogestionados» esté activado."
+
+#: server/templates/server/server_config.html:141
+msgid "Search the Workshop"
+msgstr "Buscar en el Workshop"
+
+#: server/templates/server/server_config.html:154
+msgid "Command to be executed"
+msgstr "Comando que se ejecutará"
+
+#: server/templates/server/server_config.html:156
+msgid "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts."
+msgstr "Refleja los ajustes guardados; la contraseña de administrador está oculta. El mismo comando se escribe en el registro de PZ al arrancar el servidor."
+
+#: server/templates/server/server_config.html:161
+msgid "Restart the server to apply changes."
+msgstr "Reinicia el servidor para aplicar los cambios."
+
+#: server/templates/server/server_config.html:173
 msgid "New server name"
 msgstr "Nombre del nuevo servidor"
 
+#: server/templates/server/users.html:13
+msgid "Manage application users, groups and the permissions they grant."
+msgstr "Gestiona los usuarios, grupos y permisos de la aplicación."
+
+#: server/templates/server/users.html:22 server/templates/server/users.html:198
+#: server/templates/server/users.html:249
+#: server/templates/server/users.html:283
+msgid "Groups"
+msgstr "Grupos"
+
+#: server/templates/server/users.html:30
+msgid "Total groups"
+msgstr "Total de grupos"
+
+#: server/templates/server/users.html:34
+msgid "Memberships"
+msgstr "Membresías"
+
+#: server/templates/server/users.html:38 server/templates/server/users.html:65
+#: server/templates/server/users.html:105
+#: server/templates/server/users.html:135
+msgid "Permissions"
+msgstr "Permisos"
+
+#: server/templates/server/users.html:48
+msgid "Filter groups…"
+msgstr "Filtrar grupos…"
+
+#: server/templates/server/users.html:48
+msgid "Filter groups"
+msgstr "Filtrar grupos"
+
+#: server/templates/server/users.html:51 server/templates/server/users.html:129
+#: server/templates/server/users.html:148
+msgid "Add group"
+msgstr "Añadir grupo"
+
+#: server/templates/server/users.html:54
+msgid "Delete selected groups?"
+msgstr "¿Eliminar los grupos seleccionados?"
+
+#: server/templates/server/users.html:55 server/templates/server/users.html:186
+msgid "Delete selected"
+msgstr "Eliminar seleccionados"
+
+#: server/templates/server/users.html:62 server/templates/server/users.html:108
+#: server/templates/server/users.html:138
+#: server/templates/server/users.html:193
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+#: server/templates/server/users.html:63 server/templates/server/users.html:104
+#: server/templates/server/users.html:134
+msgid "Name"
+msgstr "Nombre"
+
+#: server/templates/server/users.html:64
+msgid "Members"
+msgstr "Miembros"
+
+#: server/templates/server/users.html:71 server/templates/server/users.html:205
+msgid "Select"
+msgstr "Seleccionar"
+
+#: server/templates/server/users.html:81 server/templates/server/users.html:221
+msgid "Edit"
+msgstr "Editar"
+
+#: server/templates/server/users.html:82
+msgid "Delete this group?"
+msgstr "¿Eliminar este grupo?"
+
+#: server/templates/server/users.html:87 server/templates/server/users.html:250
+msgid "No groups yet."
+msgstr "Aún no hay grupos."
+
+#: server/templates/server/users.html:90
+msgid "No groups match the filter."
+msgstr "Ningún grupo coincide con el filtro."
+
+#: server/templates/server/users.html:99
+msgid "Edit group"
+msgstr "Editar grupo"
+
+#: server/templates/server/users.html:100
+msgid "Update the group name and the permissions it grants."
+msgstr "Actualiza el nombre del grupo y los permisos que concede."
+
+#: server/templates/server/users.html:107
+#: server/templates/server/users.html:137
+msgid "Filter permissions…"
+msgstr "Filtrar permisos…"
+
+#: server/templates/server/users.html:107
+#: server/templates/server/users.html:137
+msgid "Filter permissions"
+msgstr "Filtrar permisos"
+
+#: server/templates/server/users.html:112
+#: server/templates/server/users.html:142
+msgid "Permission"
+msgstr "Permiso"
+
+#: server/templates/server/users.html:112
+#: server/templates/server/users.html:142
+msgid "Description"
+msgstr "Descripción"
+
+#: server/templates/server/users.html:130
+msgid "Create a group and choose the permissions it grants."
+msgstr "Crea un grupo y elige los permisos que concede."
+
+#: server/templates/server/users.html:134
+msgid "Group name"
+msgstr "Nombre del grupo"
+
+#: server/templates/server/users.html:157
+msgid "Total users"
+msgstr "Total de usuarios"
+
+#: server/templates/server/users.html:161
+#: server/templates/server/users.html:195
+#: server/templates/server/users.html:215
+#: server/templates/server/users.html:245
+msgid "Active"
+msgstr "Activo"
+
+#: server/templates/server/users.html:165
+#: server/templates/server/users.html:196
+#: server/templates/server/users.html:216
+#: server/templates/server/users.html:246
+#: server/templates/server/users.html:279
+msgid "Staff"
+msgstr "Personal"
+
+#: server/templates/server/users.html:169
+msgid "Superusers"
+msgstr "Superusuarios"
+
+#: server/templates/server/users.html:185
+msgid "Delete selected users?"
+msgstr "¿Eliminar los usuarios seleccionados?"
+
+#: server/templates/server/users.html:199
+msgid "Last login"
+msgstr "Último acceso"
+
+#: server/templates/server/users.html:210
+msgid "you"
+msgstr "tú"
+
+#: server/templates/server/users.html:215
+msgid "Inactive"
+msgstr "Inactivo"
+
+#: server/templates/server/users.html:223
+msgid "Delete this user?"
+msgstr "¿Eliminar este usuario?"
+
+#: server/templates/server/users.html:239
+msgid "Edit user"
+msgstr "Editar usuario"
+
+#: server/templates/server/users.html:243
+msgid "New password (optional)"
+msgstr "Nueva contraseña (opcional)"
+
+#: server/templates/server/users.html:266
+msgid "Create a new application user. They can change their password later."
+msgstr "Crea un nuevo usuario de la aplicación. Podrá cambiar su contraseña más tarde."
+
+#: server/templates/server/users.html:282
+msgid "Staff can access management features. Superusers have all permissions."
+msgstr "El personal puede acceder a funciones de gestión. Los superusuarios tienen todos los permisos."
+
+#: server/templates/server/users.html:284
+msgid "No groups yet. Create one from the Groups tab."
+msgstr "Aún no hay grupos. Crea uno desde la pestaña Grupos."
+
+#: server/templates/server/workshop.html:6
+#: server/templates/server/workshop.html:41
+msgid "Steam Workshop"
+msgstr "Workshop de Steam"
+
+#: server/templates/server/workshop.html:18
+msgid "Searching…"
+msgstr "Buscando…"
+
+#: server/templates/server/workshop.html:19
+msgid "No Workshop items found."
+msgstr "No se han encontrado elementos del Workshop."
+
+#: server/templates/server/workshop.html:21
+msgid "Add to server"
+msgstr "Añadir al servidor"
+
+#: server/templates/server/workshop.html:22
+msgid "Added"
+msgstr "Añadido"
+
+#: server/templates/server/workshop.html:23
+msgid "Already added"
+msgstr "Ya añadido"
+
+#: server/templates/server/workshop.html:24
+msgid "Remove from server"
+msgstr "Eliminar del servidor"
+
+#: server/templates/server/workshop.html:25
+msgid "Remove this Workshop item and its Mod IDs from the server?"
+msgstr "¿Eliminar este elemento del Workshop y sus IDs de mods del servidor?"
+
+#: server/templates/server/workshop.html:26
+msgid "Removed from the selected profile."
+msgstr "Eliminado del perfil seleccionado."
+
+#: server/templates/server/workshop.html:27
+msgid "Download & inspect"
+msgstr "Descargar e inspeccionar"
+
+#: server/templates/server/workshop.html:28
+msgid "Downloading… this can take a while"
+msgstr "Descargando… esto puede tardar"
+
+#: server/templates/server/workshop.html:29
+msgid "Downloaded and inspected."
+msgstr "Descargado e inspeccionado."
+
+#: server/templates/server/workshop.html:30
+msgid "This downloads the full item with SteamCMD into the server workshop folder and may take a while. Continue?"
+msgstr "Esto descarga el elemento completo con SteamCMD en la carpeta del Workshop del servidor y puede tardar. ¿Continuar?"
+
+#: server/templates/server/workshop.html:31
+msgid "Detected from description; verify before adding."
+msgstr "Detectado en la descripción; verifica antes de añadir."
+
+#: server/templates/server/workshop.html:32
+msgid "Read from mod.info."
+msgstr "Leído de mod.info."
+
+#: server/templates/server/workshop.html:33
+msgid "No mod IDs detected."
+msgstr "No se han detectado IDs de mods."
+
+#: server/templates/server/workshop.html:34
+msgid "Mod IDs"
+msgstr "IDs de mods"
+
+#: server/templates/server/workshop.html:35
+msgid "Size"
+msgstr "Tamaño"
+
+#: server/templates/server/workshop.html:36
+msgid "Subscriptions"
+msgstr "Suscripciones"
+
+#: server/templates/server/workshop.html:37
+msgid "Updated"
+msgstr "Actualizado"
+
+#: server/templates/server/workshop.html:38
+msgid "Open in Steam"
+msgstr "Abrir en Steam"
+
+#: server/templates/server/workshop.html:39
+msgid "Added to the selected profile."
+msgstr "Añadido al perfil seleccionado."
+
+#: server/templates/server/workshop.html:40
+msgid "Unexpected response from the server."
+msgstr "Respuesta inesperada del servidor."
+
+#: server/templates/server/workshop.html:43
+msgid "Search Project Zomboid Workshop items by name, ID or URL. Mod IDs are read from <code>mod.info</code> when the item is already downloaded, or detected from the description as a best-effort."
+msgstr "Busca elementos del Workshop de Project Zomboid por nombre, ID o URL. Los IDs de mods se leen de <code>mod.info</code> si el elemento ya está descargado, o se detectan en la descripción como mejor esfuerzo."
+
+#: server/templates/server/workshop.html:47
+msgid "Self-managed mods is enabled. Disable it in Server settings to add Workshop items from here."
+msgstr "«Mods autogestionados» está activado. Desactívalo en Ajustes del servidor para añadir elementos del Workshop desde aquí."
+
+#: server/templates/server/workshop.html:51
+msgid "Current Workshop IDs"
+msgstr "IDs de Workshop actuales"
+
+#: server/templates/server/workshop.html:52
+msgid "Current mod IDs"
+msgstr "IDs de mods actuales"
+
+#: server/templates/server/workshop.html:53
+#, python-format
+msgid "Profile: <strong>%(name)s</strong>"
+msgstr "Perfil: <strong>%(name)s</strong>"
+
+#: server/templates/server/workshop.html:59
+msgid "Name, Workshop ID or URL"
+msgstr "Nombre, ID de Workshop o URL"
+
+#: server/templates/server/workshop.html:60
+msgid "Search the Steam Workshop"
+msgstr "Buscar en el Workshop de Steam"
+
+#: server/templates/server/workshop.html:61
+msgid "Search"
+msgstr "Buscar"
+
+#: server/views.py:77
+msgid "The server is already running."
+msgstr "El servidor ya está en ejecución."
+
+#: server/views.py:79
+msgid "The server is already starting."
+msgstr "El servidor ya se está iniciando."
+
+#: server/views.py:83
+msgid "Starting server..."
+msgstr "Iniciando servidor..."
+
+#: server/views.py:94 server/views.py:108
+msgid "The server is already stopping."
+msgstr "El servidor ya se está deteniendo."
+
+#: server/views.py:96
+msgid "The server was not running."
+msgstr "El servidor no estaba en ejecución."
+
+#: server/views.py:99
+msgid "Stopping server (saving world)..."
+msgstr "Deteniendo servidor (guardando mundo)..."
+
+#: server/views.py:111
+msgid "Restarting server..."
+msgstr "Reiniciando servidor..."
+
+#: server/views.py:252
+msgid "Profile updated."
+msgstr "Perfil actualizado."
+
+#: server/views.py:300
+msgid "Server settings saved. Restart the server to apply."
+msgstr "Ajustes del servidor guardados. Reinicia el servidor para aplicarlos."
+
+#: server/views.py:316
 msgid "Server profile created."
 msgstr "Perfil de servidor creado."
+
+#: server/views.py:344
+msgid "Application settings saved."
+msgstr "Ajustes de aplicación guardados."
+
+#: server/views.py:585
+msgid "Empty command."
+msgstr "Comando vacío."
+
+#: server/views.py:587
+msgid "Command too long."
+msgstr "Comando demasiado largo."
+
+#: server/views.py:594
+msgid "RCON is not enabled: set an RCON password in the server config."
+msgstr "RCON no está activado: configura una contraseña RCON en los ajustes del servidor."
+
+#: server/views.py:664
+msgid "User management is locked: server profile changed; restart the server."
+msgstr "La gestión de usuarios está bloqueada: el perfil del servidor ha cambiado; reinicia el servidor."
+
+#: server/views.py:764
+msgid "Enter a name, Workshop ID or URL."
+msgstr "Introduce un nombre, ID de Workshop o URL."
+
+#: server/views.py:774
+msgid "Workshop search failed."
+msgstr "La búsqueda en el Workshop ha fallado."
+
+#: server/views.py:787 server/views.py:805
+msgid "Invalid Workshop ID."
+msgstr "ID de Workshop no válido."
+
+#: server/views.py:795
+msgid "Workshop download failed."
+msgstr "La descarga del Workshop ha fallado."
+
+#: server/views.py:811
+msgid "Invalid mod ID."
+msgstr "ID de mod no válido."
+
+#: server/views.py:818
+msgid "Self-managed mods is enabled; disable it to manage Workshop items from the app."
+msgstr "«Mods autogestionados» está activado; desactívalo para gestionar elementos del Workshop desde la aplicación."
+
+#: server/views.py:839 server/views.py:860
+msgid "Could not save the mod list."
+msgstr "No se pudo guardar la lista de mods."
+
+msgid "Public"
+msgstr "Público"
+
+msgid "Public access"
+msgstr "Acceso público"
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "Server & network"
+msgstr "Servidor y red"
+
+msgid "Admin & access"
+msgstr "Administración y acceso"
+
+msgid "Presets"
+msgstr "Preajustes"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Other settings"
+msgstr "Otros ajustes"
+
+msgid "Startup"
+msgstr "Arranque"
+
+msgid "Public server"
+msgstr "Servidor público"
 
 msgid "Public name"
 msgstr "Nombre público"
 
-msgid "Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name."
-msgstr "Nombre mostrado públicamente en la lista de servidores del juego (PublicName en server.ini). No es el nombre del perfil del servidor."
-
 msgid "Public description"
 msgstr "Descripción pública"
 
-msgid "Description shown publicly in the in-game server list (PublicDescription in server.ini). Newlines are allowed."
-msgstr "Descripción mostrada públicamente en la lista de servidores del juego (PublicDescription en server.ini). Los saltos de línea están permitidos."
+msgid "Min memory"
+msgstr "Memoria mínima"
 
-msgid "All interfaces"
-msgstr "Todas las interfaces"
+msgid "Max memory"
+msgstr "Memoria máxima"
 
 msgid "Listen interface"
 msgstr "Interfaz de escucha"
 
-msgid "Network interface to listen on; choosing all interfaces listens on every address."
-msgstr "Interfaz de red en la que escuchar; elegir todas las interfaces escucha en todas las direcciones."
+msgid "Game port"
+msgstr "Puerto del juego"
 
 msgid "UDP port"
 msgstr "Puerto UDP"
 
-msgid "Main game port (DefaultPort in server.ini). UDP, and one of two UDP ports used; players connect here. Default 16261."
-msgstr "Puerto principal del juego (DefaultPort en server.ini). UDP; uno de los dos puertos UDP; los jugadores se conectan aquí. Por defecto 16261."
+msgid "Steam port 1"
+msgstr "Puerto Steam 1"
 
-msgid "Second UDP port for direct connections (UDPPort in server.ini). No command-line flag; written to the INI. Default 16262."
-msgstr "Segundo puerto UDP para conexiones directas (UDPPort en server.ini). Sin flag de línea de comandos; se escribe en el INI. Por defecto 16262."
+msgid "Steam port 2"
+msgstr "Puerto Steam 2"
+
+msgid "Admin username"
+msgstr "Usuario administrador"
+
+msgid "Admin password"
+msgstr "Contraseña del administrador"
+
+msgid "Server password"
+msgstr "Contraseña del servidor"
+
+msgid "RCON password"
+msgstr "Contraseña RCON"
+
+msgid "Replace preset"
+msgstr "Reemplazar preset"
+
+msgid "Server preset"
+msgstr "Preset del servidor"
+
+msgid "Self-managed mods"
+msgstr "Mods autogestionados"
+
+msgid "Mod folders"
+msgstr "Carpetas de mods"
+
+msgid "Workshop IDs"
+msgstr "IDs de Workshop"
+
+msgid "Update branch"
+msgstr "Rama de actualización"
+
+msgid "pre-release"
+msgstr "pre-release"
+
+msgid "Force update"
+msgstr "Forzar actualización"
+
+msgid "Force steamclient update"
+msgstr "Forzar actualización de steamclient"
+
+msgid "Steam VAC"
+msgstr "Steam VAC"
+
+msgid "No Steam"
+msgstr "Sin Steam"
+
+msgid "Coop"
+msgstr "Cooperativo"
+
+msgid "Debug"
+msgstr "Depuración"
+
+msgid "Soft reset"
+msgstr "Reinicio suave"
+
+msgid "Start Project Zomboid server at startup"
+msgstr "Iniciar servidor de Project Zomboid al arrancar"
+
+msgid "Start retries"
+msgstr "Reintentos de arranque"
+
+msgid "Retry delay (seconds)"
+msgstr "Retardo entre reintentos (segundos)"
+
+msgid "Server binary"
+msgstr "Lanzador del servidor"
+
+msgid "Server directory"
+msgstr "Directorio del servidor"
+
+msgid "Server arguments"
+msgstr "Argumentos del servidor"
+
+msgid "Cache directory"
+msgstr "Directorio de caché"
+
+msgid "Run directory"
+msgstr "Directorio de ejecución"
+
+msgid "Show this server in the public in-game server list."
+msgstr "Mostrar este servidor en la lista pública de servidores del juego."
+
+msgid "Name shown publicly in the in-game server list (PublicName in server.ini). Not the server profile name."
+msgstr "Nombre mostrado públicamente en la lista de servidores del juego (PublicName en server.ini). No es el nombre del perfil del servidor."
+
+msgid "Description shown publicly in the in-game server list (PublicDescription in server.ini). Newlines are allowed."
+msgstr "Descripción mostrada públicamente en la lista de servidores del juego (PublicDescription en server.ini). Se permiten saltos de línea."
+
+msgid "-Xms initial heap, e.g. 2048m."
+msgstr "-Xms heap inicial, p. ej. 2048m."
+
+msgid "-Xmx max heap, e.g. 4096m."
+msgstr "-Xmx heap máxima, p. ej. 4096m."
+
+msgid "Server profile name used as the PZ server name. Lowercase letters, numbers, dashes or underscores; no spaces or special characters."
+msgstr "Nombre del perfil del servidor usado como nombre del servidor PZ. Letras minúsculas, números, guiones o guiones bajos; sin espacios ni caracteres especiales."
+
+msgid "Network interface to listen on; \"all interfaces\" listens on every address."
+msgstr "Interfaz de red en la que escuchar; «todas las interfaces» escucha en todas las direcciones."
 
 msgid "Main UDP port players connect to (DefaultPort in server.ini). Default 16261."
 msgstr "Puerto UDP principal al que se conectan los jugadores (DefaultPort en server.ini). Por defecto 16261."
@@ -735,40 +1626,43 @@ msgid "Second UDP port (UDPPort in server.ini). Default 16262."
 msgstr "Segundo puerto UDP (UDPPort en server.ini). Por defecto 16262."
 
 msgid "First Steam port (SteamPort1 in server.ini); UDP/TCP. Used by Steam networking. Empty = default."
-msgstr "Primer puerto Steam (SteamPort1 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
+msgstr "Primer puerto de Steam (SteamPort1 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
 
 msgid "Second Steam port (SteamPort2 in server.ini); UDP/TCP. Used by Steam networking. Empty = default."
-msgstr "Segundo puerto Steam (SteamPort2 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
+msgstr "Segundo puerto de Steam (SteamPort2 en server.ini); UDP/TCP. Usado por la red de Steam. Vacío = por defecto."
 
-msgid "Public server"
-msgstr "Servidor público"
+msgid "Username of the server admin (applied on first start)."
+msgstr "Nombre de usuario del administrador del servidor (se aplica en el primer arranque)."
 
-msgid "Show this server in the public in-game server list."
-msgstr "Mostrar este servidor en la lista pública de servidores del juego."
+msgid "Admin password for the first start; keep it safe."
+msgstr "Contraseña de administrador para el primer arranque; mantenla segura."
 
-msgid "Enable Steam VAC anti-cheat (SteamVAC in server.ini)."
-msgstr "Activar antitrampas Steam VAC (SteamVAC en server.ini)."
+msgid "Password players need to join the server; empty = open access."
+msgstr "Contraseña que necesitan los jugadores para unirse al servidor; vacío = acceso abierto."
 
-msgid "Server language. Lists the languages supported by Project Zomboid whose locale is generated in this image/container."
-msgstr "Idioma del servidor. Muestra los idiomas soportados por Project Zomboid cuyo locale está generado en esta imagen/contenedor."
-
-msgid "not available in this image"
-msgstr "no disponible en esta imagen"
-
-msgid "Command to be executed"
-msgstr "Comando que se ejecutará"
-
-msgid "Reflects the saved settings; the admin password is hidden. The same command is written to the PZ log when the server starts."
-msgstr "Refleja los ajustes guardados; la contraseña de administrador está oculta. El mismo comando se escribe en el log de PZ al arrancar el servidor."
+msgid "Remote console (RCON) password; use a strong value."
+msgstr "Contraseña de la consola remota (RCON); usa un valor seguro."
 
 msgid "Replace the world with this preset instead of adding it."
 msgstr "Reemplazar el mundo con este preset en vez de añadirlo."
 
+msgid "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
+msgstr "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
+
 msgid "Load mods from the server mods folder without Steam Workshop."
 msgstr "Cargar mods desde la carpeta de mods del servidor sin Steam Workshop."
 
-msgid "Enable debug logging for the server."
-msgstr "Activar el registro de depuración del servidor."
+msgid "Mod folders to load, e.g. workshop,steam,mods."
+msgstr "Carpetas de mods a cargar, p. ej. workshop,steam,mods."
+
+msgid ";-separated Steam Workshop item IDs; empty clears."
+msgstr "IDs de elementos de Steam Workshop separados por «;»; vacío los borra."
+
+msgid ";-separated mod IDs; B42 entries prefixed with backslashes; empty clears."
+msgstr "IDs de mods separados por «;»; las entradas de B42 llevan barra invertida; vacío los borra."
+
+msgid "Steam update branch; empty = public, or a pre-release branch (e.g. pre-release)."
+msgstr "Rama de actualización de Steam; vacío = pública, o una rama pre-release (p. ej. pre-release)."
 
 msgid "Force Steam update of the server on start."
 msgstr "Forzar la actualización de Steam del servidor al arrancar."
@@ -776,762 +1670,229 @@ msgstr "Forzar la actualización de Steam del servidor al arrancar."
 msgid "Force a Steam client update on start."
 msgstr "Forzar una actualización del cliente Steam al arrancar."
 
-msgid "Show password"
-msgstr "Mostrar contraseña"
+msgid "Server language. Lists the languages supported by Project Zomboid whose locale is generated in this image/container."
+msgstr "Idioma del servidor. Muestra los idiomas soportados por Project Zomboid cuyo locale está generado en esta imagen/contenedor."
 
-msgid "Update branch"
-msgstr "Rama de actualización"
+msgid "Enable Steam VAC anti-cheat (SteamVAC in server.ini)."
+msgstr "Activar antitrampas Steam VAC (SteamVAC en server.ini)."
 
-msgid "Steam update branch; empty = public, or a pre-release branch (e.g. pre-release)."
-msgstr "Rama de actualización de Steam; vacío = public, o una rama de pre-release (p. ej. pre-release)."
+msgid "Allow non-Steam clients."
+msgstr "Permitir clientes sin Steam."
 
-msgid "Public"
-msgstr "Public"
+msgid "Run a cooperative server instead of a dedicated one."
+msgstr "Ejecutar un servidor cooperativo en vez de uno dedicado."
 
-msgid "Beta"
-msgstr "Beta"
+msgid "Enable debug logging for the server."
+msgstr "Activar el registro de depuración del servidor."
 
-msgid "New update branch"
-msgstr "Nueva rama de actualización"
-
-msgid "Start Project Zomboid server at startup"
-msgstr "Iniciar servidor de Project Zomboid al arrancar"
+msgid "Reset world items and zombies on start."
+msgstr "Reiniciar objetos y zombis del mundo al arrancar."
 
 msgid "Automatically start the Project Zomboid server when the application starts."
-msgstr "Iniciar automáticamente el servidor de Project Zomboid cuando se inicia la aplicación."
-
-msgid "Server binary"
-msgstr "Lanzador del servidor"
-
-msgid "Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect."
-msgstr "Ruta del lanzador/binario de PZ (p. ej. start-server.sh o ProjectZomboid64). Vacío = autodetectar."
-
-msgid "Server directory"
-msgstr "Directorio del servidor"
-
-msgid "Directory where Project Zomboid is installed; used to find the launcher."
-msgstr "Directorio donde está instalado Project Zomboid; se usa para encontrar el lanzador."
-
-msgid "Server arguments"
-msgstr "Argumentos del servidor"
-
-msgid "Extra arguments passed to the PZ launcher (shell-style)."
-msgstr "Argumentos extra pasados al lanzador de PZ (estilo shell)."
-
-msgid "Cache directory"
-msgstr "Directorio de caché"
-
-msgid "PZ server data/cache directory (-cachedir). Default: ~/Zomboid."
-msgstr "Directorio de datos/caché de PZ (-cachedir). Por defecto: ~/Zomboid."
-
-msgid "Application settings"
-msgstr "Ajustes de aplicación"
-
-msgid "Application-level settings (not per server profile), persisted in the database. Separate from Project Zomboid server configuration."
-msgstr "Ajustes a nivel de aplicación (no por perfil de servidor), persistidos en la base de datos. Separados de la configuración del servidor Project Zomboid."
-
-msgid "Application settings saved."
-msgstr "Ajustes de aplicación guardados."
-
-msgid "Run directory"
-msgstr "Directorio de ejecución"
-
-msgid "Directory for the pid file and captured server log. Default: <project>/run."
-msgstr "Directorio del pid y log capturado. Por defecto: <project>/run."
-
-msgid "Start retries"
-msgstr "Reintentos de arranque"
+msgstr "Iniciar automáticamente el servidor de Project Zomboid cuando arranque la aplicación."
 
 msgid "Extra attempts after the first if starting fails. Default: 5."
-msgstr "Intentos extra tras el primero si falla el arranque. Por defecto: 5."
-
-msgid "Retry delay"
-msgstr "Retardo entre reintentos"
+msgstr "Intentos extra después del primero si falla el arranque. Por defecto: 5."
 
 msgid "Seconds between start attempts. Default: 5."
 msgstr "Segundos entre intentos de arranque. Por defecto: 5."
 
-# --- System performance card (server/_system_metrics.html) ---
-msgid "Server performance"
-msgstr "Rendimiento del servidor"
+msgid "Path to the PZ launcher/binary (e.g. start-server.sh or ProjectZomboid64). Empty = auto-detect."
+msgstr "Ruta al lanzador/binario de PZ (p. ej. start-server.sh o ProjectZomboid64). Vacío = autodetectar."
 
-msgid "container"
-msgstr "contenedor"
+msgid "Directory where Project Zomboid is installed; used to find the launcher."
+msgstr "Directorio donde está instalado Project Zomboid; se usa para encontrar el lanzador."
 
-msgid "native"
-msgstr "nativo"
+msgid "Extra arguments passed to the PZ launcher (shell-style)."
+msgstr "Argumentos extra pasados al lanzador de PZ (estilo shell)."
 
-msgid "last hour"
-msgstr "última hora"
+msgid "PZ server data/cache directory (-cachedir). Default: ~/Zomboid."
+msgstr "Directorio de datos/caché del servidor PZ (-cachedir). Por defecto: ~/Zomboid."
 
-msgid "updated"
-msgstr "actualizado"
+msgid "Directory for the pid file and captured server log. Default: <project>/run."
+msgstr "Directorio para el archivo pid y el registro capturado del servidor. Por defecto: <project>/run."
 
-msgid "Collecting data…"
-msgstr "Recopilando datos…"
+msgid "No output"
+msgstr "Sin salida"
 
-msgid "No samples yet."
-msgstr "Aún no hay muestras."
+msgid "Unknown error"
+msgstr "Error desconocido"
 
-msgid "Could not load metrics."
-msgstr "No se pudieron cargar las métricas."
+msgid "Bad response"
+msgstr "Respuesta incorrecta"
 
-msgid "received"
-msgstr "recibido"
+msgid "load"
+msgstr "carga"
+msgid "Configured IDs"
+msgstr "IDs configurados"
 
-msgid "sent"
-msgstr "enviado"
+msgid "Configured"
+msgstr "Configurados"
 
-msgid "free"
-msgstr "libre"
+msgid "Can add content type"
+msgstr "Puede añadir tipo de contenido"
 
-msgid "used"
-msgstr "usado"
+msgid "Can add group"
+msgstr "Puede añadir grupo"
 
-msgid "of"
-msgstr "de"
+msgid "Can add log entry"
+msgstr "Puede añadir entrada de registro"
 
-msgid "cores"
-msgstr "núcleos"
+msgid "Can add permission"
+msgstr "Puede añadir permiso"
 
-msgid "CPU"
-msgstr "CPU"
+msgid "Can add session"
+msgstr "Puede añadir sesión"
 
-msgid "CPU usage, last hour"
-msgstr "Uso de CPU, última hora"
+msgid "Can add user"
+msgstr "Puede añadir usuario"
 
-msgid "RAM"
-msgstr "RAM"
+msgid "Can change content type"
+msgstr "Puede cambiar tipo de contenido"
 
-msgid "RAM usage, last hour"
-msgstr "Uso de RAM, última hora"
+msgid "Can change group"
+msgstr "Puede cambiar grupo"
 
-msgid "Disk"
-msgstr "Disco"
+msgid "Can change log entry"
+msgstr "Puede cambiar entrada de registro"
 
-msgid "Disk usage, last hour"
-msgstr "Uso de disco, última hora"
+msgid "Can change permission"
+msgstr "Puede cambiar permiso"
 
-msgid "Network"
-msgstr "Red"
+msgid "Can change session"
+msgstr "Puede cambiar sesión"
 
-msgid "Network throughput, last hour"
-msgstr "Tráfico de red, última hora"
+msgid "Can change user"
+msgstr "Puede cambiar usuario"
 
-# --- RCON console (server/rcon.html) ---
-msgid "RCON Console"
-msgstr "Consola RCON"
+msgid "Can delete content type"
+msgstr "Puede borrar tipo de contenido"
 
-msgid "RCON connected"
-msgstr "RCON conectado"
+msgid "Can delete group"
+msgstr "Puede borrar grupo"
 
-msgid "RCON not connected"
-msgstr "RCON no conectado"
+msgid "Can delete log entry"
+msgstr "Puede borrar entrada de registro"
 
-msgid "RCON disabled: no password set"
-msgstr "RCON deshabilitado: sin contraseña"
+msgid "Can delete permission"
+msgstr "Puede borrar permiso"
 
-msgid "Error"
-msgstr "Error"
+msgid "Can delete session"
+msgstr "Puede borrar sesión"
 
-msgid "Console cleared."
-msgstr "Consola limpiada."
+msgid "Can delete user"
+msgstr "Puede borrar usuario"
 
-msgid "Clear"
-msgstr "Limpiar"
+msgid "Can view content type"
+msgstr "Puede ver tipo de contenido"
 
-msgid "Send"
-msgstr "Enviar"
+msgid "Can view group"
+msgstr "Puede ver grupo"
 
-msgid "RCON output"
-msgstr "Salida RCON"
+msgid "Can view log entry"
+msgstr "Puede ver entrada de registro"
 
-msgid "Enter a Project Zomboid server command…"
-msgstr "Introduce un comando de servidor de Project Zomboid…"
+msgid "Can view permission"
+msgstr "Puede ver permiso"
 
-msgid "RCON command"
-msgstr "Comando RCON"
+msgid "Can view session"
+msgstr "Puede ver sesión"
 
-msgid "Direct RCON console to the Project Zomboid server (Source RCON). Type a server command (e.g. <code>players</code>, <code>save</code>, <code>servermsg \"hi\"</code>, <code>additem \"name\" \"Item\"</code>) and press Enter. Requires <strong>RCONPassword</strong> set and the server running. ↑/↓ for history."
-msgstr "Consola RCON directa al servidor de Project Zomboid (Source RCON). Escribe un comando de servidor (p. ej. <code>players</code>, <code>save</code>, <code>servermsg \"hola\"</code>, <code>additem \"nombre\" \"Item\"</code>) y pulsa Enter. Requiere <strong>RCONPassword</strong> configurado y el servidor en marcha. ↑/↓ para el historial."
+msgid "Can view user"
+msgstr "Puede ver usuario"
 
-msgid "RCON appears disabled: no RCON password configured. Set <strong>RCON password</strong> in Server settings and restart the server."
-msgstr "RCON parece deshabilitado: no hay contraseña RCON configurada. Establece la <strong>contraseña RCON</strong> en Ajustes del servidor y reinicia el servidor."
+msgid "Can add user profile"
+msgstr "Puede añadir perfil de usuario"
 
-msgid "Empty command."
-msgstr "Comando vacío."
+msgid "Can change user profile"
+msgstr "Puede cambiar perfil de usuario"
 
-msgid "Command too long."
-msgstr "Comando demasiado largo."
+msgid "Can delete user profile"
+msgstr "Puede borrar perfil de usuario"
 
-msgid "Project Zomboid server is not running."
-msgstr "El servidor de Project Zomboid no está en marcha."
+msgid "Can view user profile"
+msgstr "Puede ver perfil de usuario"
 
-msgid "RCON is not enabled: set an RCON password in the server config."
-msgstr "RCON no está habilitado: establece una contraseña RCON en la configuración del servidor."
+msgid "Can view server status"
+msgstr "Puede ver estado del servidor"
 
-# --- PZ user management (server/pz_users.html) ---
-msgid "PZ Users"
-msgstr "Usuarios PZ"
+msgid "Can change server status"
+msgstr "Puede cambiar estado del servidor"
 
-msgid "Project Zomboid users"
-msgstr "Usuarios de Project Zomboid"
+msgid "Can view server logs"
+msgstr "Puede ver registros del servidor"
 
-msgid "Read-only state from the PZ server database; changes are applied live via <strong>RCON</strong> or the server console when RCON is disabled (Project Zomboid persists them itself — the database is never edited directly)."
-msgstr "Estado de solo lectura de la base de datos del servidor PZ; los cambios se aplican en vivo vía <strong>RCON</strong> o la consola del servidor cuando RCON está desactivado (Project Zomboid los persiste él mismo — la base de datos no se edita directamente)."
+msgid "Can change server config"
+msgstr "Puede cambiar la configuración del servidor"
 
-msgid "Role"
-msgstr "Rol"
+msgid "Can add app setting"
+msgstr "Puede añadir ajuste de aplicación"
 
-msgid "SteamID"
-msgstr "SteamID"
+msgid "Can change app setting"
+msgstr "Puede cambiar ajuste de aplicación"
 
-msgid "Last connection"
-msgstr "Última conexión"
+msgid "Can delete app setting"
+msgstr "Puede borrar ajuste de aplicación"
 
-msgid "Actions"
-msgstr "Acciones"
+msgid "Can view app setting"
+msgstr "Puede ver ajuste de aplicación"
 
-msgid "Bans"
-msgstr "Baneos"
+msgid "Can add server profile"
+msgstr "Puede añadir perfil de servidor"
 
-msgid "Locked"
-msgstr "Bloqueado"
+msgid "Can change server profile"
+msgstr "Puede cambiar perfil de servidor"
 
-msgid "RCON ready"
-msgstr "RCON listo"
+msgid "Can delete server profile"
+msgstr "Puede borrar perfil de servidor"
 
-msgid "Console ready"
-msgstr "Consola lista"
+msgid "Can view server profile"
+msgstr "Puede ver perfil de servidor"
 
-msgid "No RCON or console transport available."
-msgstr "No hay RCON ni consola disponibles."
+msgid "Can add system metric sample"
+msgstr "Puede añadir muestra de métricas del sistema"
 
-msgid "Sent via console (no RCON confirmation)."
-msgstr "Enviado por consola (sin confirmación de RCON)."
+msgid "Can change system metric sample"
+msgstr "Puede cambiar muestra de métricas del sistema"
 
-msgid "Cannot determine which profile the server is using."
-msgstr "No se puede determinar qué perfil está usando el servidor."
+msgid "Can delete system metric sample"
+msgstr "Puede borrar muestra de métricas del sistema"
 
-msgid "User management is locked."
-msgstr "La gestión de usuarios está bloqueada."
+msgid "Can view system metric sample"
+msgstr "Puede ver muestra de métricas del sistema"
 
-msgid "Locked: you changed Server name to “%(selected)s” but the running server still uses “%(active)s”. Restart the server so it uses the new profile; it unlocks when they match."
-msgstr "Bloqueado: has cambiado «Nombre del servidor» a «%(selected)s» pero el servidor en marcha sigue usando «%(active)s». Reinicia el servidor para que use el nuevo perfil; se desbloquea cuando coincidan."
+msgid "Can manage Project Zomboid users"
+msgstr "Puede gestionar usuarios de Project Zomboid"
 
-msgid "No bans."
-msgstr "Sin baneos."
+msgid "Can use RCON console"
+msgstr "Puede usar la consola RCON"
 
-msgid "Kick reason (optional)"
-msgstr "Motivo de kick (opcional)"
+msgid "RCON is not enabled and the PZ console is unavailable. Set an RCON password or restart PZ from the manager."
+msgstr "RCON no está activado y la consola de PZ no está disponible. Configura una contraseña RCON o reinicia PZ desde el gestor."
 
-msgid "Ban reason (optional)"
-msgstr "Motivo de baneo (opcional)"
+msgid "Invalid user-management request."
+msgstr "Solicitud de gestión de usuarios no válida."
 
-msgid "New password"
-msgstr "Nueva contraseña"
+msgid "Connection refused: is Project Zomboid running and is RCONPort correct?"
+msgstr "Conexión rechazada: ¿está Project Zomboid en marcha y es correcto RCONPort?"
 
-msgid "New username"
-msgstr "Nuevo nombre de usuario"
+msgid "Timed out connecting to RCON."
+msgstr "Se agotó el tiempo de conexión a RCON."
 
-msgid "Kick"
-msgstr "Kickear"
+msgid "RCON is not connected."
+msgstr "RCON no está conectado."
 
-msgid "Ban"
-msgstr "Banear"
+msgid "Could not reach the Steam Workshop."
+msgstr "No se pudo conectar con el Workshop de Steam."
 
-msgid "Unban"
-msgstr "Desbanear"
+msgid "Could not download the Workshop item. Check SteamCMD and the network, then try again."
+msgstr "No se pudo descargar el elemento del Workshop. Comprueba SteamCMD y la red, y vuelve a intentarlo."
 
-msgid "Remove"
-msgstr "Quitar"
-
-msgid "Ban this user?"
-msgstr "¿Banear a este usuario?"
-
-msgid "Remove this user from whitelist?"
-msgstr "¿Borrar a este usuario de la whitelist?"
-
-msgid "User management is locked: server profile changed; restart the server."
-msgstr "La gestión de usuarios está bloqueada: el perfil del servidor ha cambiado; reinicia el servidor."
-
-msgid "Banned users"
-msgstr "Usuarios baneados"
-
-msgid "Banned SteamIDs"
-msgstr "SteamIDs baneados"
-
-msgid "Banned IPs"
-msgstr "IPs baneadas"
-
-msgid "IP"
-msgstr "IP"
-
-msgid "Reason"
-msgstr "Razón"
-
-msgid "Type"
-msgstr "Tipo"
-
-msgid "Server profile"
-msgstr "Perfil de servidor"
-
-msgid "Choose an existing server profile or create a new one."
-msgstr "Elige un perfil de servidor existente o crea uno nuevo."
-
-msgid "Public access"
-msgstr "Acceso público"
-
-msgid "Other settings"
-msgstr "Otros ajustes"
-
-msgid "Presets"
-msgstr "Preajustes"
-
-msgid "Mods"
-msgstr "Mods"
-
-msgid "Updates"
-msgstr "Actualizaciones"
-
-msgid "Startup"
-msgstr "Inicio"
-
-msgid "Retry delay (seconds)"
-msgstr "Retardo entre reintentos (segundos)"
-
-msgid "Workshop"
-msgstr "Workshop"
-
-msgid "Steam Workshop"
-msgstr "Workshop de Steam"
-
-msgid "Searching…"
-msgstr "Buscando…"
-
-msgid "No Workshop items found."
-msgstr "No se han encontrado elementos del Workshop."
-
-msgid "Add to server"
-msgstr "Añadir al servidor"
-
-msgid "Added"
-msgstr "Añadido"
-
-msgid "Download & inspect"
-msgstr "Descargar e inspeccionar"
-
-msgid "Downloading… this can take a while"
-msgstr "Descargando… esto puede tardar"
-
-msgid "This downloads the full item with SteamCMD into the server workshop folder and may take a while. Continue?"
-msgstr "Esto descarga el elemento completo con SteamCMD en la carpeta del Workshop del servidor y puede tardar. ¿Continuar?"
-
-msgid "Detected from description; verify before adding."
-msgstr "Detectado en la descripción; verifica antes de añadir."
-
-msgid "Read from mod.info."
-msgstr "Leído de mod.info."
-
-msgid "No mod IDs detected."
-msgstr "No se han detectado IDs de mods."
-
-msgid "Size"
-msgstr "Tamaño"
-
-msgid "Subscriptions"
-msgstr "Suscripciones"
-
-msgid "Updated"
-msgstr "Actualizado"
-
-msgid "Open in Steam"
-msgstr "Abrir en Steam"
-
-msgid "Added to the selected profile."
-msgstr "Añadido al perfil seleccionado."
-
-msgid "Unexpected response from the server."
-msgstr "Respuesta inesperada del servidor."
-
-msgid "Search Project Zomboid Workshop items by name, ID or URL. Mod IDs are read from <code>mod.info</code> when the item is already downloaded, or detected from the description as a best-effort."
-msgstr "Busca elementos del Workshop de Project Zomboid por nombre, ID o URL. Los IDs de mods se leen de <code>mod.info</code> si el elemento ya está descargado, o se detectan en la descripción como mejor esfuerzo."
-
-msgid "Self-managed mods is enabled. Disable it in Server settings to add Workshop items from here."
-msgstr "«Mods autogestionados» está activado. Desactívalo en Ajustes del servidor para añadir elementos del Workshop desde aquí."
-
-msgid "Current Workshop IDs"
-msgstr "IDs de Workshop actuales"
-
-msgid "Current mod IDs"
-msgstr "IDs de mods actuales"
-
-msgid "Profile: <strong>%(name)s</strong>"
-msgstr "Perfil: <strong>%(name)s</strong>"
-
-msgid "Name, Workshop ID or URL"
-msgstr "Nombre, ID de Workshop o URL"
-
-msgid "Search the Steam Workshop"
-msgstr "Buscar en el Workshop de Steam"
-
-msgid "Search"
-msgstr "Buscar"
-
-msgid "Enter a name, Workshop ID or URL."
-msgstr "Introduce un nombre, ID de Workshop o URL."
-
-msgid "Workshop search failed."
-msgstr "La búsqueda en el Workshop ha fallado."
-
-msgid "Invalid Workshop ID."
-msgstr "ID de Workshop no válido."
-
-msgid "Workshop download failed."
-msgstr "La descarga del Workshop ha fallado."
-
-msgid "Invalid mod ID."
-msgstr "ID de mod no válido."
-
-msgid "Could not save the mod list."
-msgstr "No se pudo guardar la lista de mods."
-
-msgid "Self-managed mods is enabled; disable it to manage Workshop items from the app."
-msgstr "«Mods autogestionados» está activado; desactívalo para gestionar elementos del Workshop desde la aplicación."
-
-msgid "Search the Workshop"
-msgstr "Buscar en el Workshop"
-
-
-msgid "Already added"
-msgstr "Ya añadido"
-
-msgid "Remove from server"
-msgstr "Eliminar del servidor"
-
-msgid "Remove this Workshop item and its Mod IDs from the server?"
-msgstr "¿Eliminar este elemento del Workshop y sus IDs de mods del servidor?"
-
-msgid "Removed from the selected profile."
-msgstr "Eliminado del perfil seleccionado."
-
-msgid "Downloaded and inspected."
-msgstr "Descargado e inspeccionado."
-
-msgid "Download"
-msgstr "Descargar"
-
-msgid "Download the raw log file"
-msgstr "Descargar el archivo de log sin procesar"
-
-msgid "Paused"
-msgstr "En pausa"
-
-msgid "Offline"
-msgstr "Sin conexión"
-
-msgid "Pause"
-msgstr "Pausar"
-
-msgid "Resume"
-msgstr "Reanudar"
-
-msgid "Copy"
-msgstr "Copiar"
-
-msgid "Copied"
-msgstr "Copiado"
-
-msgid "Live updates"
-msgstr "Actualización en vivo"
-
-msgid "Visible / total lines"
-msgstr "Líneas visibles / totales"
-
-msgid "Log controls"
-msgstr "Controles del log"
-
-msgid "Filter lines…"
-msgstr "Filtrar líneas…"
-
-msgid "Filter lines"
-msgstr "Filtrar líneas"
-
-msgid "Level"
-msgstr "Nivel"
-
-msgid "All levels"
-msgstr "Todos los niveles"
+msgid "No log file yet."
+msgstr "Aún no hay archivo de registro."
 
 msgid "Info"
 msgstr "Info"
 
 msgid "Warning"
 msgstr "Advertencia"
-
-msgid "Wrap"
-msgstr "Ajustar"
-
-msgid "Follow"
-msgstr "Seguir"
-
-msgid "Load more"
-msgstr "Cargar más"
-
-msgid "Jump to latest"
-msgstr "Ir al final"
-
-msgid "No log output matches the filter."
-msgstr "Ninguna línea del log coincide con el filtro."
-
-msgid "Live updates need JavaScript."
-msgstr "Las actualizaciones en vivo necesitan JavaScript."
-
-msgid "Dashboard"
-msgstr "Panel"
-
-msgid "Welcome back, <strong>%(username)s</strong>."
-msgstr "Bienvenido de nuevo, <strong>%(username)s</strong>."
-
-msgid "The selected profile is “%(selected)s” but the running server uses “%(active)s”. Restart it to apply the selection."
-msgstr "El perfil seleccionado es «%(selected)s» pero el servidor en marcha usa «%(active)s». Reinícialo para aplicar la selección."
-
-msgid "Uptime"
-msgstr "Tiempo activo"
-
-msgid "Players online"
-msgstr "Jugadores conectados"
-
-msgid "Server starting…"
-msgstr "Servidor iniciándose…"
-
-msgid "Server stopping…"
-msgstr "Servidor deteniéndose…"
-
-msgid "RCON is disabled."
-msgstr "RCON está desactivado."
-
-msgid "RCON authentication failed."
-msgstr "Falló la autenticación de RCON."
-
-msgid "RCON error."
-msgstr "Error de RCON."
-
-msgid "Updating…"
-msgstr "Actualizando…"
-
-msgid "No players connected."
-msgstr "No hay jugadores conectados."
-
-msgid "Server log"
-msgstr "Log del servidor"
-
-msgid "Last update"
-msgstr "Última actualización"
-
-msgid "Registered users"
-msgstr "Usuarios registrados"
-
-msgid "Workshop items"
-msgstr "Elementos del Workshop"
-
-msgid "Maps"
-msgstr "Mapas"
-
-msgid "Settings sections"
-msgstr "Secciones de ajustes"
-
-msgid "Sections"
-msgstr "Secciones"
-
-msgid "Command"
-msgstr "Comando"
-
-msgid "Previewing"
-msgstr "Previsualizando"
-
-msgid "“%(name)s” is only being previewed; save to select it."
-msgstr "«%(name)s» solo se está previsualizando; guarda para seleccionarlo."
-
-msgid "Unsaved changes"
-msgstr "Cambios sin guardar"
-
-msgid "Restart the server to apply changes."
-msgstr "Reinicia el servidor para aplicar los cambios."
-
-msgid "Reset"
-msgstr "Restablecer"
-
-msgid "Restart the app if needed."
-msgstr "Reinicia la aplicación si es necesario."
-
-msgid "Manage application users, groups and the permissions they grant."
-msgstr "Gestiona los usuarios, grupos y permisos de la aplicación."
-
-msgid "Total groups"
-msgstr "Total de grupos"
-
-msgid "Memberships"
-msgstr "Membresías"
-
-msgid "Total users"
-msgstr "Total de usuarios"
-
-msgid "Superusers"
-msgstr "Superusuarios"
-
-msgid "User"
-msgstr "Usuario"
-
-msgid "Inactive"
-msgstr "Inactivo"
-
-msgid "Last login"
-msgstr "Último acceso"
-
-msgid "Filter groups…"
-msgstr "Filtrar grupos…"
-
-msgid "Filter groups"
-msgstr "Filtrar grupos"
-
-msgid "No groups match the filter."
-msgstr "Ningún grupo coincide con el filtro."
-
-msgid "Select all"
-msgstr "Seleccionar todo"
-
-msgid "No users match the filter."
-msgstr "Ningún usuario coincide con el filtro."
-
-msgid "No users yet."
-msgstr "Aún no hay usuarios."
-
-msgid "Filter users…"
-msgstr "Filtrar usuarios…"
-
-msgid "Filter users"
-msgstr "Filtrar usuarios"
-
-msgid "Banned"
-msgstr "Baneados"
-
-msgid "Admins"
-msgstr "Admins"
-
-msgid "Selected"
-msgstr "Seleccionado"
-
-msgid "In use"
-msgstr "En uso"
-
-msgid "Database"
-msgstr "Base de datos"
-
-msgid "Manage your account, avatar and preferences."
-msgstr "Gestiona tu cuenta, avatar y preferencias."
-
-msgid "Profile sections"
-msgstr "Secciones del perfil"
-
-msgid "Member since %(date)s"
-msgstr "Miembro desde %(date)s"
-
-msgid "Change picture"
-msgstr "Cambiar imagen"
-
-msgid "PNG, JPG or GIF."
-msgstr "PNG, JPG o GIF."
-
-msgid "Changes are saved immediately."
-msgstr "Los cambios se guardan inmediatamente."
-
-msgid "Range"
-msgstr "Rango"
-
-msgid "15 min"
-msgstr "15 min"
-
-msgid "1 hour"
-msgstr "1 hora"
-
-msgid "6 hours"
-msgstr "6 horas"
-
-msgid "24 hours"
-msgstr "24 horas"
-
-msgid "min"
-msgstr "mín"
-
-msgid "avg"
-msgstr "media"
-
-msgid "max"
-msgstr "máx"
-
-msgid "samples"
-msgstr "muestras"
-
-msgid "CPU usage"
-msgstr "Uso de CPU"
-
-msgid "RAM usage"
-msgstr "Uso de RAM"
-
-msgid "Disk usage"
-msgstr "Uso de disco"
-
-msgid "Network throughput"
-msgstr "Tráfico de red"
-
-msgid "Confirm"
-msgstr "Confirmar"
-
-msgid "Create a new Project Zomboid whitelist user."
-msgstr "Crea un nuevo usuario en la lista blanca de Project Zomboid."
-
-msgid "Set password"
-msgstr "Establecer contraseña"
-
-msgid "Set a new password for this user."
-msgstr "Establece una nueva contraseña para este usuario."
-
-msgid "Kick user"
-msgstr "Expulsar usuario"
-
-msgid "Kick this user from the server? The reason is optional."
-msgstr "¿Expulsar a este usuario del servidor? El motivo es opcional."
-
-msgid "Ban user"
-msgstr "Banear usuario"
-
-msgid "Ban this user? The reason is optional."
-msgstr "¿Banear a este usuario? El motivo es opcional."
-
-msgid "Remove user"
-msgstr "Eliminar usuario"
-
-msgid "Remove this user from the whitelist? This cannot be undone."
-msgstr "¿Eliminar a este usuario de la lista blanca? Esta acción no se puede deshacer."
-
-msgid "Update the group name and the permissions it grants."
-msgstr "Actualiza el nombre del grupo y los permisos que concede."
-
-msgid "Create a group and choose the permissions it grants."
-msgstr "Crea un grupo y elige los permisos que concede."
-
-msgid "Create a new application user. They can change their password later."
-msgstr "Crea un nuevo usuario de la aplicación. Podrá cambiar su contraseña más adelante."
-
-msgid "Staff can access management features. Superusers have all permissions."
-msgstr "El staff puede acceder a funciones de gestión. Los superusuarios tienen todos los permisos."
-
-msgid "Filter permissions…"
-msgstr "Filtrar permisos…"
-
-msgid "Filter permissions"
-msgstr "Filtrar permisos"
-
-msgid "No groups yet. Create one from the Groups tab."
-msgstr "Aún no hay grupos. Crea uno desde la pestaña Grupos."

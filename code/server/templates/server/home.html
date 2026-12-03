@@ -115,7 +115,7 @@
           <span class="home-stat-label"><span class="home-stat-ico">{% icon 'workshop' %}</span> {% trans "Workshop items" %}</span>
         </div>
         <div class="home-stat-value" id="home-workshop-count">{{ dashboard.workshop|default_if_none:"—" }}</div>
-        <div class="home-stat-sub">WorkshopItems</div>
+        <div class="home-stat-sub">{% trans "Configured IDs" %}</div>
       </a>
 
       <a class="card home-stat home-stat-link" href="{% url 'server:server-config' %}">
@@ -123,7 +123,7 @@
           <span class="home-stat-label"><span class="home-stat-ico">{% icon 'tools' %}</span> {% trans "Mods" %}</span>
         </div>
         <div class="home-stat-value" id="home-mods-count">{{ dashboard.mods|default_if_none:"—" }}</div>
-        <div class="home-stat-sub">Mods</div>
+        <div class="home-stat-sub">{% trans "Configured IDs" %}</div>
       </a>
 
       <a class="card home-stat home-stat-link" href="{% url 'server:server-config' %}">
@@ -131,7 +131,7 @@
           <span class="home-stat-label"><span class="home-stat-ico">{% icon 'map' %}</span> {% trans "Maps" %}</span>
         </div>
         <div class="home-stat-value" id="home-maps-count">{{ dashboard.maps|default_if_none:"—" }}</div>
-        <div class="home-stat-sub">Map</div>
+        <div class="home-stat-sub">{% trans "Configured" %}</div>
       </a>
     {% endif %}
   </div>

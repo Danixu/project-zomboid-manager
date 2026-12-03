@@ -147,7 +147,7 @@ def pz_logs_download(request):
     """Download the raw PZ subprocess log as a file."""
     path = pz_server.log_file()
     if not path.is_file():
-        raise Http404('No log file yet.')
+        raise Http404(_('No log file yet.'))
     return FileResponse(
         open(path, 'rb'), as_attachment=True, filename='pz-server.log',
     )
@@ -597,12 +597,23 @@ def rcon_exec(request):
 
     try:
         output = rcon.rcon_execute(cfg.host, cfg.port, cfg.password, command, timeout=cfg.timeout)
-    except rcon.RconAuthError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=401)
+    except rcon.RconAuthError:
+        return JsonResponse({'ok': False, 'error': _('RCON authentication failed.')}, status=401)
     except rcon.RconError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
-    except Exception as exc:  # noqa: BLE001
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=500)
+        detail = str(exc).lower()
+        if 'connection refused' in detail:
+            message = _('Connection refused: is Project Zomboid running and is RCONPort correct?')
+        elif 'timed out' in detail:
+            message = _('Timed out connecting to RCON.')
+        elif 'not connected' in detail:
+            message = _('RCON is not connected.')
+        else:
+            logger.warning('RCON command failed: %s', exc)
+            message = _('RCON error.')
+        return JsonResponse({'ok': False, 'error': message}, status=502)
+    except Exception:  # noqa: BLE001
+        logger.exception('RCON command failed')
+        return JsonResponse({'ok': False, 'error': _('RCON error.')}, status=500)
 
     return JsonResponse({'ok': True, 'command': command, 'output': output})
 
@@ -684,7 +695,8 @@ def pz_user_action(request):
             valid_roles=valid_roles,
         )
     except ValueError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        logger.warning('Invalid PZ user action: %s', exc)
+        return JsonResponse({'ok': False, 'error': _('Invalid user-management request.')}, status=400)
 
     if not lock['running']:
         return JsonResponse({'ok': False, 'error': _('Project Zomboid server is not running.')}, status=409)
@@ -693,7 +705,14 @@ def pz_user_action(request):
         result = pz_users.execute_command(command, servername=servername)
     except pz_users.PzUserCommandError as exc:
         status = {'auth': 401, 'rcon': 502}.get(exc.kind, 400)
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=status)
+        if exc.kind == 'auth':
+            message = _('RCON authentication failed.')
+        elif exc.kind == 'rcon':
+            message = _('RCON error.')
+        else:
+            message = _('RCON is not enabled and the PZ console is unavailable. Set an RCON password or restart PZ from the manager.')
+        logger.warning('Could not apply PZ user action: %s', exc)
+        return JsonResponse({'ok': False, 'error': message}, status=status)
 
     # Re-read state from PZ SQLite (PZ has applied + persisted; small race tolerated).
     try:
@@ -767,7 +786,8 @@ def workshop_search(request):
     try:
         result = workshop.search(query)
     except workshop.WorkshopError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+        logger.warning('Workshop search failed: %s', exc)
+        return JsonResponse({'ok': False, 'error': _('Could not reach the Steam Workshop.')}, status=502)
     except Exception:  # noqa: BLE001 - network/parse errors become a UI message
         logger.exception('Workshop search failed')
         return JsonResponse(
@@ -788,7 +808,11 @@ def workshop_download(request):
     try:
         result = workshop.download_and_inspect(item_id)
     except workshop.WorkshopError as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=502)
+        logger.warning('Workshop download failed: %s', exc)
+        return JsonResponse(
+            {'ok': False, 'error': _('Could not download the Workshop item. Check SteamCMD and the network, then try again.')},
+            status=502,
+        )
     except Exception:  # noqa: BLE001
         logger.exception('Workshop download failed')
         return JsonResponse(

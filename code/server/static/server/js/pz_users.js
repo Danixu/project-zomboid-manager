@@ -39,7 +39,7 @@
     notRunning: ds.i18nNotRunning || 'Project Zomboid server is not running.',
     unknownActive: ds.i18nUnknownActive || 'Cannot determine which profile the server is using.',
     lockedGeneric: ds.i18nLockedGeneric || 'User management is locked.',
-    lockProfile: ds.i18nLockProfile || 'Locked: you changed Server name to “%(selected)s” but the running server still uses “%(active)s”. Restart the server so it uses the new profile; it unlocks when they match.',
+    lockProfile: ds.i18nLockProfile || 'Locked: you changed Server name to “{selected}” but the running server still uses “{active}”. Restart the server so it uses the new profile; it unlocks when they match.',
     noBans: ds.i18nNoBans || 'No bans.',
     kickReason: ds.i18nKickReason || 'Kick reason (optional)', banReason: ds.i18nBanReason || 'Ban reason (optional)',
     newPassword: ds.i18nNewPassword || 'New password', newUsername: ds.i18nNewUsername || 'New username',
@@ -153,7 +153,7 @@
       if (reason === 'pz-not-running') msg = T.notRunning;
       else if (reason === 'unknown-active-profile') msg = T.unknownActive;
       else if (reason === 'profile-not-in-use') {
-        msg = T.lockProfile.replace('%(selected)s', lock.selected || '').replace('%(active)s', lock.active || '?');
+        msg = T.lockProfile.replace('{selected}', lock.selected || '').replace('{active}', lock.active || '?');
       } else msg = T.lockedGeneric;
       lockEl.textContent = msg;
     } else {
@@ -393,7 +393,7 @@
     Object.keys(fields || {}).forEach(function (k) { if (fields[k] !== null && fields[k] !== undefined) bodyParams.set(k, fields[k]); });
     bodyParams.set('csrfmiddlewaretoken', csrfToken());
     fetch(actionUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken() }, body: bodyParams })
-      .then(function (res) { return res.json().catch(function () { return { ok: false, error: 'bad response' }; }).then(function (d) { d._status = res.status; return d; }); })
+      .then(function (res) { return res.json().catch(function () { return { ok: false, error: T.error }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
         if (d.lock) renderLock(d.lock, d.transport);
         if (!d.ok) { setMsg('pzu-error', d.error || T.error, 'error'); setMsg('pzu-notice', '', 'success'); }
