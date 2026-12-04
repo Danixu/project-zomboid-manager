@@ -2898,3 +2898,42 @@ msgstr "No se pudo comparar la configuración."
 
 msgid "Comparing the saved INI with the options loaded by Project Zomboid."
 msgstr "Comparando el INI guardado con las opciones cargadas por Project Zomboid."
+
+msgid "Text color"
+msgstr "Color del texto"
+
+msgid "Red"
+msgstr "Rojo"
+
+msgid "Yellow"
+msgstr "Amarillo"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Orange"
+msgstr "Naranja"
+
+msgid "Purple"
+msgstr "Morado"
+
+msgid "Grey"
+msgstr "Gris"
+
+msgid "White"
+msgstr "Blanco"
+
+msgid "Custom colour"
+msgstr "Color personalizado"
+
+msgid "Line break"
+msgstr "Salto de línea"
+
+msgid "Clear formatting"
+msgstr "Quitar formato"
+
+msgid "Type the welcome message…"
+msgstr "Escribe el mensaje de bienvenida…"

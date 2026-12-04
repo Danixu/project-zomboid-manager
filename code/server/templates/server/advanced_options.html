@@ -43,6 +43,31 @@
                 <option value="true" {% if option.value|lower == 'true' %}selected{% endif %}>true</option>
                 <option value="false" {% if option.value|lower == 'false' %}selected{% endif %}>false</option>
               </select>
+            {% elif option.key == 'ServerWelcomeMessage' %}
+              <div class="adv-rich" data-rich-editor>
+                <div class="adv-rich-toolbar" data-rich-toolbar>
+                  <span class="adv-rich-label">{% trans "Text color" %}</span>
+                  <button type="button" class="adv-rich-swatch" data-color="#ff5555" style="--swatch:#ff5555" title="{% trans 'Red' %}" aria-label="{% trans 'Red' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#f5d76e" style="--swatch:#f5d76e" title="{% trans 'Yellow' %}" aria-label="{% trans 'Yellow' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#7ee787" style="--swatch:#7ee787" title="{% trans 'Green' %}" aria-label="{% trans 'Green' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#79c0ff" style="--swatch:#79c0ff" title="{% trans 'Blue' %}" aria-label="{% trans 'Blue' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#ffa657" style="--swatch:#ffa657" title="{% trans 'Orange' %}" aria-label="{% trans 'Orange' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#d2a8ff" style="--swatch:#d2a8ff" title="{% trans 'Purple' %}" aria-label="{% trans 'Purple' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#c9d1d9" style="--swatch:#c9d1d9" title="{% trans 'Grey' %}" aria-label="{% trans 'Grey' %}"></button>
+                  <button type="button" class="adv-rich-swatch" data-color="#ffffff" style="--swatch:#ffffff" title="{% trans 'White' %}" aria-label="{% trans 'White' %}"></button>
+                  <label class="adv-rich-custom" title="{% trans 'Custom colour' %}">
+                    <input type="color" data-rich-custom value="#ffffff" aria-label="{% trans 'Custom colour' %}">
+                    <span>{% trans "Custom colour" %}</span>
+                  </label>
+                  <span class="adv-rich-sep" aria-hidden="true"></span>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rich-line>{% trans "Line break" %}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rich-clear>{% trans "Clear formatting" %}</button>
+                </div>
+                <div class="adv-rich-surface" contenteditable="true" role="textbox" aria-multiline="true"
+                     data-rich-surface data-placeholder="{% trans 'Type the welcome message…' %}"></div>
+                <textarea name="ini_{{ option.key }}" id="ini-{{ option.key }}" class="adv-rich-source" rows="4"
+                          data-rich-source {% if option.disabled %}disabled{% endif %}>{{ option.value }}</textarea>
+              </div>
             {% elif option.kind == 'textarea' %}
               <textarea name="ini_{{ option.key }}" id="ini-{{ option.key }}" rows="3" {% if option.disabled %}disabled{% endif %}>{{ option.value }}</textarea>
             {% elif option.kind == 'password' %}

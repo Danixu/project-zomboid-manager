@@ -3673,6 +3673,35 @@ class IniEditorTests(TestCase):
         self.assertIn('WorkshopItems=1;', text)
 
 
+class AdvancedOptionsViewTests(TestCase):
+    def test_welcome_message_uses_rich_editor(self):
+        user = get_user_model().objects.create_user(username='advrich', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        option = {
+            'key': 'ServerWelcomeMessage',
+            'value': 'Welcome!<LINE><RGB:1,0,0>Danger',
+            'help': 'Welcome text',
+            'kind': 'textarea',
+            'row': 1,
+        }
+        with mock.patch('server.pz_config.load', return_value={}), \
+             mock.patch('server.pz_ini_editor.options', return_value=[option]), \
+             mock.patch('server.pz_option_help.localize_options', side_effect=lambda opts: opts), \
+             mock.patch('server.pz_config.server_ini_path', return_value=Path('/tmp/servertest.ini')):
+            response = self.client.get(reverse('server:advanced-options'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-rich-editor')
+        self.assertContains(response, 'data-rich-surface')
+        self.assertContains(response, 'adv-rich-source')
+        self.assertContains(response, 'name="ini_ServerWelcomeMessage"')
+        self.assertContains(response, 'Welcome!&lt;LINE&gt;&lt;RGB:1,0,0&gt;Danger')
+
+    def test_welcome_editor_requires_permission(self):
+        self.client.force_login(get_user_model().objects.create_user(username='advrich2', password='x'))
+        self.assertEqual(self.client.get(reverse('server:advanced-options')).status_code, 403)
+
+
 class SandboxEditorTests(TestCase):
     def test_read_and_write_nested_values(self):
         with tempfile.TemporaryDirectory() as tmp:
