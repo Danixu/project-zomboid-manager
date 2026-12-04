@@ -15,7 +15,16 @@
     removed: ds.i18nRemoved || 'Removed',
     obsolete: ds.i18nObsolete || 'Obsolete',
     ok: ds.i18nOk || 'OK',
-    tag: ds.i18nTag || 'Tag'
+    tag: ds.i18nTag || 'Tag',
+    internalId: ds.i18nInternalId || 'Internal ID',
+    category: ds.i18nCategory || 'Category',
+    time: ds.i18nTime || 'Time',
+    result: ds.i18nResult || 'Result',
+    ingredients: ds.i18nIngredients || 'Ingredients',
+    skill: ds.i18nSkill || 'Skill',
+    xp: ds.i18nXp || 'XP',
+    requiresLearning: ds.i18nRequiresLearning || 'Requires learning',
+    noResult: ds.i18nNoResult || 'No direct result'
   };
 
   var state = { kind: 'items', q: '', tag: '', offset: 0, total: 0, rows: 0, loading: false };
@@ -54,12 +63,13 @@
   function renderItems(rows, reset) {
     if (reset) { clear(itemsBody); state.rows = 0; }
     if (reset && !rows.length) {
-      emptyRow(itemsBody, 4, T.noItems);
+      emptyRow(itemsBody, 5, T.noItems);
       return;
     }
     rows.forEach(function (row) {
       var tr = document.createElement('tr');
-      tr.appendChild(cell(row.fulltype, 'pz-content-name'));
+      tr.appendChild(cell(row.display_name || row.fulltype, 'pz-content-name'));
+      tr.appendChild(cell(row.fulltype, 'pz-content-sub'));
       tr.appendChild(cell(row.mod_id));
       tr.appendChild(cell(row.registry_id));
       var status = document.createElement('td');
@@ -83,25 +93,110 @@
     return span;
   }
 
+  function formatTime(seconds) {
+    var value = Number(seconds || 0);
+    if (!value) return '—';
+    if (value >= 3600) {
+      var h = Math.floor(value / 3600);
+      var m = Math.floor((value % 3600) / 60);
+      return h + 'h' + (m ? ' ' + m + 'm' : '');
+    }
+    if (value >= 60) {
+      var mins = Math.floor(value / 60);
+      var secs = value % 60;
+      return mins + 'm' + (secs ? ' ' + secs + 's' : '');
+    }
+    return value + 's';
+  }
+  function itemsText(items) {
+    return (items || []).map(function (item) {
+      return item.quantity + '× ' + item.display;
+    }).join(' · ');
+  }
+  function shortItems(items, maxItems) {
+    var list = items || [];
+    if (!list.length) return '—';
+    var limit = maxItems || 2;
+    var text = itemsText(list.slice(0, limit));
+    if (list.length > limit) text += ' +' + (list.length - limit);
+    return text;
+  }
+  function detailLine(label, value) {
+    if (!value) return null;
+    var line = document.createElement('div');
+    line.className = 'pz-recipe-detail-line';
+    var strong = document.createElement('strong');
+    strong.textContent = label + ': ';
+    line.appendChild(strong);
+    var span = document.createElement('span');
+    span.textContent = value;
+    line.appendChild(span);
+    return line;
+  }
   function renderRecipes(rows, reset) {
     if (reset) { clear(recipesBody); state.rows = 0; }
     if (reset && !rows.length) {
-      emptyRow(recipesBody, 2, T.noRecipes);
+      emptyRow(recipesBody, 5, T.noRecipes);
       return;
     }
     rows.forEach(function (row) {
       var tr = document.createElement('tr');
-      tr.appendChild(cell(row.name, 'pz-content-name'));
+      var nameTd = document.createElement('td');
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'pz-recipe-toggle';
+      var name = document.createElement('span');
+      name.className = 'pz-recipe-name';
+      name.textContent = row.display_name || row.name || '—';
+      var internal = document.createElement('span');
+      internal.className = 'pz-recipe-internal';
+      internal.textContent = row.name || '';
+      toggle.appendChild(name);
+      toggle.appendChild(internal);
+      nameTd.appendChild(toggle);
+      tr.appendChild(nameTd);
+
+      tr.appendChild(cell(row.category_display || row.category || '—'));
+      tr.appendChild(cell(formatTime(row.time_seconds), 'pz-recipe-time'));
+      tr.appendChild(cell(shortItems(row.outputs), 'pz-recipe-result'));
+
       var tagsTd = document.createElement('td');
       var wrap = document.createElement('span');
       wrap.className = 'pz-recipe-tags';
-      (row.tags || []).forEach(function (tag) {
-        wrap.appendChild(tagBadge(tag));
-      });
+      (row.tags || []).forEach(function (tag) { wrap.appendChild(tagBadge(tag)); });
       if (!wrap.children.length) wrap.textContent = '—';
       tagsTd.appendChild(wrap);
       tr.appendChild(tagsTd);
+
+      var detailRow = document.createElement('tr');
+      detailRow.className = 'pz-recipe-detail-row';
+      detailRow.hidden = true;
+      var detailTd = document.createElement('td');
+      detailTd.colSpan = 5;
+      var body = document.createElement('div');
+      body.className = 'pz-recipe-details-body';
+      var inputs = detailLine(T.ingredients, itemsText(row.inputs));
+      var outputs = detailLine(T.result, itemsText(row.outputs) || T.noResult);
+      var skill = '';
+      if (row.skill_display) skill = row.skill_display + (row.level ? ' ' + row.level : '');
+      if (row.xp_awards && row.xp_awards.length) {
+        var xp = row.xp_awards.map(function (award) { return award.skill_display + ' +' + award.amount; }).join(', ');
+        skill += (skill ? ' · ' : '') + T.xp + ': ' + xp;
+      }
+      if (row.need_learn) skill += (skill ? ' · ' : '') + T.requiresLearning;
+      var skillLine = detailLine(T.skill, skill);
+      var metaLine = detailLine(T.internalId, row.name + (row.category_display ? ' · ' + T.category + ': ' + row.category_display : ''));
+      [inputs, outputs, skillLine, metaLine].forEach(function (line) { if (line) body.appendChild(line); });
+      detailTd.appendChild(body);
+      detailRow.appendChild(detailTd);
+
+      toggle.addEventListener('click', function () {
+        detailRow.hidden = !detailRow.hidden;
+        toggle.classList.toggle('is-open', !detailRow.hidden);
+      });
+
       recipesBody.appendChild(tr);
+      recipesBody.appendChild(detailRow);
       state.rows++;
     });
   }
@@ -190,7 +285,7 @@
       updateCount();
     } catch (e) {
       if (state.kind === 'items') emptyRow(itemsBody, 4, T.noItems);
-      else emptyRow(recipesBody, 2, T.noRecipes);
+      else emptyRow(recipesBody, 5, T.noRecipes);
     } finally {
       state.loading = false;
       if (moreBtn) moreBtn.disabled = false;

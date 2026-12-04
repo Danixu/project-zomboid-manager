@@ -59,6 +59,12 @@
                       title="{% trans 'Create new server profile' %}" aria-label="{% trans 'Create new server profile' %}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
               </button>
+              <button type="button" class="btn btn-ghost btn-icon cfg-delete-profile" id="ini-delete-btn"
+                      data-profile="{{ cfg|get_item:'SERVERNAME' }}"
+                      data-confirm="{% blocktrans with name=cfg|get_item:'SERVERNAME' %}Delete the server profile “{{ name }}” and ALL its files? This cannot be undone. It removes its INI, SandboxVars and spawn files, its database and its multiplayer save. Backups and shared logs are kept.{% endblocktrans %}"
+                      title="{% trans 'Delete server profile' %}" aria-label="{% trans 'Delete server profile' %}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
             </span>
           </div>
           <div class="settings-profile-meta">
@@ -168,10 +174,17 @@
   </div>
 
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
+  <form id="ini-delete-form" method="post" action="{% url 'server:server-config-ini-delete' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-delete-name" value="{{ cfg|get_item:'SERVERNAME' }}"></form>
   <script>
     (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
       b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
         document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();
+
+    (function(){var b=document.getElementById('ini-delete-btn'); if(!b)return;
+      b.addEventListener('click',function(){ if(!window.confirm(b.dataset.confirm||'')) return;
+        var name=b.dataset.profile||''; if(!name) return;
+        document.getElementById('ini-delete-name').value=name;
+        document.getElementById('ini-delete-form').submit(); });})();
 
     (function(){var inp=document.getElementById('branch-combo'); if(!inp) return;
       var menu=document.getElementById('branch-combo-menu'); if(!menu) return;

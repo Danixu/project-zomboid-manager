@@ -17,7 +17,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from . import metrics, metrics_sampler, pz_server
+from . import metrics, metrics_sampler, pz_profiles, pz_server
 from .models import SystemMetricSample
 
 # ---------------------------------------------------------------------------
@@ -743,6 +743,127 @@ class ServerConfigSelectionTests(TestCase):
         self.assertContains(res, 'settings_dirty.js')
         self.assertContains(res, 'id="cfg-public-access"')
         self.assertContains(res, 'id="cfg-mods"')
+
+
+class ServerProfileDeleteTests(TestCase):
+    """Deleting a server profile must remove its DB row and all owned files."""
+
+    def setUp(self):
+        from .models import ServerProfile
+        self.prod = ServerProfile.objects.create(name='prod', is_selected=True)
+        self.test = ServerProfile.objects.create(name='test', is_selected=False)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name) / 'cache'
+
+    def _seed(self, name):
+        targets = [
+            self.cache / 'Server' / f'{name}.ini',
+            self.cache / 'Server' / f'{name}_SandboxVars.lua',
+            self.cache / 'Server' / f'{name}_spawnpoints.lua',
+            self.cache / 'Server' / f'{name}_spawnregions.lua',
+            self.cache / 'db' / f'{name}.db',
+            self.cache / 'db' / f'{name}.db-wal',
+            self.cache / 'Saves' / 'Multiplayer' / name / 'world.bin',
+        ]
+        for path in targets:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('x', encoding='utf-8')
+
+    def _delete(self, name, running=False, active='servertest'):
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache), \
+             mock.patch('server.pz_server.is_running', return_value=running), \
+             mock.patch('server.pz_server.active_server_name', return_value=active):
+            return pz_profiles.delete_profile(name)
+
+    def test_deletes_all_related_files_and_row(self):
+        self._seed('test')
+        self._seed('prod')
+        result = self._delete('test')
+        self.assertEqual(result['name'], 'test')
+        self.assertEqual(result['files'], 6)
+        self.assertEqual(result['directories'], 1)
+        from .models import ServerProfile
+        self.assertFalse(ServerProfile.objects.filter(name='test').exists())
+        self.assertTrue(ServerProfile.objects.get(name='prod').is_selected)
+        self.assertFalse((self.cache / 'Server' / 'test.ini').exists())
+        self.assertFalse((self.cache / 'Server' / 'test_SandboxVars.lua').exists())
+        self.assertFalse((self.cache / 'db' / 'test.db').exists())
+        self.assertFalse((self.cache / 'db' / 'test.db-wal').exists())
+        self.assertFalse((self.cache / 'Saves' / 'Multiplayer' / 'test').exists())
+        # Other profiles are untouched.
+        self.assertTrue((self.cache / 'Server' / 'prod.ini').is_file())
+        self.assertTrue((self.cache / 'db' / 'prod.db').is_file())
+        self.assertTrue((self.cache / 'Saves' / 'Multiplayer' / 'prod' / 'world.bin').is_file())
+
+    def test_deleting_selected_profile_selects_replacement(self):
+        self._delete('prod')
+        from .models import ServerProfile
+        self.assertFalse(ServerProfile.objects.filter(name='prod').exists())
+        self.assertTrue(ServerProfile.objects.get(name='test').is_selected)
+
+    def test_refuses_profile_used_by_running_server(self):
+        self._seed('test')
+        with self.assertRaises(pz_profiles.ProfileDeleteError):
+            self._delete('test', running=True, active='test')
+        from .models import ServerProfile
+        self.assertTrue(ServerProfile.objects.filter(name='test').exists())
+        self.assertTrue((self.cache / 'Server' / 'test.ini').is_file())
+
+    def test_refuses_current_profile_even_if_another_one_is_running(self):
+        self._seed('prod')
+        # 'prod' is the app-selected (current) profile, but PZ still runs
+        # with 'test' (e.g. changed in the UI without restarting).
+        with self.assertRaises(pz_profiles.ProfileDeleteError):
+            self._delete('prod', running=True, active='test')
+        from .models import ServerProfile
+        self.assertTrue(ServerProfile.objects.filter(name='prod').exists())
+        self.assertTrue((self.cache / 'Server' / 'prod.ini').is_file())
+
+    def test_allows_deleting_non_current_profile_while_server_runs(self):
+        self._seed('test')
+        self._delete('test', running=True, active='prod')
+        from .models import ServerProfile
+        self.assertFalse(ServerProfile.objects.filter(name='test').exists())
+        self.assertFalse((self.cache / 'Server' / 'test.ini').exists())
+
+    def test_rejects_path_traversal(self):
+        with self.assertRaises(pz_profiles.ProfileDeleteError):
+            pz_profiles.delete_profile('../prod')
+
+    def test_refuses_deletion_when_active_profile_is_unknown(self):
+        self._seed('test')
+        with self.assertRaises(pz_profiles.ProfileDeleteError):
+            self._delete('test', running=True, active=None)
+        self.assertTrue((self.cache / 'Server' / 'test.ini').is_file())
+
+    def test_profile_row_without_files_is_still_deleted(self):
+        result = self._delete('test')
+        self.assertEqual(result['files'], 0)
+        self.assertEqual(result['directories'], 0)
+        from .models import ServerProfile
+        self.assertFalse(ServerProfile.objects.filter(name='test').exists())
+
+    def test_view_deletes_and_redirects(self):
+        user = get_user_model().objects.create_user(username='cfgdel', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        self._seed('test')
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache), \
+             mock.patch('server.pz_server.is_running', return_value=False):
+            res = self.client.post(
+                reverse('server:server-config-ini-delete'), {'name': 'test'},
+            )
+        self.assertRedirects(res, reverse('server:server-config'))
+        from .models import ServerProfile
+        self.assertFalse(ServerProfile.objects.filter(name='test').exists())
+
+    def test_view_requires_post(self):
+        user = get_user_model().objects.create_user(username='cfgdel2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        res = self.client.get(reverse('server:server-config-ini-delete'))
+        self.assertEqual(res.status_code, 405)
 
 
 class ServerPresetApplicationTests(TestCase):
@@ -2876,7 +2997,22 @@ class ContentBrowserTests(TestCase):
             scripts = base / 'scripts'
             scripts.mkdir()
             (scripts / 'recipes.txt').write_text(
-                'craftRecipe MakeAxe\n{\n    Tags = Cooking;TestTag,\n}\n',
+                'craftRecipe MakeAxe\n'
+                '{\n'
+                '    time = 100,\n'
+                '    Tags = Cooking;TestTag,\n'
+                '    category = Carving,\n'
+                '    xpAward = Carving:10,\n'
+                '    SkillRequired = Carving:1,\n'
+                '    inputs\n'
+                '    {\n'
+                '        item 1 [Base.Plank] flags[Prop2],\n'
+                '    }\n'
+                '    outputs\n'
+                '    {\n'
+                '        item 1 Base.Axe,\n'
+                '    }\n'
+                '}\n',
                 encoding='utf-8',
             )
             with mock.patch('server.pz_map.world_dir', return_value=world), \
@@ -2887,12 +3023,16 @@ class ContentBrowserTests(TestCase):
                 recipes = pz_content.search_recipes()
                 filtered = pz_content.search_items('mymod')
                 by_tag = pz_content.search_recipes(tag='cooking')
+                detail = pz_content.recipe_details()['MakeAxe']
         self.assertEqual(items['total'], 2)
         self.assertEqual(recipes['total'], 2)
         self.assertEqual(recipes['tags'], ['Cooking', 'TestTag'])
         self.assertEqual(filtered['total'], 1)
         self.assertEqual(by_tag['total'], 1)
         self.assertEqual(by_tag['rows'][0]['tags'], ['Cooking', 'TestTag'])
+        self.assertEqual(detail['time_seconds'], 100)
+        self.assertEqual(detail['category_display'], 'Tallar')
+        self.assertEqual(detail['outputs'][0]['display'], 'Hacha')
 
 
 class PrometheusTests(TestCase):

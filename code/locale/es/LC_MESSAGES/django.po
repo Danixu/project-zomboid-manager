@@ -2598,3 +2598,54 @@ msgstr "Quitar filtro de etiqueta"
 
 msgid "Tag"
 msgstr "Etiqueta"
+
+msgid "Internal ID"
+msgstr "ID interno"
+
+msgid "Category"
+msgstr "Categoría"
+
+msgid "Time"
+msgstr "Tiempo"
+
+msgid "Result"
+msgstr "Resultado"
+
+msgid "Ingredients"
+msgstr "Ingredientes"
+
+msgid "Skill"
+msgstr "Habilidad"
+
+msgid "XP"
+msgstr "XP"
+
+msgid "Requires learning"
+msgstr "Requiere aprendizaje"
+
+msgid "No direct result"
+msgstr "Sin resultado directo"
+
+msgid "Delete server profile"
+msgstr "Borrar perfil de servidor"
+
+msgid "Delete the server profile “{{ name }}” and ALL its files? This cannot be undone. It removes its INI, SandboxVars and spawn files, its database and its multiplayer save. Backups and shared logs are kept."
+msgstr "¿Borrar el perfil de servidor «{{ name }}» y TODOS sus ficheros? No se puede deshacer. Elimina su INI, sus ficheros SandboxVars y de spawn, su base de datos y su partida multijugador. Las copias de seguridad y los registros compartidos se conservan."
+
+msgid "Invalid server profile name."
+msgstr "Nombre de perfil de servidor no válido."
+
+msgid "The server is running with this profile. Stop it before deleting."
+msgstr "El servidor está en marcha con este perfil. Deténlo antes de borrarlo."
+
+msgid "Could not delete some files; the profile was kept so you can retry: "
+msgstr "No se pudieron borrar algunos ficheros; el perfil se conservó para que puedas reintentarlo: "
+
+msgid "Server profile “%(name)s” deleted (%(files)s files, %(folders)s folders)."
+msgstr "Perfil de servidor «%(name)s» borrado (%(files)s ficheros, %(folders)s carpetas)."
+
+msgid "The server is running and its profile could not be determined. Stop it before deleting."
+msgstr "El servidor está en marcha y no se pudo determinar su perfil. Deténlo antes de borrar."
+
+msgid "The server is running. Stop it before deleting the current profile."
+msgstr "El servidor está en marcha. Deténlo antes de borrar el perfil actual."

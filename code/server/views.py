@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import messages
@@ -454,6 +455,35 @@ def server_config_ini_create(request):
     messages.success(request, _('Server profile created.'))
     # Preview the new profile; it is only selected when the form is saved.
     return redirect(reverse('server:server-config') + '?servername=' + safe)
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def server_config_ini_delete(request):
+    """Delete a server profile plus its INI, SandboxVars, DB and world save."""
+    from . import pz_profiles
+
+    name = (request.POST.get('name') or '').strip()
+    try:
+        result = pz_profiles.delete_profile(name)
+    except pz_profiles.ProfileDeleteError as exc:
+        messages.error(request, str(exc))
+        target = reverse('server:server-config')
+        if name:
+            target += '?servername=' + quote(name)
+        return redirect(target)
+
+    messages.success(
+        request,
+        _('Server profile “%(name)s” deleted (%(files)s files, %(folders)s folders).')
+        % {
+            'name': result['name'],
+            'files': result['files'],
+            'folders': result['directories'],
+        },
+    )
+    return redirect(reverse('server:server-config'))
 
 
 @login_required

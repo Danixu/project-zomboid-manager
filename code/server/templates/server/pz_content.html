@@ -19,7 +19,16 @@
     data-i18n-removed="{% trans 'Removed' %}"
     data-i18n-obsolete="{% trans 'Obsolete' %}"
     data-i18n-ok="{% trans 'OK' %}"
-    data-i18n-tag="{% trans 'Tag' %}">
+    data-i18n-tag="{% trans 'Tag' %}"
+    data-i18n-internal-id="{% trans 'Internal ID' %}"
+    data-i18n-category="{% trans 'Category' %}"
+    data-i18n-time="{% trans 'Time' %}"
+    data-i18n-result="{% trans 'Result' %}"
+    data-i18n-ingredients="{% trans 'Ingredients' %}"
+    data-i18n-skill="{% trans 'Skill' %}"
+    data-i18n-xp="{% trans 'XP' %}"
+    data-i18n-requires-learning="{% trans 'Requires learning' %}"
+    data-i18n-no-result="{% trans 'No direct result' %}">
 
     <header class="card-head pzu-head">
       <div>
@@ -58,12 +67,12 @@
 
     <div class="table-wrap">
       <table class="table pz-content-table" id="content-items-table">
-        <thead><tr><th>{% trans "Item" %}</th><th>{% trans "Mod ID" %}</th><th>{% trans "Registry ID" %}</th><th>{% trans "Status" %}</th></tr></thead>
-        <tbody id="content-items-body"><tr><td colspan="4" class="muted">…</td></tr></tbody>
+        <thead><tr><th>{% trans "Item" %}</th><th>{% trans "Internal ID" %}</th><th>{% trans "Mod ID" %}</th><th>{% trans "Registry ID" %}</th><th>{% trans "Status" %}</th></tr></thead>
+        <tbody id="content-items-body"><tr><td colspan="5" class="muted">…</td></tr></tbody>
       </table>
       <table class="table pz-content-table" id="content-recipes-table" hidden>
-        <thead><tr><th>{% trans "Recipe" %}</th><th>{% trans "Tags" %}</th></tr></thead>
-        <tbody id="content-recipes-body"><tr><td colspan="2" class="muted">…</td></tr></tbody>
+        <thead><tr><th>{% trans "Recipe" %}</th><th>{% trans "Category" %}</th><th>{% trans "Time" %}</th><th>{% trans "Result" %}</th><th>{% trans "Tags" %}</th></tr></thead>
+        <tbody id="content-recipes-body"><tr><td colspan="5" class="muted">…</td></tr></tbody>
       </table>
     </div>
 

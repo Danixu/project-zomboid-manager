@@ -40,6 +40,7 @@ urlpatterns = [
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
+    path('server-config/delete/', views.server_config_ini_delete, name='server-config-ini-delete'),
     # Full INI editor + SandboxVars editor.
     path('advanced-options/', views.advanced_options, name='advanced-options'),
     path('advanced-options/update/', views.advanced_options_update, name='advanced-options-update'),
