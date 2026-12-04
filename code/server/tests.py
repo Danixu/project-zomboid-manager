@@ -536,6 +536,14 @@ class SourceRconProtocolTests(TestCase):
         with self.assertRaises(rcon.RconError):
             rcon.rcon_execute('127.0.0.1', 1, 'x', 'players', timeout=1)
 
+    def test_command_batch_roundtrip(self):
+        port, received = self._start_mock()
+        with rcon.RconClient('127.0.0.1', port, 'secret', timeout=2) as c:
+            c.authenticate()
+            outputs = c.command_batch(['stats game all', 'stats performance all'])
+        self.assertEqual(outputs, ['ok: stats game all', 'ok: stats performance all'])
+        self.assertEqual(received, ['stats game all', 'stats performance all'])
+
     def test_empty_command_rejected(self):
         port, _ = self._start_mock()
         with rcon.RconClient('127.0.0.1', port, 'secret', timeout=2) as c:
@@ -2729,6 +2737,9 @@ class DashboardHelperTests(TestCase):
 
 
 class DashboardSnapshotTests(TestCase):
+    def setUp(self):
+        pz_stats.clear_summary_cache()
+
     def _cfg(self):
         from . import rcon_config
         return rcon_config.RconConfig(
@@ -2973,6 +2984,35 @@ class PzStatsParsingTests(TestCase):
         )
 
 
+class PzStatsCacheTests(TestCase):
+    def setUp(self):
+        pz_stats.clear_summary_cache()
+
+    def test_summary_is_cached_briefly(self):
+        stats = pz_stats.PzStats(
+            servername='servertest',
+            groups={'game': {'players': 2}, 'performance': {}, 'connection': {}, 'network': {}},
+        )
+        with mock.patch('server.pz_stats.pz_server.active_server_name', return_value='servertest'), \
+             mock.patch('server.pz_stats.collect', return_value=stats) as collect:
+            first = pz_stats.collect_summary()
+            second = pz_stats.collect_summary()
+        self.assertTrue(first['ok'])
+        self.assertEqual(first['summary']['players'], 2)
+        self.assertEqual(second['summary']['players'], 2)
+        collect.assert_called_once()
+
+    def test_cache_expires(self):
+        stats = pz_stats.PzStats(servername='servertest', groups={'game': {'players': 1}})
+        with mock.patch('server.pz_stats.pz_server.active_server_name', return_value='servertest'), \
+             mock.patch('server.pz_stats.collect', return_value=stats) as collect, \
+             mock.patch('server.pz_stats.time.monotonic', side_effect=[0.0, 7.0]), \
+             mock.patch('server.pz_stats.SUMMARY_CACHE_TTL', 5.0):
+            pz_stats.collect_summary()
+            pz_stats.collect_summary()
+        self.assertEqual(collect.call_count, 2)
+
+
 class PzStatsSamplerTests(TestCase):
     def test_record_once_stores_summary(self):
         stats = pz_stats.PzStats(
@@ -2991,6 +3031,23 @@ class PzStatsSamplerTests(TestCase):
         self.assertEqual(row.players, 2)
         self.assertEqual(row.zombies_total, 10)
         self.assertEqual(row.kills_today, 3)
+
+
+    def test_sampler_populates_summary_cache(self):
+        pz_stats.clear_summary_cache()
+        stats = pz_stats.PzStats(
+            servername='servertest', online_players=['alice'],
+            groups={'game': {'players': 3}, 'performance': {}, 'connection': {}, 'network': {}},
+        )
+        with mock.patch('server.pz_stats_sampler.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_stats_sampler.pz_stats.collect', return_value=stats):
+            self.assertTrue(pz_stats_sampler.record_once())
+        with mock.patch('server.pz_stats.pz_server.active_server_name', return_value='servertest'), \
+             mock.patch('server.pz_stats.collect', side_effect=AssertionError('RCON should not be called')):
+            payload = pz_stats.collect_summary(include_worldgen=True)
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['summary']['players'], 3)
+        self.assertEqual(pz_stats.cached_online_players('servertest'), ['alice'])
 
 
 class PzStatusViewTests(TestCase):
@@ -3574,6 +3631,9 @@ from . import pz_map, pz_mods  # noqa: E402
 
 
 class PzMapTests(TestCase):
+    def setUp(self):
+        pz_stats.clear_summary_cache()
+
     def _mk_world(self, cache):
         import sqlite3
         world = cache / 'Saves' / 'Multiplayer' / 'servertest'
@@ -3657,6 +3717,27 @@ class PzMapTests(TestCase):
                 data = pz_map.snapshot()
         self.assertFalse(data['players'][0]['online'])
         self.assertEqual(data['player_count'], 0)
+
+    def test_snapshot_uses_sampler_player_cache(self):
+        pz_stats.cache_stats(pz_stats.PzStats(
+            servername='servertest', online_players=['alice'],
+        ))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._mk_world(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_map.server_name', return_value='servertest'), \
+                 mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+                 mock.patch('server.pz_map.map_bounds', return_value={
+                     'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
+                 }), \
+                 mock.patch('server.pz_map.map_image_path', return_value=None), \
+                 mock.patch('server.pz_server.is_running', return_value=True), \
+                 mock.patch('server.pz_users.rcon_status',
+                            side_effect=AssertionError('RCON should not be called')):
+                data = pz_map.snapshot()
+        self.assertTrue(data['players'][0]['online'])
+        self.assertEqual(data['player_count'], 1)
 
     def test_snapshot_marks_players_unknown_without_rcon(self):
         with tempfile.TemporaryDirectory() as tmp:

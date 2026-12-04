@@ -15,7 +15,9 @@ PZ database and never starts/stops the server.
 
 from __future__ import annotations
 
+import copy
 import math
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -24,6 +26,9 @@ from django.utils import timezone
 from . import pz_server, rcon, rcon_config
 
 DEFAULT_TIMEOUT = 2.0
+SUMMARY_CACHE_TTL = 15.0
+_SUMMARY_CACHE: dict[tuple, tuple[float, dict]] = {}
+_PLAYERS_CACHE: dict[str, tuple[float, tuple[str, ...]]] = {}
 
 STATS_GROUPS = ('game', 'performance', 'connection', 'network')
 
@@ -48,6 +53,7 @@ class PzStats:
     fetched_at: datetime | None = None
     servername: str = ''
     worldgen: str = ''
+    online_players: list[str] = field(default_factory=list)
 
     @property
     def game(self) -> dict[str, float]:
@@ -119,6 +125,20 @@ class PzStats:
         }
 
 
+def parse_players_output(output: str) -> list[str]:
+    """Parse PZ RCON ``players`` output (names, one per line)."""
+    names: list[str] = []
+    for raw_line in (output or '').splitlines():
+        line = raw_line.strip()
+        if not line or line.lower().startswith('players connected'):
+            continue
+        name = line.lstrip('-* ').strip()
+        if not name or name.lower().startswith(('players connected', 'no players')):
+            continue
+        names.append(name)
+    return names
+
+
 def parse_stats_output(output: str) -> dict[str, float]:
     """Parse PZ ``stats <group> all`` output into ``{name: value}``.
 
@@ -180,22 +200,24 @@ def collect(
         servername=servername or pz_server.active_server_name() or fallback_name
     )
     try:
+        commands = [f'stats {group} all' for group in STATS_GROUPS]
+        if include_worldgen:
+            commands.append('worldgen status')
+        commands.append('players')
         with rcon.RconClient(cfg.host, cfg.port, cfg.password, timeout=timeout) as client:
             client.authenticate()
-            for group in STATS_GROUPS:
-                output = client.command(f'stats {group} all')
-                result.groups[group] = parse_stats_output(output)
-            if include_worldgen:
-                # World generation is auxiliary: never discard the stats just
-                # because this optional command fails.
-                try:
-                    worldgen = client.command('worldgen status').strip()
-                    # PZ returns "Generating map: 0/0 ..." when idle.
-                    if '0/0' in worldgen or 'not running' in worldgen.lower():
-                        worldgen = ''
-                    result.worldgen = worldgen
-                except rcon.RconError:
-                    result.worldgen = ''
+            outputs = client.command_batch(commands)
+        for group, output in zip(STATS_GROUPS, outputs):
+            result.groups[group] = parse_stats_output(output)
+        worldgen_index = len(STATS_GROUPS) if include_worldgen else None
+        if worldgen_index is not None and len(outputs) > worldgen_index:
+            worldgen = outputs[worldgen_index].strip()
+            # PZ returns "Generating map: 0/0 ..." when idle.
+            if '0/0' in worldgen or 'not running' in worldgen.lower():
+                worldgen = ''
+            result.worldgen = worldgen
+        if outputs:
+            result.online_players = parse_players_output(outputs[-1])
     except rcon.RconAuthError as exc:
         raise PzStatsError(str(exc), kind='auth') from exc
     except rcon.RconError as exc:
@@ -205,18 +227,22 @@ def collect(
     return result
 
 
-def collect_summary(**kwargs) -> dict:
-    """Return ``{ok, error, summary, worldgen, fetched_at}`` and never raise."""
-    try:
-        stats = collect(**kwargs)
-    except PzStatsError as exc:
+def _cache_key(kwargs: dict) -> tuple:
+    include_worldgen = bool(kwargs.get('include_worldgen'))
+    servername = kwargs.get('servername') or pz_server.active_server_name() or ''
+    return (servername, include_worldgen)
+
+
+def _summary_payload(stats: PzStats, error: PzStatsError | None = None) -> dict:
+    if error is not None:
         return {
             'ok': False,
-            'error': exc.kind,
-            'message': str(exc),
+            'error': error.kind,
+            'message': str(error),
             'summary': None,
             'worldgen': '',
             'fetched_at': None,
+            'servername': stats.servername if stats else '',
         }
     return {
         'ok': True,
@@ -225,7 +251,67 @@ def collect_summary(**kwargs) -> dict:
         'summary': stats.summary(),
         'worldgen': stats.worldgen,
         'fetched_at': stats.fetched_at.isoformat() if stats.fetched_at else None,
+        'servername': stats.servername,
     }
+
+
+def cache_stats(stats: PzStats) -> dict:
+    """Store a freshly collected snapshot for the status endpoints.
+
+    Called by the background sampler every 10 s. It uses the same key as
+    ``collect_summary(include_worldgen=True)`` so page loads never need RCON.
+    It also caches the online player names for the home dashboard and map.
+    """
+    now = time.monotonic()
+    payload = _summary_payload(stats)
+    key = _cache_key({
+        'servername': stats.servername,
+        'include_worldgen': True,
+    })
+    _SUMMARY_CACHE[key] = (now, copy.deepcopy(payload))
+    player_key = stats.servername or pz_server.active_server_name() or ''
+    _PLAYERS_CACHE[player_key] = (now, tuple(stats.online_players))
+    return payload
+
+
+def cached_online_players(servername: str | None = None) -> list[str] | None:
+    """Online player names from the last sampler tick, or None if stale."""
+    key = servername or pz_server.active_server_name() or ''
+    cached = _PLAYERS_CACHE.get(key)
+    if cached is None:
+        return None
+    if time.monotonic() - cached[0] >= SUMMARY_CACHE_TTL:
+        _PLAYERS_CACHE.pop(key, None)
+        return None
+    return list(cached[1])
+
+
+def clear_summary_cache() -> None:
+    _SUMMARY_CACHE.clear()
+    _PLAYERS_CACHE.clear()
+
+
+def collect_summary(**kwargs) -> dict:
+    """Return ``{ok, error, summary, worldgen, fetched_at}`` and never raise.
+
+    Results are cached for a few seconds so several page loads/tabs do not
+    trigger duplicate RCON round-trips. The background sampler still records
+    history independently.
+    """
+    key = _cache_key(kwargs)
+    now = time.monotonic()
+    cached = _SUMMARY_CACHE.get(key)
+    if cached is not None and now - cached[0] < SUMMARY_CACHE_TTL:
+        return copy.deepcopy(cached[1])
+
+    try:
+        stats = collect(**kwargs)
+    except PzStatsError as exc:
+        payload = _summary_payload(None, exc)
+    else:
+        payload = _summary_payload(stats)
+    _SUMMARY_CACHE[key] = (now, copy.deepcopy(payload))
+    return payload
 
 
 def parse_options_output(output: str) -> list[dict[str, str]]:

@@ -23,7 +23,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import pz_config, pz_server, pz_users
+from . import pz_config, pz_server, pz_stats, pz_users
 
 CELL_SIZE = 300.0  # worldmap.xml/image cell grid (PZ CellGrid300)
 PREVIEW_MAX_WIDTH = 2200
@@ -76,6 +76,9 @@ def _online_player_names(servername: str | None = None) -> set[str] | None:
     """Names reported by RCON ``players``; None when it cannot be determined."""
     if not pz_server.is_running():
         return set()
+    cached = pz_stats.cached_online_players(servername)
+    if cached is not None:
+        return {name.casefold() for name in cached}
     try:
         status = pz_users.rcon_status(servername)
         if not status.get('ready') or status.get('transport') != 'rcon':
@@ -110,7 +113,7 @@ def players(
         'SELECT id, username, name, steamid, x, y, z, isDead, playerIndex '
         'FROM networkPlayers ORDER BY id',
     )
-    online_names = _online_player_names(servername) if with_online else None
+    online_names = _online_player_names(servername or server_name(servername)) if with_online else None
     out = []
     for row in rows:
         username = _text(row['username']) or _text(row['name'])

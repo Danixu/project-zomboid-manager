@@ -7,7 +7,7 @@ same snapshot; the template renders an initial version server-side.
 
 from __future__ import annotations
 
-from . import pz_config, pz_server, pz_users, rcon, rcon_config
+from . import pz_config, pz_server, pz_stats, pz_users, rcon, rcon_config
 
 RCON_DASHBOARD_TIMEOUT = 2.0
 
@@ -62,6 +62,10 @@ def parse_players_output(output: str) -> list[str]:
 
 
 def _online_players(servername: str | None) -> dict:
+    if pz_server.is_running():
+        cached = pz_stats.cached_online_players(servername)
+        if cached is not None:
+            return {'count': len(cached), 'names': cached, 'error': None}
     try:
         config = rcon_config.resolve_rcon_config(servername=servername)
     except Exception:  # noqa: BLE001

@@ -9,7 +9,7 @@ it never starts the server and never writes PZ's database.
 
 Settings (environment variable wins, then Django setting, then default):
 - ``PZ_STATS_ENABLED``: 0/false/no/off disables sampling.
-- ``PZ_STATS_SAMPLE_INTERVAL``: seconds between samples (default 30).
+- ``PZ_STATS_SAMPLE_INTERVAL``: seconds between samples (default 10).
 - ``PZ_STATS_RETENTION``: seconds of history to keep (default 86400 = 24h).
 """
 
@@ -28,7 +28,7 @@ from . import pz_server, pz_stats
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SAMPLE_INTERVAL = 30.0
+DEFAULT_SAMPLE_INTERVAL = 10.0
 DEFAULT_RETENTION = 86400.0
 _FALSY = {'0', 'false', 'no', 'off'}
 
@@ -140,12 +140,14 @@ def stop() -> None:
 
 def _run() -> None:
     interval = sample_interval()
-    while not _stop.wait(interval):
-        interval = sample_interval()
+    while not _stop.is_set():
         try:
             record_once()
         except Exception:  # noqa: BLE001 - sampling must never kill the thread
             logger.exception('PZ stats sampler tick failed')
+        if _stop.wait(interval):
+            break
+        interval = sample_interval()
 
 
 def record_once() -> bool:
@@ -159,11 +161,12 @@ def record_once() -> bool:
 
     close_old_connections()
     try:
-        stats = pz_stats.collect(timeout=2.0)
+        stats = pz_stats.collect(timeout=2.0, include_worldgen=True)
     except pz_stats.PzStatsError as exc:
         logger.debug('PZ stats not collected: %s', exc)
         return False
 
+    pz_stats.cache_stats(stats)
     summary = stats.summary()
     now = timezone.now()
     try:

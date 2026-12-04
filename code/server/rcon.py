@@ -38,7 +38,7 @@ SERVERDATA_AUTH = 3
 
 DEFAULT_RCON_PORT = 27015
 DEFAULT_TIMEOUT = 5.0        # connect + read timeout (seconds)
-RESPONSE_IDLE_TIMEOUT = 1.0  # after first response packet, wait this long for more
+RESPONSE_IDLE_TIMEOUT = 0.5  # after first response packet, wait this long for more (localhost RCON)
 MAX_PACKET_SIZE = 1 << 22    # sanity cap (4 MiB) for a single packet
 
 AUTH_FAILED_ID = -1
@@ -215,6 +215,49 @@ class RconClient:
         finally:
             sock.settimeout(original_timeout)
         return ''.join(chunks)
+
+    def command_batch(self, commands: list[str]) -> list[str]:
+        """Send several commands without waiting between them, then read replies.
+
+        RCON responses carry the request id, so PZ can process the commands
+        sequentially while we avoid one idle timeout per command. The result
+        preserves the input order; missing replies become empty strings.
+        """
+        cleaned = []
+        for command in commands:
+            text = (command or '').replace('\x00', '').strip()
+            if not text:
+                raise RconError('empty command')
+            cleaned.append(text)
+        if not cleaned:
+            return []
+
+        requests: dict[int, int] = {}
+        for index, text in enumerate(cleaned):
+            requests[self._send(SERVERDATA_EXECCOMMAND, text)] = index
+
+        outputs: list[list[str]] = [[] for _ in cleaned]
+        sock = self._require_sock()
+        original_timeout = sock.gettimeout()
+        first = True
+        try:
+            while True:
+                sock.settimeout(self.timeout if first else RESPONSE_IDLE_TIMEOUT)
+                try:
+                    packet_id, packet_type, body = _recv_packet(sock)
+                except RconTimeout:
+                    break
+                except RconError as exc:
+                    if 'closed' in str(exc).lower():
+                        break
+                    raise
+                first = False
+                index = requests.get(packet_id)
+                if index is not None and packet_type == SERVERDATA_RESPONSE_VALUE:
+                    outputs[index].append(body)
+        finally:
+            sock.settimeout(original_timeout)
+        return [''.join(chunks) for chunks in outputs]
 
     def _require_sock(self) -> socket.socket:
         if self._sock is None:
