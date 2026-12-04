@@ -1533,10 +1533,10 @@ msgid "RCON password"
 msgstr "Contraseña RCON"
 
 msgid "Replace preset"
-msgstr "Reemplazar preset"
+msgstr "Reemplazar preajuste"
 
 msgid "Server preset"
-msgstr "Preset del servidor"
+msgstr "Preajuste del servidor"
 
 msgid "Self-managed mods"
 msgstr "Mods autogestionados"
@@ -1644,10 +1644,10 @@ msgid "Remote console (RCON) password; use a strong value."
 msgstr "Contraseña de la consola remota (RCON); usa un valor seguro."
 
 msgid "Replace the world with this preset instead of adding it."
-msgstr "Reemplazar el mundo con este preset en vez de añadirlo."
+msgstr "Reemplazar el mundo con este preajuste en vez de añadirlo."
 
-msgid "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
-msgstr "Apocalypse, Beginner, Builder, FirstWeek, SixMonthsLater, Survival, Survivor."
+msgid "World preset to copy into this profile."
+msgstr "Preajuste del mundo que se copiará en este perfil."
 
 msgid "Load mods from the server mods folder without Steam Workshop."
 msgstr "Cargar mods desde la carpeta de mods del servidor sin Steam Workshop."

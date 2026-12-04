@@ -1279,3 +1279,4 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-viewport { cursor: grab; }
 .pz-map-viewport.is-dragging { cursor: grabbing; user-select: none; }
 .pz-map-viewport.is-dragging img { pointer-events: none; }
+.cfg-preset-desc { margin: .1rem 0 0; line-height: 1.35; white-space: pre-line; }

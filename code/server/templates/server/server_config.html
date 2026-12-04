@@ -122,11 +122,12 @@
                           <span class="combo">
                             <select id="preset-combo" name="SERVERPRESET" onchange="var c=document.getElementById('preset-replace-check'); if (c) { c.checked = true; }">
                               {% for preset in available_presets %}
-                                <option value="{{ preset }}" {% if cfg|get_item:'SERVERPRESET' == preset %}selected{% endif %}>{{ preset }}</option>
+                                <option value="{{ preset.value }}" data-description="{{ preset.description }}" {% if cfg|get_item:'SERVERPRESET' == preset.value %}selected{% endif %}>{{ preset.label }}</option>
                               {% endfor %}
-                              {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
+                              {% if not available_presets %}{% if cfg|get_item:'SERVERPRESET' %}<option value="{{ cfg|get_item:'SERVERPRESET' }}" data-description="" selected>{{ cfg|get_item:'SERVERPRESET' }}</option>{% endif %}{% endif %}
                             </select>
                           </span>
+                          <p class="cfg-preset-desc muted small" id="preset-description"{% if not preset_description %} hidden{% endif %}>{{ preset_description }}</p>
                         {% elif f.name == 'STEAMAPPBRANCH' %}
                           {# editable combobox: update branch (Public / Beta / custom) #}
                           {% with branch_val=cfg|get_item:f.name %}
@@ -178,6 +179,11 @@
   <form id="ini-create-form" method="post" action="{% url 'server:server-config-ini-create' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-new-name"></form>
   <form id="ini-delete-form" method="post" action="{% url 'server:server-config-ini-delete' %}" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="ini-delete-name" value="{{ cfg|get_item:'SERVERNAME' }}"></form>
   <script>
+    (function(){var sel=document.getElementById('preset-combo'); var desc=document.getElementById('preset-description');
+      if(!sel||!desc)return;
+      function update(){ var opt=sel.options[sel.selectedIndex]; var text=(opt&&opt.dataset.description)||''; desc.textContent=text; desc.hidden=!text; }
+      sel.addEventListener('change', update); update();})();
+
     (function(){var b=document.getElementById('ini-new-btn'); if(!b)return;
       b.addEventListener('click',function(){ var n=prompt('{% trans "New server name"|escapejs %}'); if(!n)return;
         document.getElementById('ini-new-name').value=n; document.getElementById('ini-create-form').submit(); });})();

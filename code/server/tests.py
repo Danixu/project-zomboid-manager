@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import stat
@@ -1163,6 +1164,64 @@ class HeaderRestartButtonTests(TestCase):
              mock.patch('server.pz_server.get_pz_version', return_value='42.22.2'):
             response = self.client.get(reverse('server:profile'))
         self.assertNotContains(response, 'id="pz-restart-btn" disabled')
+
+
+class PresetTranslationTests(TestCase):
+    def setUp(self):
+        from . import pz_presets
+        pz_presets._CACHE.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.install = Path(self.tmp.name)
+        root = self.install / 'media' / 'lua' / 'shared' / 'Translate'
+        for lang, data in {
+            'ES': {
+                'UI_NewGame_Apocalypse': 'Apocalipsis',
+                'UI_NewGame_Apocalypse_desc': 'Descripción apocalíptica.<LINE>Segunda línea.',
+                'UI_NewGame_SixMonths': '6 meses después',
+                'UI_NewGame_SixMonths_desc': 'Seis meses.',
+                'UI_NewGame_Sandbox': 'Mundo abierto',
+                'UI_NewGame_Sandbox_desc': 'Personalizado.',
+            },
+            'EN': {
+                'UI_NewGame_Apocalypse': 'Apocalypse',
+                'UI_NewGame_Apocalypse_desc': 'Apocalypse description.',
+                'UI_NewGame_SixMonths': 'Six Months Later',
+                'UI_NewGame_SixMonths_desc': 'Six months.',
+                'UI_NewGame_Sandbox': 'Custom Sandbox',
+                'UI_NewGame_Sandbox_desc': 'Custom.',
+            },
+        }.items():
+            directory = root / lang
+            directory.mkdir(parents=True)
+            (directory / 'UI.json').write_text(json.dumps(data), encoding='utf-8')
+
+    def _list(self, lang):
+        from . import pz_config, pz_presets
+        with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
+             mock.patch('server.pz_config.list_server_presets', return_value=[
+                 'Apocalypse', 'SixMonthsLater', 'SandboxVars', 'UnknownPreset',
+             ]), \
+             mock.patch('server.pz_presets.get_language', return_value=lang):
+            return {p['value']: p for p in pz_presets.list_presets()}
+
+    def test_spanish_labels_and_descriptions(self):
+        presets = self._list('es')
+        self.assertEqual(presets['Apocalypse']['label'], 'Apocalipsis')
+        self.assertEqual(
+            presets['Apocalypse']['description'],
+            'Descripción apocalíptica.\nSegunda línea.',
+        )
+        self.assertEqual(presets['SixMonthsLater']['label'], '6 meses después')
+        self.assertEqual(presets['SandboxVars']['label'], 'Mundo abierto')
+        self.assertEqual(presets['UnknownPreset']['label'], 'Unknown Preset')
+        self.assertEqual(presets['UnknownPreset']['description'], '')
+
+    def test_english_labels(self):
+        presets = self._list('en')
+        self.assertEqual(presets['Apocalypse']['label'], 'Apocalypse')
+        self.assertEqual(presets['SixMonthsLater']['label'], 'Six Months Later')
+        self.assertEqual(presets['SandboxVars']['label'], 'Custom Sandbox')
 
 
 class ServerPresetApplicationTests(TestCase):

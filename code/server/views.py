@@ -332,15 +332,25 @@ def _safe_server_name(value) -> str | None:
 
 
 def _server_config_context(pz_config, preview=None, cfg=None, errors=None) -> dict:
+    from . import pz_presets
+
     locale_options = pz_config.list_locale_options()
+    loaded = cfg if cfg is not None else pz_config.load(preview)
+    presets = pz_presets.list_presets(preview)
+    selected_preset = loaded.get('SERVERPRESET', '')
+    preset_description = next(
+        (item['description'] for item in presets if item['value'] == selected_preset),
+        '',
+    )
     return {
-        'cfg': cfg if cfg is not None else pz_config.load(preview),
+        'cfg': loaded,
         'sections': pz_config.SECTIONS,
         'available_inis': pz_config.list_server_inis(preview),
         'available_ips': pz_config.list_network_ips(),
         'available_locales': locale_options,
         'available_locale_values': [option['value'] for option in locale_options],
-        'available_presets': pz_config.list_server_presets(preview),
+        'available_presets': presets,
+        'preset_description': preset_description,
         'launch_command': pz_server.launch_command(servername=preview),
         'preview': preview,
         'selected_name': pz_config.selected_profile_name(),
