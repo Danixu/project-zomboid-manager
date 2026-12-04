@@ -7,7 +7,11 @@ class ServerConfig(AppConfig):
 
     def ready(self) -> None:
         # First feature: launch the Project Zomboid server binary at startup.
-        from . import pz_server
+        from . import pz_config, pz_server
+
+        # Create/secure the default profile before anything tries to launch PZ.
+        # Skipped automatically for migrate/test/collectstatic/shell/...
+        pz_config.ensure_default_profile()
 
         # `docker stop` sends SIGTERM to PID 1: turn it into `quit` on the PZ
         # console so the world is saved before the container exits.

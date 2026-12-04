@@ -14,7 +14,10 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
+import string
+import sys
 from pathlib import Path
 
 from django.conf import settings
@@ -197,6 +200,82 @@ INI_DEFAULTS: dict[str, str] = {
 # Env names consumed by danixu86 `entry.sh` (subset that we expose + relevant).
 _ENV_NAMES = {f['name'] for _sec, fields in SECTIONS for f in fields}
 
+# Fields that must always have a value. Optional by design:
+# DISPLAYNAME/PUBLICDESCRIPTION (only relevant for public servers),
+# PASSWORD (open server), IP (all interfaces), STEAMPORT1/2, SERVERPRESET,
+# MODFOLDERS, WORKSHOP_IDS and MOD_IDS.
+REQUIRED_FIELDS = frozenset({
+    'SERVERNAME',
+    'ADMINUSERNAME',
+    'ADMINPASSWORD',
+    'RCONPASSWORD',
+    'PORT',
+    'UDPPORT',
+    'MIN_MEMORY',
+    'MAX_MEMORY',
+    'LANG',
+})
+
+_PORT_FIELDS = ('PORT', 'UDPPORT')
+_MEMORY_FIELDS = ('MIN_MEMORY', 'MAX_MEMORY')
+_SERVERNAME_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
+
+
+class ConfigValidationError(Exception):
+    """Raised by ``save()`` when one or more required values are invalid."""
+
+    def __init__(self, errors: dict[str, str]):
+        super().__init__('; '.join(f'{name}: {message}' for name, message in errors.items()))
+        self.errors = dict(errors)
+
+
+def _memory_mb(value: str) -> int | None:
+    match = re.fullmatch(r'(\d+)([mMgG])', value or '')
+    if not match:
+        return None
+    amount = int(match.group(1))
+    return amount * (1024 if match.group(2).lower() == 'g' else 1)
+
+
+def validate(post) -> dict[str, str]:
+    """Return ``{field: message}`` for required/invalid settings."""
+    errors: dict[str, str] = {}
+    values: dict[str, str] = {}
+    for name in REQUIRED_FIELDS:
+        raw = (post.get(name) or '').strip()
+        values[name] = raw
+        if not raw:
+            errors[name] = 'This field is required.'
+
+    server = values.get('SERVERNAME', '')
+    if server and ('..' in server or not _SERVERNAME_RE.fullmatch(server)):
+        errors['SERVERNAME'] = 'Enter a valid server profile name.'
+
+    for name in _PORT_FIELDS:
+        raw = values.get(name, '')
+        if not raw or name in errors:
+            continue
+        if not raw.isdigit() or not (1 <= int(raw) <= 65535):
+            errors[name] = 'Enter a valid port (1-65535).'
+
+    memory_mb: dict[str, int] = {}
+    for name in _MEMORY_FIELDS:
+        raw = values.get(name, '')
+        if not raw or name in errors:
+            continue
+        parsed = _memory_mb(raw)
+        if parsed is None:
+            errors[name] = 'Use a value like 2048m or 2g.'
+        else:
+            memory_mb[name] = parsed
+    if (
+        'MIN_MEMORY' in memory_mb and 'MAX_MEMORY' in memory_mb
+        and memory_mb['MIN_MEMORY'] > memory_mb['MAX_MEMORY']
+    ):
+        errors['MAX_MEMORY'] = 'Max memory must be greater than or equal to min memory.'
+
+    return errors
+
 
 def defaults() -> dict[str, str]:
     """Factory defaults so the page shows sensible values, not empty boxes.
@@ -255,6 +334,9 @@ def load(servername: str | None = None) -> dict[str, str]:
 
 def save(post) -> dict[str, str]:
     """Persist known fields from POST; checkbox bools default false."""
+    errors = validate(post)
+    if errors:
+        raise ConfigValidationError(errors)
     current = load()
     out: dict[str, str] = {}
     for _sec, fields in SECTIONS:
@@ -277,6 +359,12 @@ def save(post) -> dict[str, str]:
         pass
     # mark this profile as the selected one
     _select_only(name)
+    # A profile is not usable without admin/RCON credentials. Generate them
+    # if the form left those fields empty (or for a brand-new profile).
+    try:
+        ensure_profile_secrets(name)
+    except Exception:  # noqa: BLE001 - saving the rest must still succeed
+        logger.exception('Could not ensure secrets for server profile %s', name)
     return out
 
 
@@ -896,6 +984,102 @@ def _select_only(name: str) -> None:
     ServerProfile.objects.exclude(pk=obj.pk).update(is_selected=False)
     obj.is_selected = True
     obj.save(update_fields=['is_selected', 'updated_at'])
+
+
+_PASSWORD_ALPHABET = string.ascii_letters + string.digits
+
+
+def generate_password(length: int = 24) -> str:
+    """Generate a strong alphanumeric password safe for INI/CLI/RCON."""
+    length = max(16, int(length))
+    return ''.join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(length))
+
+
+def ensure_profile_secrets(servername: str = 'servertest') -> dict:
+    """Ensure a profile has secure admin/RCON passwords.
+
+    Existing values are respected. Missing values are generated and persisted
+    in the profile settings and, for RCON, also in the PZ server INI. This is
+    idempotent, so it is safe to call on every startup/save/profile creation.
+    """
+    from .models import ServerProfile
+
+    name = (servername or 'servertest').strip() or 'servertest'
+    obj, created = ServerProfile.objects.get_or_create(name=name)
+    original = dict(obj.settings or {})
+    settings_map = dict(original)
+    generated: list[str] = []
+
+    ini_path = server_ini_path(name)
+    ini = read_server_ini(name) if ini_path.is_file() else {}
+
+    rcon = str(settings_map.get('RCONPASSWORD') or '').strip()
+    if not rcon:
+        ini_rcon = str(ini.get('RCONPassword') or '').strip()
+        if ini_rcon:
+            rcon = ini_rcon
+            settings_map['RCONPASSWORD'] = rcon
+        else:
+            rcon = generate_password()
+            settings_map['RCONPASSWORD'] = rcon
+            generated.append('rcon')
+
+    admin = str(settings_map.get('ADMINPASSWORD') or '').strip()
+    if not admin:
+        admin = generate_password()
+        settings_map['ADMINPASSWORD'] = admin
+        generated.append('admin')
+
+    changed = created or settings_map != original
+    fields: list[str] = []
+    if changed:
+        obj.settings = settings_map
+        fields.append('settings')
+    if created and not ServerProfile.objects.exclude(pk=obj.pk).filter(is_selected=True).exists():
+        obj.is_selected = True
+        fields.append('is_selected')
+    if fields:
+        fields.append('updated_at')
+        obj.save(update_fields=fields)
+
+    # Keep the PZ INI in sync: RCONPassword is an INI key, while the admin
+    # password is passed to PZ as `-adminpassword` from the profile settings.
+    if str(ini.get('RCONPassword') or '').strip() != rcon:
+        try:
+            write_server_ini({'RCONPASSWORD': rcon}, servername=name)
+        except OSError:
+            logger.warning('Could not write the RCON password to %s', ini_path)
+
+    return {
+        'created': created,
+        'generated': generated,
+        'servername': name,
+    }
+
+
+def ensure_default_profile() -> dict | None:
+    """Ensure the default profile exists with secrets on first app startup.
+
+    Skipped for one-shot management commands (migrate, test, collectstatic,
+    shell, …). If profiles already exist, only the selected one is ensured so
+    adding this feature does not create an unused ``servertest`` profile.
+    """
+    from . import pz_server
+
+    argv = sys.argv or []
+    if pz_server.NON_SERVER_COMMANDS.intersection(argv[1:]):
+        return None
+
+    try:
+        from .models import ServerProfile
+        prof = (
+            ServerProfile.objects.filter(is_selected=True).first()
+            or ServerProfile.objects.order_by('id').first()
+        )
+        return ensure_profile_secrets(prof.name if prof else 'servertest')
+    except Exception:  # noqa: BLE001 - startup must never depend on this
+        logger.exception('Could not ensure the default server profile secrets')
+        return None
 
 
 def profile(name: str) -> dict[str, str]:

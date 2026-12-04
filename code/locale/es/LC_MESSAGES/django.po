@@ -2766,3 +2766,24 @@ msgstr "Borrar copia de seguridad"
 
 msgid "No backups yet. Create a manual backup or upload a ZIP from another installation."
 msgstr "Todavía no hay copias de seguridad. Crea una copia manual o sube un ZIP de otra instalación."
+
+msgid "Server profile created. Secure admin and RCON passwords were generated."
+msgstr "Perfil de servidor creado. Se generaron contraseñas seguras de administrador y RCON."
+
+msgid "Required"
+msgstr "Obligatorio"
+
+msgid "This field is required."
+msgstr "Este campo es obligatorio."
+
+msgid "Enter a valid server profile name."
+msgstr "Introduce un nombre de perfil de servidor válido."
+
+msgid "Enter a valid port (1-65535)."
+msgstr "Introduce un puerto válido (1-65535)."
+
+msgid "Use a value like 2048m or 2g."
+msgstr "Usa un valor como 2048m o 2g."
+
+msgid "Max memory must be greater than or equal to min memory."
+msgstr "La memoria máxima debe ser mayor o igual que la memoria mínima."

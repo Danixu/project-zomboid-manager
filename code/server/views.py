@@ -317,17 +317,24 @@ def profile_update(request):
 # `_ensure_server_ini`, `INI_KEYS`); `_start_attempts` pops `_ENV_NAMES`;
 # base `entry.sh` not run (`ENTRYPOINT []`). Restart PZ to apply.
 
-@login_required
-@permission_required('server.change_server_config', raise_exception=True)
-def server_config(request):
-    from . import pz_config
-    # allow previewing another server INI via ?servername= WITHOUT changing the
-    # saved selection (only saving the form selects a profile). This keeps
-    # PZ Users unlocked if the user merely browses other profiles.
-    preview = (request.GET.get('servername') or '').strip() or None
+def _safe_server_name(value) -> str | None:
+    """Restrict profile names used in filesystem paths (preview/save)."""
+    name = (value or '').strip()
+    if (
+        not name
+        or '..' in name
+        or '/' in name
+        or '\\' in name
+        or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', name)
+    ):
+        return None
+    return name
+
+
+def _server_config_context(pz_config, preview=None, cfg=None, errors=None) -> dict:
     locale_options = pz_config.list_locale_options()
-    return render(request, 'server/server_config.html', {
-        'cfg': pz_config.load(preview),
+    return {
+        'cfg': cfg if cfg is not None else pz_config.load(preview),
         'sections': pz_config.SECTIONS,
         'available_inis': pz_config.list_server_inis(preview),
         'available_ips': pz_config.list_network_ips(),
@@ -337,9 +344,40 @@ def server_config(request):
         'launch_command': pz_server.launch_command(servername=preview),
         'preview': preview,
         'selected_name': pz_config.selected_profile_name(),
-
+        'required_fields': pz_config.REQUIRED_FIELDS,
+        'errors': errors or {},
         'restart_needed': True,
-    })
+    }
+
+
+def _cfg_from_post(pz_config, preview, post) -> dict:
+    """Load saved config and overlay the submitted values (for error rendering)."""
+    cfg = pz_config.load(preview)
+    for _section, fields in pz_config.SECTIONS:
+        for field in fields:
+            name = field['name']
+            if field['kind'] == 'bool':
+                cfg[name] = '1' if post.get(name) in ('1', 'on', 'true', 'True') else '0'
+            elif name == 'SERVERNAME':
+                cfg[name] = preview or cfg.get(name, '')
+            elif name in post:
+                cfg[name] = (post.get(name) or '').strip()
+    return cfg
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def server_config(request):
+    from . import pz_config
+    # allow previewing another server INI via ?servername= WITHOUT changing the
+    # saved selection (only saving the form selects a profile). This keeps
+    # PZ Users unlocked if the user merely browses other profiles.
+    preview = _safe_server_name(request.GET.get('servername'))
+    return render(
+        request,
+        'server/server_config.html',
+        _server_config_context(pz_config, preview=preview),
+    )
 
 
 @login_required
@@ -347,6 +385,21 @@ def server_config(request):
 @require_POST
 def server_config_update(request):
     from . import pz_config
+
+    errors = pz_config.validate(request.POST)
+    if errors:
+        from django.utils.translation import gettext
+
+        preview = _safe_server_name(request.POST.get('SERVERNAME'))
+        cfg = _cfg_from_post(pz_config, preview, request.POST)
+        context = _server_config_context(
+            pz_config,
+            preview=preview,
+            cfg=cfg,
+            errors={name: gettext(message) for name, message in errors.items()},
+        )
+        return render(request, 'server/server_config.html', context)
+
     pz_config.save(request.POST)
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
@@ -452,7 +505,18 @@ def server_config_ini_create(request):
         pz_config.write_server_ini({'SERVERNAME': safe}, servername=safe)
     except OSError:
         pass
-    messages.success(request, _('Server profile created.'))
+    try:
+        info = pz_config.ensure_profile_secrets(safe)
+    except Exception:  # noqa: BLE001 - profile creation must still succeed
+        logger.exception('Could not generate secrets for server profile %s', safe)
+        info = None
+    if info and info.get('generated'):
+        messages.success(
+            request,
+            _('Server profile created. Secure admin and RCON passwords were generated.'),
+        )
+    else:
+        messages.success(request, _('Server profile created.'))
     # Preview the new profile; it is only selected when the form is saved.
     return redirect(reverse('server:server-config') + '?servername=' + safe)
 

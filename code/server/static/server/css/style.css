@@ -485,6 +485,10 @@ dialog.modal .stack { max-width: none; width: 100%; }
 .cfg-command code { font-family: var(--mono); font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
 .cfg-field { display: flex; flex-direction: column; gap: .2rem; margin: .6rem 0; font-size: .88rem; }
 .cfg-field input[type="checkbox"] { align-self: flex-start; }
+.cfg-required { margin-left: .18rem; color: var(--danger-2); font-weight: 700; }
+.cfg-error { display: block; margin-top: .15rem; color: var(--danger-2); font-size: .76rem; line-height: 1.25; }
+.cfg-field.has-error input:not([type="checkbox"]), .cfg-field.has-error select, .cfg-field.has-error textarea,
+.cfg-field.has-error .pwd-wrap { border-color: var(--danger-line); }
 .cfg-field input.cfg-locked {
   opacity: .55;
   cursor: not-allowed;

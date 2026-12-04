@@ -786,7 +786,15 @@ class ServerConfigSelectionTests(TestCase):
         self.client.force_login(self._perm_user('cfg2'))
         with mock.patch('server.pz_config.write_server_ini'):
             res = self.client.post(reverse('server:server-config-update'), {
-                'SERVERNAME': 'test', 'MIN_MEMORY': '1234m',
+                'SERVERNAME': 'test',
+                'ADMINUSERNAME': 'admin',
+                'ADMINPASSWORD': 'TestAdmin123',
+                'RCONPASSWORD': 'TestRcon123',
+                'PORT': '16261',
+                'UDPPORT': '16262',
+                'MIN_MEMORY': '1234m',
+                'MAX_MEMORY': '2048m',
+                'LANG': 'en_US.UTF-8',
             })
         self.assertEqual(res.status_code, 302)
         self.assertFalse(ServerProfile.objects.get(name='prod').is_selected)
@@ -947,6 +955,206 @@ class ServerProfileDeleteTests(TestCase):
         self.client.force_login(user)
         res = self.client.get(reverse('server:server-config-ini-delete'))
         self.assertEqual(res.status_code, 405)
+
+
+class ProfileSecretsTests(TestCase):
+    """Secure admin/RCON passwords for new and default profiles."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name)
+
+    def _ensure(self, name='servertest'):
+        from . import pz_config
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            return pz_config.ensure_profile_secrets(name)
+
+    def test_generate_password_is_strong_and_alphanumeric(self):
+        from . import pz_config
+        passwords = {pz_config.generate_password() for _ in range(20)}
+        self.assertEqual(len(passwords), 20)
+        for password in passwords:
+            self.assertGreaterEqual(len(password), 24)
+            self.assertTrue(password.isalnum())
+
+    def test_ensure_creates_selected_profile_and_ini(self):
+        from .models import ServerProfile
+        result = self._ensure('servertest')
+        self.assertTrue(result['created'])
+        self.assertEqual(set(result['generated']), {'admin', 'rcon'})
+        profile = ServerProfile.objects.get(name='servertest')
+        self.assertTrue(profile.is_selected)
+        self.assertGreaterEqual(len(profile.settings['ADMINPASSWORD']), 24)
+        self.assertGreaterEqual(len(profile.settings['RCONPASSWORD']), 24)
+        ini = (self.cache / 'Server' / 'servertest.ini').read_text()
+        self.assertIn(f"RCONPassword={profile.settings['RCONPASSWORD']}", ini)
+
+    def test_ensure_keeps_existing_passwords(self):
+        from .models import ServerProfile
+        from . import pz_config
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            ServerProfile.objects.create(
+                name='servertest', is_selected=True,
+                settings={'ADMINPASSWORD': 'ExistingAdmin1', 'RCONPASSWORD': 'ExistingRcon1'},
+            )
+            (self.cache / 'Server').mkdir(parents=True)
+            (self.cache / 'Server' / 'servertest.ini').write_text(
+                'RCONPassword=ExistingRcon1\n', encoding='utf-8',
+            )
+            result = pz_config.ensure_profile_secrets('servertest')
+        self.assertEqual(result['generated'], [])
+        profile = ServerProfile.objects.get(name='servertest')
+        self.assertEqual(profile.settings['ADMINPASSWORD'], 'ExistingAdmin1')
+        self.assertEqual(profile.settings['RCONPASSWORD'], 'ExistingRcon1')
+
+    def test_ensure_imports_rcon_from_existing_ini(self):
+        from .models import ServerProfile
+        from . import pz_config
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            (self.cache / 'Server').mkdir(parents=True)
+            (self.cache / 'Server' / 'servertest.ini').write_text(
+                'RCONPassword=FromIniPass1\n', encoding='utf-8',
+            )
+            result = pz_config.ensure_profile_secrets('servertest')
+        self.assertEqual(result['generated'], ['admin'])
+        profile = ServerProfile.objects.get(name='servertest')
+        self.assertEqual(profile.settings['RCONPASSWORD'], 'FromIniPass1')
+
+    def test_default_profile_is_skipped_for_management_commands(self):
+        from .models import ServerProfile
+        from . import pz_config
+        with mock.patch('server.pz_config.sys.argv', ['manage.py', 'test']):
+            self.assertIsNone(pz_config.ensure_default_profile())
+        self.assertFalse(ServerProfile.objects.exists())
+
+    def test_default_profile_created_on_app_startup(self):
+        from .models import ServerProfile
+        from . import pz_config
+        with mock.patch('server.pz_config.sys.argv', ['gunicorn', 'wsgi:application']), \
+             mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            result = pz_config.ensure_default_profile()
+        self.assertIsNotNone(result)
+        self.assertTrue(ServerProfile.objects.filter(name='servertest', is_selected=True).exists())
+
+    def test_server_config_create_generates_secrets(self):
+        from . import pz_config
+        from .models import ServerProfile
+        user = get_user_model().objects.create_user(username='newprof', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
+            response = self.client.post(
+                reverse('server:server-config-ini-create'), {'name': 'newserver'},
+            )
+        self.assertEqual(response.status_code, 302)
+        profile = ServerProfile.objects.get(name='newserver')
+        self.assertTrue(profile.settings.get('ADMINPASSWORD'))
+        self.assertTrue(profile.settings.get('RCONPASSWORD'))
+        self.assertTrue((self.cache / 'Server' / 'newserver.ini').is_file())
+
+
+class ServerConfigValidationTests(TestCase):
+    def _user(self):
+        user = get_user_model().objects.create_user(username='cfgval', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        return user
+
+    def _post(self, **overrides):
+        data = {
+            'SERVERNAME': 'test',
+            'ADMINUSERNAME': 'admin',
+            'ADMINPASSWORD': 'TestAdmin123',
+            'RCONPASSWORD': 'TestRcon123',
+            'PORT': '16261',
+            'UDPPORT': '16262',
+            'MIN_MEMORY': '1024m',
+            'MAX_MEMORY': '2048m',
+            'LANG': 'en_US.UTF-8',
+        }
+        data.update(overrides)
+        return data
+
+    def test_passwords_are_required(self):
+        from . import pz_config
+        errors = pz_config.validate(self._post(ADMINPASSWORD='', RCONPASSWORD=''))
+        self.assertIn('ADMINPASSWORD', errors)
+        self.assertIn('RCONPASSWORD', errors)
+
+    def test_valid_values_have_no_errors(self):
+        from . import pz_config
+        self.assertEqual(pz_config.validate(self._post()), {})
+
+    def test_invalid_name_ports_and_memory_are_rejected(self):
+        from . import pz_config
+        errors = pz_config.validate(self._post(
+            SERVERNAME='../evil',
+            PORT='0',
+            UDPPORT='not-a-port',
+            MIN_MEMORY='4096m',
+            MAX_MEMORY='1024m',
+        ))
+        self.assertIn('SERVERNAME', errors)
+        self.assertIn('PORT', errors)
+        self.assertIn('UDPPORT', errors)
+        self.assertIn('MAX_MEMORY', errors)
+
+    def test_save_raises_validation_error(self):
+        from . import pz_config
+        with self.assertRaises(pz_config.ConfigValidationError):
+            pz_config.save(self._post(ADMINPASSWORD=''))
+
+    def test_view_rerenders_with_error_and_does_not_save(self):
+        from .models import ServerProfile
+        self.client.force_login(self._user())
+        with mock.patch('server.pz_config.read_server_ini', return_value={}):
+            response = self.client.post(
+                reverse('server:server-config-update'),
+                self._post(ADMINPASSWORD='', RCONPASSWORD=''),
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Este campo es obligatorio.')
+        self.assertFalse(ServerProfile.objects.filter(name='test').exists())
+
+    def test_save_accepts_valid_payload(self):
+        from . import pz_config
+        from .models import ServerProfile
+        self.client.force_login(self._user())
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch('server.pz_config._cache_dir', return_value=Path(tmp)):
+            response = self.client.post(
+                reverse('server:server-config-update'), self._post(),
+            )
+        self.assertRedirects(response, reverse('server:server-config'))
+        profile = ServerProfile.objects.get(name='test')
+        self.assertEqual(profile.settings['ADMINPASSWORD'], 'TestAdmin123')
+        self.assertEqual(profile.settings['RCONPASSWORD'], 'TestRcon123')
+
+
+class HeaderRestartButtonTests(TestCase):
+    def _user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        for codename in ('view_server_status', 'change_server_status'):
+            user.user_permissions.add(Permission.objects.get(codename=codename))
+        return user
+
+    def test_restart_is_disabled_when_server_is_stopped(self):
+        self.client.force_login(self._user('header1'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.get_pz_version', return_value='unknown'):
+            response = self.client.get(reverse('server:profile'))
+        self.assertContains(response, 'id="pz-restart-btn" disabled')
+
+    def test_restart_is_enabled_when_server_is_running(self):
+        self.client.force_login(self._user('header2'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.get_pz_version', return_value='42.22.2'):
+            response = self.client.get(reverse('server:profile'))
+        self.assertNotContains(response, 'id="pz-restart-btn" disabled')
 
 
 class ServerPresetApplicationTests(TestCase):

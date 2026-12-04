@@ -185,6 +185,11 @@ can save the world before the container is stopped.
   `27015/tcp`,`16262-16272/tcp`. `ADMINPASSWORD`/`RCONPASSWORD`… are **PZ server
   options in this app** (`_ENV_NAMES`, app perfil, INI/CLI), not Django; `ADMINPASSWORD`
   perfil (first start; `-adminpassword` if set); `RCONPASSWORD`→INI; not env.
+- **Secure credentials are generated automatically.** New server profiles get a
+  random 24-character admin password and RCON password. The default
+  `servertest` profile gets them on the first app start. Existing values are
+  never overwritten; both can be revealed/edited in *Server settings → Admin &
+  access*.
 - **`.dockerignore` / `.gitignore`.**
 
 ---

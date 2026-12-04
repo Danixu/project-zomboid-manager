@@ -45,10 +45,10 @@
 
         <section class="card settings-profile">
           <div class="settings-profile-main">
-            <span class="settings-profile-label">{% trans "Server profile" %}</span>
+            <span class="settings-profile-label">{% trans "Server profile" %}<span class="cfg-required" title="{% trans 'Required' %}">*</span></span>
             <span class="combo">
               <select id="servername-combo" name="SERVERNAME"
-                      title="{% trans 'Choose an existing server profile or create a new one.' %}"
+                      title="{% trans 'Choose an existing server profile or create a new one.' %}" required
                       onchange="window.location='{% url 'server:server-config' %}?servername='+encodeURIComponent(this.value);">
                 {% for ini in available_inis %}
                   <option value="{{ ini }}" {% if cfg|get_item:'SERVERNAME' == ini %}selected{% endif %}>{{ ini }}</option>
@@ -68,6 +68,7 @@
             </span>
           </div>
           <div class="settings-profile-meta">
+            {% with err=errors|get_item:'SERVERNAME' %}{% if err %}<span class="cfg-error">{{ err }}</span>{% endif %}{% endwith %}
             {% if preview and selected_name and preview != selected_name %}
               <span class="badge warn">{% trans "Previewing" %}</span>
               <span class="muted small">{% blocktrans with name=preview %}“{{ name }}” is only being previewed; save to select it.{% endblocktrans %}</span>
@@ -84,13 +85,13 @@
             <fieldset class="cfg-section {{ section_title|slugify }}" aria-labelledby="cfg-{{ section_title|slugify }}-title">
               {% for f in fields %}
               {% if f.name != 'SERVERNAME' %}
-                <label class="cfg-field field-{{ f.name|lower }}{% if f.kind == 'bool' %} cfg-bool{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                <label class="cfg-field field-{{ f.name|lower }}{% if f.kind == 'bool' %} cfg-bool{% endif %}{% if errors|get_item:f.name %} has-error{% endif %}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
                   {% if f.kind == 'bool' %}
                     <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if cfg|get_item:f.name == '1' or cfg|get_item:f.name == 'true' %}checked{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}{% if f.name == 'SERVERPRESETREPLACE' %} id="preset-replace-check"{% endif %}><span class="cfg-label">{% trans f.label %}</span></span>
                   {% else %}
-                    {% trans f.label %}
+                    <span class="cfg-label">{% trans f.label %}{% if f.name in required_fields %}<span class="cfg-required" title="{% trans 'Required' %}">*</span>{% endif %}</span>
                       {% if f.name == 'LANG' %}
-                        <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}">
+                        <span class="combo"><select name="LANG" id="lang-combo" title="{% trans f.help %}" required>
                           {% for loc in available_locales %}
                             <option value="{{ loc.value }}" {% if cfg|get_item:'LANG' == loc.value %}selected{% endif %}>{{ loc.label }} ({{ loc.value }})</option>
                           {% endfor %}
@@ -113,7 +114,7 @@
                         {% if f.name == 'ADMINPASSWORD' or f.name == 'PASSWORD' or f.name == 'RCONPASSWORD' %}
                           {# secret fields: masked + eye toggle #}
                           <span class="pwd-wrap">
-                            <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                            <input type="password" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}" autocomplete="new-password"{% if f.name in required_fields %} required{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}>
                             <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                           </span>
                         {% elif f.name == 'SERVERPRESET' %}
@@ -139,7 +140,7 @@
                           </span>
                           {% endwith %}
                         {% else %}
-                          <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                          <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.name in required_fields %} required{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}>
                           {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
                             <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
                           {% endif %}
@@ -148,6 +149,7 @@
                           {% endif %}
                         {% endif %}
                       {% endif %}
+                      {% with err=errors|get_item:f.name %}{% if err %}<span class="cfg-error">{{ err }}</span>{% endif %}{% endwith %}
                   {% endif %}
                 </label>
               {% endif %}
