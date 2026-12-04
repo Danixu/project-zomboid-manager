@@ -13,6 +13,7 @@
     <span class="badge danger" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopped" %}</span></span>
   {% endif %}
   <span class="badge server-version" id="pz-version-badge" title="{% trans 'Version' %}"><span id="pz-version-label">{{ pz_version }}</span></span>
+  <span class="badge" id="pz-update-badge" title="{% trans 'Server update' %}" hidden><span class="dot"></span><span id="pz-update-label">…</span></span>
 
   {% comment %}Single toggle. While starting, show it as already started (Stop)
      and allow CANCELLING the in-progress start + retries -> pz-stop. While

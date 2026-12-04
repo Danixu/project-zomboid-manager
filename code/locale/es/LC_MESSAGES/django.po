@@ -3039,3 +3039,93 @@ msgstr "Requiere clave API"
 
 msgid "In game"
 msgstr "Jugando"
+
+msgid "Check server update"
+msgstr "Comprobar actualización del servidor"
+
+msgid "Server update"
+msgstr "Actualización del servidor"
+
+msgid "Checking for updates…"
+msgstr "Comprobando actualizaciones…"
+
+msgid "Update available: {installed} → {published}"
+msgstr "Actualización disponible: {installed} → {published}"
+
+msgid "Up to date ({build})"
+msgstr "Actualizado ({build})"
+
+msgid "Could not check for updates"
+msgstr "No se pudo comprobar si hay actualizaciones"
+
+msgid "Checking update…"
+msgstr "Comprobando actualización…"
+
+msgid "Update available"
+msgstr "Hay actualización"
+
+msgid "Up to date"
+msgstr "Actualizado"
+
+msgid "Update unknown"
+msgstr "Actualización desconocida"
+
+msgid "World registry history"
+msgstr "Histórico del registro de objetos"
+
+msgid "Comparing previous run ({{ previous }}) with latest run ({{ latest }})."
+msgstr "Comparando la ejecución anterior ({{ previous }}) con la última ({{ latest }})."
+
+msgid "Latest run: {{ latest }}."
+msgstr "Última ejecución: {{ latest }}."
+
+msgid "Items added"
+msgstr "Objetos añadidos"
+
+msgid "Items removed"
+msgstr "Objetos eliminados"
+
+msgid "Items changed"
+msgstr "Objetos modificados"
+
+msgid "Scripts added"
+msgstr "Scripts añadidos"
+
+msgid "Scripts removed"
+msgstr "Scripts eliminados"
+
+msgid "Scripts changed"
+msgstr "Scripts modificados"
+
+msgid "Mods added"
+msgstr "Mods añadidos"
+
+msgid "Mods removed"
+msgstr "Mods eliminados"
+
+msgid "Added items"
+msgstr "Objetos añadidos"
+
+msgid "Changed items"
+msgstr "Objetos modificados"
+
+msgid "Added scripts"
+msgstr "Scripts añadidos"
+
+msgid "Removed scripts"
+msgstr "Scripts eliminados"
+
+msgid "Changed scripts"
+msgstr "Scripts modificados"
+
+msgid "Mods changed"
+msgstr "Mods modificados"
+
+msgid "No changes between the last two runs."
+msgstr "No hay cambios entre las dos últimas ejecuciones."
+
+msgid "Only one registry run found. A diff will be available after the next server start."
+msgstr "Solo hay una ejecución registrada. El diff estará disponible tras el próximo arranque del servidor."
+
+msgid "No world registry log found."
+msgstr "No se encontró el registro de objetos del mundo."

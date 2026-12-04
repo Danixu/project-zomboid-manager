@@ -119,6 +119,79 @@
     </div>
 
     <div class="mod-section">
+      <h2>{% trans "World registry history" %}</h2>
+      {% if mods.history.available %}
+        <p class="muted small">
+          {% if mods.history.previous %}
+            {% blocktrans with previous=mods.history.previous.time latest=mods.history.latest.time %}Comparing previous run ({{ previous }}) with latest run ({{ latest }}).{% endblocktrans %}
+          {% else %}
+            {% blocktrans with latest=mods.history.latest.time %}Latest run: {{ latest }}.{% endblocktrans %}
+          {% endif %}
+        </p>
+        {% if mods.history.diff %}
+          {% with diff=mods.history.diff %}
+            <div class="mod-history-summary">
+              <span class="badge ok">{% trans "Items added" %}: {{ diff.added_items|length }}</span>
+              <span class="badge danger">{% trans "Items removed" %}: {{ diff.removed_items|length }}</span>
+              <span class="badge warn">{% trans "Items changed" %}: {{ diff.changed_items|length }}</span>
+              <span class="badge ok">{% trans "Scripts added" %}: {{ diff.added_scripts|length }}</span>
+              <span class="badge danger">{% trans "Scripts removed" %}: {{ diff.removed_scripts|length }}</span>
+              <span class="badge warn">{% trans "Scripts changed" %}: {{ diff.changed_scripts|length }}</span>
+              <span class="badge ok">{% trans "Mods added" %}: {{ diff.added_mods|length }}</span>
+              <span class="badge danger">{% trans "Mods removed" %}: {{ diff.removed_mods|length }}</span>
+            </div>
+            {% if diff.added_items or diff.removed_items or diff.changed_items or diff.added_scripts or diff.removed_scripts or diff.changed_scripts or diff.added_mods or diff.removed_mods %}
+              {% if diff.added_items %}
+                <details class="mod-history-details"><summary>{% trans "Added items" %}</summary>
+                  <ul class="pz-issue-list">{% for name in diff.added_items|slice:":300" %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.removed_items %}
+                <details class="mod-history-details"><summary>{% trans "Removed items" %}</summary>
+                  <ul class="pz-issue-list">{% for name in diff.removed_items|slice:":300" %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.changed_items %}
+                <details class="mod-history-details"><summary>{% trans "Changed items" %}</summary>
+                  <ul class="pz-issue-list">{% for item in diff.changed_items|slice:":300" %}<li><code>{{ item.name }}</code> <span class="muted small">removed: {{ item.before.removed }} → {{ item.after.removed }} · obsolete: {{ item.before.obsolete }} → {{ item.after.obsolete }}</span></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.added_scripts %}
+                <details class="mod-history-details"><summary>{% trans "Added scripts" %}</summary>
+                  <ul class="pz-issue-list">{% for name in diff.added_scripts|slice:":300" %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.removed_scripts %}
+                <details class="mod-history-details"><summary>{% trans "Removed scripts" %}</summary>
+                  <ul class="pz-issue-list">{% for name in diff.removed_scripts|slice:":300" %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.changed_scripts %}
+                <details class="mod-history-details"><summary>{% trans "Changed scripts" %}</summary>
+                  <ul class="pz-issue-list">{% for item in diff.changed_scripts|slice:":300" %}<li><code>{{ item.name }}</code> <span class="muted small">version: {{ item.before.version|default:"—" }} → {{ item.after.version|default:"—" }}</span></li>{% endfor %}</ul>
+                </details>
+              {% endif %}
+              {% if diff.added_mods or diff.removed_mods %}
+                <details class="mod-history-details"><summary>{% trans "Mods changed" %}</summary>
+                  <ul class="pz-issue-list">
+                    {% for mod in diff.added_mods %}<li><span class="badge ok">{% trans "Added" %}</span> <code>{{ mod }}</code></li>{% endfor %}
+                    {% for mod in diff.removed_mods %}<li><span class="badge danger">{% trans "Removed" %}</span> <code>{{ mod }}</code></li>{% endfor %}
+                  </ul>
+                </details>
+              {% endif %}
+            {% else %}
+              <p class="muted small">{% trans "No changes between the last two runs." %}</p>
+            {% endif %}
+          {% endwith %}
+        {% else %}
+          <p class="muted small">{% trans "Only one registry run found. A diff will be available after the next server start." %}</p>
+        {% endif %}
+      {% else %}
+        <p class="muted small">{% trans "No world registry log found." %}</p>
+      {% endif %}
+    </div>
+
+    <div class="mod-section">
       <h2>{% trans "Diagnostics" %}</h2>
       <p class="muted small">
         {% if mods.log.available %}

@@ -167,7 +167,11 @@
         running: "{% trans 'Running'|escapejs %}",
         stopped: "{% trans 'Stopped'|escapejs %}",
         start: "{% trans 'Start'|escapejs %}",
-        stop: "{% trans 'Stop'|escapejs %}"
+        stop: "{% trans 'Stop'|escapejs %}",
+        updateChecking: "{% trans 'Checking update…'|escapejs %}",
+        updateAvailable: "{% trans 'Update available'|escapejs %}",
+        updateCurrent: "{% trans 'Up to date'|escapejs %}",
+        updateError: "{% trans 'Update unknown'|escapejs %}"
       };
       function el(id) { return document.getElementById(id); }
       async function refresh() {
@@ -182,6 +186,33 @@
           var btn = el('pz-toggle-btn');
           var vlabel = el('pz-version-label');
           if (vlabel) vlabel.textContent = d.pz_version;
+          var ubadge = el('pz-update-badge');
+          var ulabel = el('pz-update-label');
+          if (ubadge && ulabel) {
+            var update = d.update || null;
+            if (!update) {
+              ubadge.hidden = true;
+            } else {
+              ubadge.hidden = false;
+              if (update.checking) {
+                ubadge.className = 'badge warn';
+                ulabel.textContent = T.updateChecking;
+                ubadge.title = T.updateChecking;
+              } else if (update.ok && update.update_available) {
+                ubadge.className = 'badge warn';
+                ulabel.textContent = T.updateAvailable;
+                ubadge.title = (update.installed || '?') + ' → ' + (update.published || '?');
+              } else if (update.ok) {
+                ubadge.className = 'badge ok';
+                ulabel.textContent = T.updateCurrent;
+                ubadge.title = (update.published || update.installed || '');
+              } else {
+                ubadge.className = 'badge danger';
+                ulabel.textContent = T.updateError;
+                ubadge.title = update.error || T.updateError;
+              }
+            }
+          }
           var rbtn = el('pz-restart-btn');
           if (rbtn) rbtn.disabled = !d.pz_running;
           if (d.pz_stopping) {

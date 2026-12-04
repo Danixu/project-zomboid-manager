@@ -234,11 +234,15 @@ def pz_logs_feed(request):
 @permission_required('server.view_server_status', raise_exception=True)
 def pz_server_status(request):
     """Real-time server status for the header (JSON, GET, login-required)."""
+    from . import pz_updates
+
+    pz_updates.start_check_async()
     return JsonResponse({
         'pz_running': pz_server.is_running(),
         'pz_starting': pz_server.is_starting(),
         'pz_stopping': pz_server.is_stopping(),
         'pz_version': pz_server.get_pz_version(),
+        'update': pz_updates.cached_check(),
     })
 
 
@@ -1141,6 +1145,16 @@ def pz_status_options(request):
         if secret.search(option['key']):
             option['value'] = '••••••'
     return JsonResponse({'ok': True, 'options': options})
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_status_update(request):
+    """Return the cached Steam build status, warming it in the background."""
+    from . import pz_updates
+
+    pz_updates.start_check_async()
+    return JsonResponse(pz_updates.cached_check())
 
 
 @login_required

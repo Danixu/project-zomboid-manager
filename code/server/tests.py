@@ -3689,6 +3689,77 @@ class BackupsViewTests(TestCase):
 from . import pz_map, pz_mods  # noqa: E402
 
 
+class PzUpdateCheckTests(TestCase):
+    def setUp(self):
+        from . import pz_updates
+        pz_updates._CACHE.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.install = Path(self.tmp.name)
+        steamapps = self.install / 'steamapps'
+        steamapps.mkdir(parents=True)
+        (steamapps / 'appmanifest_380870.acf').write_text(
+            '"AppState"\n{\n\t"buildid"\t\t"12345"\n}\n',
+            encoding='utf-8',
+        )
+
+    def test_update_available(self):
+        from . import pz_updates
+        with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
+             mock.patch('server.pz_updates._published_build', return_value=('99999', '')), \
+             mock.patch('server.pz_config.load', return_value={'STEAMAPPBRANCH': 'public'}):
+            result = pz_updates.check()
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['installed'], '12345')
+        self.assertEqual(result['published'], '99999')
+        self.assertTrue(result['update_available'])
+
+    def test_parse_branch_build(self):
+        from . import pz_updates
+        output = '''
+        "branches"
+        {
+            "public"
+            {
+                "buildid" "111"
+                "timeupdated" "1"
+            }
+            "pre-release"
+            {
+                "buildid" "222"
+            }
+        }
+        "privatebranches" "1"
+        '''
+        self.assertEqual(pz_updates._parse_branch_build(output, 'public'), '111')
+        self.assertEqual(pz_updates._parse_branch_build(output, 'pre-release'), '222')
+
+    def test_header_status_includes_update(self):
+        user = get_user_model().objects.create_user(username='upd2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        self.client.force_login(user)
+        payload = {'ok': True, 'checking': False, 'branch': 'public',
+                   'installed': '1', 'published': '2',
+                   'update_available': True, 'error': ''}
+        with mock.patch('server.pz_updates.start_check_async'), \
+             mock.patch('server.pz_updates.cached_check', return_value=payload):
+            response = self.client.get(reverse('server:pz-server-status'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['update']['update_available'])
+
+    def test_endpoint(self):
+        user = get_user_model().objects.create_user(username='upd1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        self.client.force_login(user)
+        payload = {'ok': True, 'branch': 'public', 'installed': '1',
+                   'published': '2', 'update_available': True, 'error': ''}
+        with mock.patch('server.pz_updates.start_check_async'), \
+             mock.patch('server.pz_updates.cached_check', return_value=payload):
+            response = self.client.get(reverse('server:pz-status-update'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['update_available'])
+
+
 class SteamProfileTests(TestCase):
     def setUp(self):
         from . import pz_steam
@@ -3994,6 +4065,51 @@ class PzPlayerProfileTests(TestCase):
              mock.patch('server.pz_users.user_profile', return_value=None):
             response = self.client.get(reverse('server:pz-player', args=['nobody']))
         self.assertEqual(response.status_code, 404)
+
+
+class RegistryHistoryTests(TestCase):
+    def _write_log(self, directory):
+        (directory / 'WorldDictionaryLog.lua').write_text('''
+log = log or {};
+table.insert(log, {
+    -- Time: 2026/01/01 00:00:00
+    { type = "info", timeStamp = "2026/01/01 00:00:00", saveWorld = "servertest", worldVersion = 1 },
+    { type = "reg_item", fulltype = "Base.A", registeryID = 1, modID = "pz-vanilla", obsolete = false, removed = false, isLoaded = true }
+    { type = "reg_item", fulltype = "Base.B", registeryID = 2, modID = "pz-vanilla", obsolete = false, removed = false, isLoaded = true }
+    { type = "reg_script", name = "Base.S1", registeryID = 1, version = 1, isLoaded = true }
+});
+table.insert(log, {
+    -- Time: 2026/01/02 00:00:00
+    { type = "info", timeStamp = "2026/01/02 00:00:00", saveWorld = "servertest", worldVersion = 2 },
+    { type = "reg_item", fulltype = "Base.A", registeryID = 1, modID = "pz-vanilla", obsolete = false, removed = true, isLoaded = true }
+    { type = "reg_item", fulltype = "Base.C", registeryID = 3, modID = "MyMod", obsolete = false, removed = false, isLoaded = true }
+    { type = "reg_script", name = "Base.S1", registeryID = 1, version = 2, isLoaded = true }
+    { type = "reg_script", name = "Base.S2", registeryID = 2, version = 1, isLoaded = true }
+});
+''', encoding='utf-8')
+
+    def test_diff_between_last_two_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self._write_log(directory)
+            with mock.patch('server.pz_map.world_dir', return_value=directory):
+                history = pz_mods.registry_history('servertest')
+        self.assertTrue(history['available'])
+        self.assertEqual(history['latest']['item_count'], 2)
+        diff = history['diff']
+        self.assertEqual(diff['added_items'], ['Base.C'])
+        self.assertEqual(diff['removed_items'], ['Base.B'])
+        self.assertEqual([item['name'] for item in diff['changed_items']], ['Base.A'])
+        self.assertEqual(diff['added_scripts'], ['Base.S2'])
+        self.assertEqual([item['name'] for item in diff['changed_scripts']], ['Base.S1'])
+        self.assertEqual(diff['added_mods'], ['MyMod'])
+
+    def test_no_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch('server.pz_map.world_dir', return_value=Path(tmp)):
+                history = pz_mods.registry_history()
+        self.assertFalse(history['available'])
+        self.assertIsNone(history['diff'])
 
 
 class PzModsTests(TestCase):

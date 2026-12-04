@@ -72,6 +72,7 @@ A web manager for a **Project Zomboid dedicated server**. Start and stop the ser
 - Container metrics: CPU, RAM, disk and network.
 - PZ metrics over RCON: players, zombies, FPS, memory, network and cells.
 - Optional Prometheus/JVM metrics.
+- Server update check: compares the installed Steam build with the published build for the selected branch (`public` or `pre-release`) and shows **Up to date / Update available** next to the header status and version. SteamCMD results are cached for 6 hours.
 - Spanish and English UI, light/dark theme, user profile and avatar.
 
 ---

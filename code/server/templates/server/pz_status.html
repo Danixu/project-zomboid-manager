@@ -12,6 +12,7 @@
     data-history-url="{% url 'server:pz-status-history' %}"
     data-options-url="{% url 'server:pz-status-options' %}"
     data-compare-url="{% url 'server:pz-status-compare' %}"
+    data-update-url="{% url 'server:pz-status-update' %}"
     data-check-mods-url="{% url 'server:pz-status-check-mods' %}"
     data-i18n-offline="{% trans 'Server stopped.' %}"
     data-i18n-starting="{% trans 'Server starting…' %}"
@@ -36,6 +37,10 @@
     data-i18n-compare-empty-ini="{% trans 'The saved server INI is empty or does not exist.' %}"
     data-i18n-compare-loading="{% trans 'Loading…' %}"
     data-i18n-compare-error="{% trans 'Could not compare the configuration.' %}"
+    data-i18n-update-checking="{% trans 'Checking for updates…' %}"
+    data-i18n-update-available="{% trans 'Update available: {installed} → {published}' %}"
+    data-i18n-update-current="{% trans 'Up to date ({build})' %}"
+    data-i18n-update-error="{% trans 'Could not check for updates' %}"
     data-i18n-15min="{% trans '15 min' %}"
     data-i18n-1hour="{% trans '1 hour' %}"
     data-i18n-6hours="{% trans '6 hours' %}"
@@ -140,11 +145,13 @@
           <button type="button" class="btn btn-ghost btn-sm" id="pz-check-mods">{% trans "Check mod updates" %}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="pz-show-options">{% trans "Active options" %}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="pz-compare-options">{% trans "Compare with INI" %}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="pz-check-update">{% trans "Check server update" %}</button>
         </div>
       </div>
       <div class="pz-runtime-grid">
         <div><span class="pz-runtime-label">{% trans "Version" %}</span><span class="pz-runtime-val">{{ pz_version }}</span></div>
         <div><span class="pz-runtime-label">{% trans "World generation" %}</span><span class="pz-runtime-val" id="pz-worldgen">—</span></div>
+        <div><span class="pz-runtime-label">{% trans "Server update" %}</span><span class="pz-runtime-val" id="pz-update">—</span></div>
         <div><span class="pz-runtime-label">{% trans "Sampling" %}</span><span class="pz-runtime-val" id="pz-sampling">—</span></div>
       </div>
       <p class="muted small" id="pz-runtime-note"></p>

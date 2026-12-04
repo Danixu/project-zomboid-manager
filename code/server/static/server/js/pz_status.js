@@ -332,6 +332,40 @@
     });
   }
 
+  function checkUpdate() {
+    var root = el('pz-status');
+    var button = el('pz-check-update');
+    var output = el('pz-update');
+    if (!root || !output) return;
+    output.classList.remove('is-warn');
+    output.textContent = T.updateChecking;
+    if (button) button.disabled = true;
+    fetchJSON(root.dataset.updateUrl).then(function (payload) {
+      if (payload.checking) {
+        output.textContent = T.updateChecking;
+        window.setTimeout(checkUpdate, 3000);
+        return;
+      }
+      if (!payload.ok) {
+        output.textContent = T.updateError;
+        return;
+      }
+      if (payload.update_available) {
+        output.textContent = T.updateAvailable
+          .replace('{installed}', payload.installed || '—')
+          .replace('{published}', payload.published || '—');
+        output.classList.add('is-warn');
+      } else {
+        output.textContent = T.updateCurrent
+          .replace('{build}', payload.published || payload.installed || '—');
+      }
+    }).catch(function () {
+      output.textContent = T.updateError;
+    }).finally(function () {
+      if (button) button.disabled = false;
+    });
+  }
+
   function checkMods() {
     var root = el('pz-status');
     var button = el('pz-check-mods');
@@ -369,6 +403,8 @@
     if (optionsBtn) optionsBtn.addEventListener('click', openOptions);
     var compareBtn = el('pz-compare-options');
     if (compareBtn) compareBtn.addEventListener('click', openCompare);
+    var updateBtn = el('pz-check-update');
+    if (updateBtn) updateBtn.addEventListener('click', checkUpdate);
     var checkBtn = el('pz-check-mods');
     if (checkBtn) checkBtn.addEventListener('click', checkMods);
     var search = el('pz-options-search');
@@ -380,6 +416,7 @@
     }
 
     setText('pz-history-foot', '…');
+    checkUpdate();
     refreshCurrent();
     refreshHistory();
     window.setInterval(refreshCurrent, CURRENT_POLL_MS);

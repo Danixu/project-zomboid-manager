@@ -145,6 +145,168 @@ def world_items(servername: str | None = None) -> dict:
     }
 
 
+def _lua_fields(line: str) -> dict:
+    fields = {}
+    pattern = re.compile(
+        r'([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|(true|false)|(-?\d+))'
+    )
+    for match in pattern.finditer(line or ''):
+        key = match.group(1)
+        if match.group(2) is not None:
+            fields[key] = match.group(2)
+        elif match.group(3) is not None:
+            fields[key] = match.group(3) == 'true'
+        else:
+            fields[key] = int(match.group(4))
+    return fields
+
+
+def _registry_runs(path: Path) -> list[dict]:
+    runs: list[dict] = []
+    current: dict | None = None
+    try:
+        lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return runs
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('table.insert(log'):
+            current = {
+                'time': '',
+                'world_version': '',
+                'save_world': '',
+                'items': {},
+                'scripts': {},
+            }
+            continue
+        if current is None:
+            continue
+        if stripped.startswith('});'):
+            runs.append(current)
+            current = None
+            continue
+        if stripped.startswith('-- Time:'):
+            current['time'] = stripped.split(':', 1)[1].strip()
+            continue
+        if 'type = "reg_item"' in stripped:
+            fields = _lua_fields(stripped)
+            fulltype = str(fields.get('fulltype') or '')
+            if not fulltype:
+                continue
+            current['items'][fulltype] = {
+                'fulltype': fulltype,
+                'mod_id': str(fields.get('modID') or ''),
+                'registry_id': fields.get('registeryID', fields.get('registryID', 0)),
+                'exists_vanilla': bool(fields.get('existsVanilla')),
+                'is_modded': bool(fields.get('isModded')),
+                'obsolete': bool(fields.get('obsolete')),
+                'removed': bool(fields.get('removed')),
+                'loaded': bool(fields.get('isLoaded')),
+            }
+            continue
+        if 'type = "reg_script"' in stripped:
+            fields = _lua_fields(stripped)
+            name = str(fields.get('name') or '')
+            if not name:
+                continue
+            current['scripts'][name] = {
+                'name': name,
+                'registry_id': fields.get('registeryID', fields.get('registryID', 0)),
+                'version': fields.get('version'),
+                'loaded': bool(fields.get('isLoaded')),
+            }
+            continue
+        fields = _lua_fields(stripped)
+        if 'timeStamp' in fields:
+            current['time'] = str(fields['timeStamp'])
+        if 'worldVersion' in fields:
+            current['world_version'] = fields['worldVersion']
+        if 'saveWorld' in fields:
+            current['save_world'] = fields['saveWorld']
+    if current is not None:
+        runs.append(current)
+    return runs
+
+
+def _item_state(item: dict) -> tuple:
+    return (
+        item.get('mod_id'), item.get('obsolete'), item.get('removed'),
+        item.get('loaded'),
+    )
+
+
+def _script_state(script: dict) -> tuple:
+    return (script.get('version'), script.get('loaded'))
+
+
+def _diff_registry(previous: dict, latest: dict) -> dict:
+    old_items, new_items = previous['items'], latest['items']
+    old_scripts, new_scripts = previous['scripts'], latest['scripts']
+
+    changed_items = []
+    for name in sorted(set(old_items) & set(new_items)):
+        before, after = old_items[name], new_items[name]
+        if _item_state(before) != _item_state(after):
+            changed_items.append({
+                'name': name,
+                'before': before,
+                'after': after,
+            })
+
+    changed_scripts = []
+    for name in sorted(set(old_scripts) & set(new_scripts)):
+        before, after = old_scripts[name], new_scripts[name]
+        if _script_state(before) != _script_state(after):
+            changed_scripts.append({
+                'name': name,
+                'before': before,
+                'after': after,
+            })
+
+    old_mods = {item['mod_id'] for item in old_items.values() if item['mod_id']}
+    new_mods = {item['mod_id'] for item in new_items.values() if item['mod_id']}
+
+    return {
+        'added_items': sorted(set(new_items) - set(old_items)),
+        'removed_items': sorted(set(old_items) - set(new_items)),
+        'changed_items': changed_items,
+        'added_scripts': sorted(set(new_scripts) - set(old_scripts)),
+        'removed_scripts': sorted(set(old_scripts) - set(new_scripts)),
+        'changed_scripts': changed_scripts,
+        'added_mods': sorted(new_mods - old_mods),
+        'removed_mods': sorted(old_mods - new_mods),
+    }
+
+
+def registry_history(servername: str | None = None) -> dict:
+    """Parse ``WorldDictionaryLog.lua`` and diff the last two runs."""
+    path = pz_map.world_dir(servername) / 'WorldDictionaryLog.lua'
+    if not path.is_file():
+        return {
+            'available': False, 'path': str(path), 'runs': [],
+            'latest': None, 'previous': None, 'diff': None,
+        }
+    runs = _registry_runs(path)
+    if not runs:
+        return {
+            'available': False, 'path': str(path), 'runs': [],
+            'latest': None, 'previous': None, 'diff': None,
+        }
+    for run in runs:
+        run['item_count'] = len(run['items'])
+        run['script_count'] = len(run['scripts'])
+    latest = runs[-1]
+    previous = runs[-2] if len(runs) > 1 else None
+    return {
+        'available': True,
+        'path': str(path),
+        'runs': runs[-10:],
+        'latest': latest,
+        'previous': previous,
+        'diff': _diff_registry(previous, latest) if previous else None,
+    }
+
+
 def log_health() -> dict:
     """Recent errors/warnings and Workshop update hints from the debug log."""
     path = pz_logs.latest_file('debug')
@@ -224,6 +386,7 @@ def health(servername: str | None = None) -> dict:
         mid for mid in installed_mods if mid not in mod_ids
     ]
     log = log_health()
+    history = registry_history(servername)
 
     return {
         'servername': pz_map.server_name(servername),
@@ -238,6 +401,7 @@ def health(servername: str | None = None) -> dict:
         'unconfigured_mods': unconfigured_mods,
         'items': items,
         'log': log,
+        'history': history,
         'totals': {
             'configured_workshop': len(workshop_ids),
             'configured_mods': len(mod_ids),

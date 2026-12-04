@@ -1287,3 +1287,7 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pzu-steam-meta { font-size: .7rem; color: var(--text-muted); }
 .pzu-steam-badges { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
 .pzu-steam-badges .badge { font-size: .65rem; }
+.pz-runtime-val.is-warn { color: var(--warn); }
+.mod-history-summary { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .6rem; }
+.mod-history-details { margin: .35rem 0; }
+.mod-history-details > summary { cursor: pointer; font-weight: 600; font-size: .84rem; }
