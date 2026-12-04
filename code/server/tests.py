@@ -1579,11 +1579,15 @@ class ListBansTests(TestCase):
         CREATE TABLE bannedid(steamid TEXT NOT NULL,reason TEXT);
         CREATE TABLE bannedip(ip TEXT NOT NULL,username TEXT,reason TEXT);
         CREATE TABLE allowedsteamid(steamid TEXT NOT NULL);
-        INSERT INTO role VALUES(1,'banned','',0,0,0,1,1000),(2,'user','',0,0,0,1,2000);
+        CREATE TABLE capabilities(name TEXT NOT NULL, role INTEGER);
+        CREATE TABLE defaultRoles(name TEXT NOT NULL, role INTEGER);
+        INSERT INTO role VALUES(1,'banned','',0.5,0.5,0.5,1,1000),(2,'user','',0.9,0.9,0.9,1,2000);
         INSERT INTO whitelist(id,world,username,role,steamid) VALUES(1,'w','alice',1,'76561198000000001'),(2,'w','carol',2,'76561198000000002');
         INSERT INTO bannedid VALUES('76561198000000000','cheating');
         INSERT INTO bannedip VALUES('1.2.3.4','eve','spam');
         INSERT INTO allowedsteamid VALUES('76561198000000002'),('76561198000000003');
+        INSERT INTO capabilities VALUES('LoginOnServer',2),('SeeWorldMap',2);
+        INSERT INTO defaultRoles VALUES('defaultForBanned',1),('defaultForNewUser',2);
         """)
         c.commit(); c.close(); return db
 
@@ -1608,6 +1612,29 @@ class ListBansTests(TestCase):
             [
                 {'steamid': '76561198000000002', 'username': 'carol'},
                 {'steamid': '76561198000000003', 'username': ''},
+            ],
+        )
+
+    def test_role_matrix_includes_colors_capabilities_and_defaults(self):
+        from pathlib import Path
+        db = self._mk_db()
+        with mock.patch('server.pz_users.pz_db_path', return_value=Path(db)):
+            matrix = pz_users.role_matrix()
+        self.assertEqual([r['name'] for r in matrix['roles']], ['banned', 'user'])
+        self.assertEqual(matrix['roles'][0]['color'], '#808080')
+        self.assertEqual(
+            matrix['capabilities'],
+            [
+                {'name': 'LoginOnServer', 'roles': [2]},
+                {'name': 'SeeWorldMap', 'roles': [2]},
+            ],
+        )
+        self.assertEqual(matrix['roles'][1]['capability_count'], 2)
+        self.assertEqual(
+            matrix['defaults'],
+            [
+                {'name': 'defaultForBanned', 'role': 1, 'role_name': 'banned', 'color': '#808080'},
+                {'name': 'defaultForNewUser', 'role': 2, 'role_name': 'user', 'color': '#e6e6e6'},
             ],
         )
 
@@ -1653,6 +1680,9 @@ class PzUsersViewTests(TestCase):
         self.assertContains(res, 'id="pzu-add-steamid"')
         self.assertContains(res, 'id="pzu-ban-steamid"')
         self.assertContains(res, 'id="pzu-ban-ip"')
+        self.assertContains(res, 'id="pzu-roles"')
+        self.assertContains(res, 'pzu-role-matrix')
+        self.assertContains(res, 'pzu-default-roles')
         self.assertContains(res, 'id="pzu-dialog"')
         self.assertContains(res, 'pzu-dialog-fields')
         self.assertContains(res, 'pzu-dialog-confirm')
@@ -1672,7 +1702,8 @@ class PzUsersViewTests(TestCase):
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.pz_users.list_roles', return_value=[]), \
              mock.patch('server.pz_users.list_bans', return_value={'entries': []}), \
-             mock.patch('server.pz_users.list_allowed_steamids', return_value=[{'steamid': '76561198000000000', 'username': 'alice'}]):
+             mock.patch('server.pz_users.list_allowed_steamids', return_value=[{'steamid': '76561198000000000', 'username': 'alice'}]), \
+             mock.patch('server.pz_users.role_matrix', return_value={'roles': [], 'capabilities': [], 'defaults': []}):
             d = self.client.get(reverse('server:pz-users-data')).json()
         self.assertEqual(d['allowed_steamids'], [{'steamid': '76561198000000000', 'username': 'alice'}])
 

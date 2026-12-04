@@ -2838,3 +2838,21 @@ msgstr "Banea este SteamID64 en el servidor."
 
 msgid "Ban this IP address on the server."
 msgstr "Banea esta dirección IP en el servidor."
+
+msgid "Roles and capabilities"
+msgstr "Roles y capacidades"
+
+msgid "Read-only data from the PZ database. Roles and capabilities are edited from the game; the manager never writes them."
+msgstr "Datos de solo lectura de la base de datos de PZ. Los roles y capacidades se editan desde el juego; el gestor nunca los modifica."
+
+msgid "Capability"
+msgstr "Capacidad"
+
+msgid "Default roles"
+msgstr "Roles por defecto"
+
+msgid "No roles or capabilities available."
+msgstr "No hay roles ni capacidades disponibles."
+
+msgid "Start the server to load the role matrix."
+msgstr "Arranca el servidor para cargar la matriz de roles."

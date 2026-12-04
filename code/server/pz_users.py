@@ -173,18 +173,109 @@ def _role_map(conn: sqlite3.Connection) -> dict[int, str]:
         return {}
 
 
+def _color_hex(red, green, blue) -> str:
+    values = []
+    for value in (red, green, blue):
+        try:
+            number = round(float(value) * 255)
+        except (TypeError, ValueError):
+            number = 0
+        values.append(max(0, min(255, number)))
+    return '#%02x%02x%02x' % tuple(values)
+
+
 def list_roles(servername: str | None = None) -> list[dict]:
-    """Roles (id, name, description, readonly, position)."""
+    """Roles (id, name, description, color, readonly, position)."""
     conn = _readonly_conn(pz_db_path(servername))
     try:
         rows = conn.execute(
-            'SELECT id, name, description, readonly, position FROM role ORDER BY position'
+            'SELECT id, name, description, colorR, colorG, colorB, readonly, position '
+            'FROM role ORDER BY position'
         ).fetchall()
     except sqlite3.Error as exc:
         raise PzDbError(f'cannot read roles: {exc}') from exc
     finally:
         conn.close()
-    return [dict(r) for r in rows]
+    return [
+        {
+            'id': r['id'],
+            'name': r['name'],
+            'description': r['description'] or '',
+            'color': _color_hex(r['colorR'], r['colorG'], r['colorB']),
+            'readonly': bool(r['readonly']),
+            'position': r['position'],
+        }
+        for r in rows
+    ]
+
+
+def role_matrix(servername: str | None = None) -> dict:
+    """Read-only roles, default roles and role/capability matrix."""
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        role_rows = conn.execute(
+            'SELECT id, name, description, colorR, colorG, colorB, readonly, position '
+            'FROM role ORDER BY position'
+        ).fetchall()
+        try:
+            cap_rows = conn.execute(
+                'SELECT name, role FROM capabilities'
+            ).fetchall()
+        except sqlite3.Error:
+            cap_rows = []
+        try:
+            default_rows = conn.execute(
+                'SELECT name, role FROM defaultRoles ORDER BY name'
+            ).fetchall()
+        except sqlite3.Error:
+            default_rows = []
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read role matrix: {exc}') from exc
+    finally:
+        conn.close()
+
+    roles = [
+        {
+            'id': r['id'],
+            'name': r['name'],
+            'description': r['description'] or '',
+            'color': _color_hex(r['colorR'], r['colorG'], r['colorB']),
+            'readonly': bool(r['readonly']),
+            'position': r['position'],
+        }
+        for r in role_rows
+    ]
+    role_by_id = {r['id']: r for r in roles}
+    caps: dict[str, set[int]] = {}
+    for row in cap_rows:
+        role_id = row['role']
+        if role_id not in role_by_id:
+            continue
+        caps.setdefault(row['name'], set()).add(role_id)
+    capabilities = [
+        {'name': name, 'roles': sorted(role_ids)}
+        for name, role_ids in sorted(caps.items(), key=lambda item: item[0].lower())
+    ]
+    for role in roles:
+        role['capability_count'] = sum(
+            1 for cap in capabilities if role['id'] in cap['roles']
+        )
+    defaults = []
+    for row in default_rows:
+        role = role_by_id.get(row['role'])
+        if role is None:
+            continue
+        defaults.append({
+            'name': row['name'],
+            'role': role['id'],
+            'role_name': role['name'],
+            'color': role['color'],
+        })
+    return {
+        'roles': roles,
+        'capabilities': capabilities,
+        'defaults': defaults,
+    }
 
 
 def list_allowed_steamids(servername: str | None = None) -> list[dict]:

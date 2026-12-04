@@ -77,7 +77,11 @@
     data-i18n-ip-placeholder="{% trans 'IP address' %}"
     data-i18n-unban-title="{% trans 'Unban' %}"
     data-i18n-unban-message="{% trans 'Remove this ban?' %}"
-    data-i18n-actions="{% trans 'Actions' %}">
+    data-i18n-actions="{% trans 'Actions' %}"
+    data-i18n-capability="{% trans 'Capability' %}"
+    data-i18n-default-roles="{% trans 'Default roles' %}"
+    data-i18n-no-roles="{% trans 'No roles or capabilities available.' %}"
+    data-i18n-role-data-unavailable="{% trans 'Start the server to load the role matrix.' %}">
 
     <header class="card-head pzu-head">
       <div>
@@ -150,6 +154,22 @@
       </div>
       <div id="pzu-allowed" class="muted small">…</div>
     </section>
+
+    {# read-only role/capability matrix #}
+    <details class="pzu-roles" id="pzu-roles">
+      <summary>
+        <span>{% trans "Roles and capabilities" %}</span>
+        <span class="badge" id="pzu-roles-count">—</span>
+      </summary>
+      <p class="muted small">{% trans "Read-only data from the PZ database. Roles and capabilities are edited from the game; the manager never writes them." %}</p>
+      <div class="pzu-default-roles" id="pzu-default-roles"></div>
+      <div class="table-wrap pzu-role-matrix-wrap">
+        <table class="table pzu-role-matrix">
+          <thead id="pzu-role-matrix-head"></thead>
+          <tbody id="pzu-role-matrix-body"><tr><td class="muted">…</td></tr></tbody>
+        </table>
+      </div>
+    </details>
   </div>
 
   <dialog id="pzu-dialog" class="modal pzu-dialog">

@@ -936,6 +936,27 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .pzu-section-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .pzu-allowed-table { width: 100%; margin-top: .4rem; }
 .pzu-allowed-table td, .pzu-allowed-table th { white-space: normal; word-break: break-word; }
+.pzu-role-wrap { display: inline-flex; align-items: center; gap: .35rem; }
+.pzu-role-dot { width: .55rem; height: .55rem; border-radius: 50%; flex: 0 0 auto; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.18) inset; }
+.pzu-roles { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.pzu-roles > summary { display: flex; align-items: center; gap: .4rem; cursor: pointer; font-weight: 700; list-style: none; }
+.pzu-roles > summary::-webkit-details-marker { display: none; }
+.pzu-roles > summary::before { content: '▸'; color: var(--text-muted); font-size: .7rem; }
+.pzu-roles[open] > summary::before { content: '▾'; }
+.pzu-default-roles { margin: .55rem 0 .25rem; }
+.pzu-default-roles-title { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); font-weight: 700; margin-bottom: .3rem; }
+.pzu-default-role-list { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pzu-default-role { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .45rem; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); font-size: .7rem; }
+.pzu-role-matrix-wrap { max-height: 30rem; overflow: auto; margin-top: .55rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.pzu-role-matrix { margin: 0; font-size: .78rem; }
+.pzu-role-matrix th, .pzu-role-matrix td { padding: .35rem .45rem; }
+.pzu-role-matrix thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); border-bottom: 2px solid var(--border-strong); }
+.pzu-role-matrix th:first-child, .pzu-role-matrix td:first-child { position: sticky; left: 0; z-index: 2; background: var(--panel); }
+.pzu-role-matrix thead th:first-child { z-index: 3; }
+.pzu-role-head { white-space: nowrap; }
+.pzu-role-head .pzu-role-dot { margin-right: .3rem; }
+.pzu-cap-cell { text-align: center; font-weight: 700; width: 5rem; }
+.pzu-cap-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .72rem; overflow-wrap: anywhere; }
 .btn-ico { display: inline-flex; width: 1rem; height: 1rem; flex: 0 0 1rem; }
 .btn-ico svg { width: 1rem; height: 1rem; display: block; }
 

@@ -14,6 +14,9 @@
   var metaEl = document.getElementById('pzu-meta');
   var bansEl = document.getElementById('pzu-bans');
   var allowedEl = document.getElementById('pzu-allowed');
+  var rolesHead = document.getElementById('pzu-role-matrix-head');
+  var rolesBody = document.getElementById('pzu-role-matrix-body');
+  var defaultsEl = document.getElementById('pzu-default-roles');
   var addBtn = document.getElementById('pzu-add');
   var addSteamBtn = document.getElementById('pzu-add-steamid');
   var banSteamBtn = document.getElementById('pzu-ban-steamid');
@@ -31,6 +34,7 @@
   var dialogAction = null;
   var locked = true;
   var roles = [];          // [{name,...}]
+  var roleColors = {};     // lower(name) -> hex color
   var accessLevels = [];   // names
   var bannedNames = [];    // usernames banned (role=banned or in bannedip)
   var bannedSteam = [];    // banned SteamIDs
@@ -69,7 +73,10 @@
     banSteamidTitle: ds.i18nBanSteamidTitle || 'Ban by SteamID', banSteamidMessage: ds.i18nBanSteamidMessage || 'Ban this SteamID64 on the server.',
     banIpTitle: ds.i18nBanIpTitle || 'Ban by IP', banIpMessage: ds.i18nBanIpMessage || 'Ban this IP address on the server.',
     ipPlaceholder: ds.i18nIpPlaceholder || 'IP address', unbanTitle: ds.i18nUnbanTitle || 'Unban',
-    unbanMessage: ds.i18nUnbanMessage || 'Remove this ban?', actions: ds.i18nActions || 'Actions'
+    unbanMessage: ds.i18nUnbanMessage || 'Remove this ban?', actions: ds.i18nActions || 'Actions',
+    capability: ds.i18nCapability || 'Capability', defaultRoles: ds.i18nDefaultRoles || 'Default roles',
+    noRoles: ds.i18nNoRoles || 'No roles or capabilities available.',
+    roleDataUnavailable: ds.i18nRoleDataUnavailable || 'Start the server to load the role matrix.'
   };
 
   function csrfToken() {
@@ -246,7 +253,14 @@
       sel.addEventListener('change', function () {
         doAction('setaccesslevel', { username: u.username, role: sel.value });
       });
-      combo.appendChild(sel); roleTd.appendChild(combo); tr.appendChild(roleTd);
+      combo.appendChild(sel);
+      var roleWrap = document.createElement('span'); roleWrap.className = 'pzu-role-wrap';
+      var roleColor = roleColors[(u.role_name || '').toLowerCase()] || '';
+      if (roleColor) {
+        var roleDot = document.createElement('span'); roleDot.className = 'pzu-role-dot';
+        roleDot.style.background = roleColor; roleWrap.appendChild(roleDot);
+      }
+      roleWrap.appendChild(combo); roleTd.appendChild(roleWrap); tr.appendChild(roleTd);
 
       tr.appendChild(cell(u.steamid));
       tr.appendChild(cell(u.lastConnection));
@@ -462,6 +476,71 @@
     table.appendChild(tbody); allowedEl.appendChild(table);
   }
 
+  function dot(color, cls) {
+    var span = document.createElement('span');
+    span.className = cls || 'pzu-role-dot';
+    if (color) span.style.background = color;
+    return span;
+  }
+
+  function renderRoleMatrix(data) {
+    if (!rolesHead || !rolesBody || !defaultsEl) return;
+    clear(rolesHead); clear(rolesBody); clear(defaultsEl);
+    if (!data || !data.roles || !data.roles.length) {
+      var tr = document.createElement('tr');
+      var td = document.createElement('td'); td.className = 'muted'; td.textContent = T.roleDataUnavailable;
+      tr.appendChild(td); rolesBody.appendChild(tr);
+      setText('pzu-roles-count', 0);
+      return;
+    }
+    var caps = data.capabilities || [];
+    setText('pzu-roles-count', caps.length);
+    if (data.defaults && data.defaults.length) {
+      var title = document.createElement('div'); title.className = 'pzu-default-roles-title'; title.textContent = T.defaultRoles;
+      var list = document.createElement('div'); list.className = 'pzu-default-role-list';
+      data.defaults.forEach(function (d) {
+        var chip = document.createElement('span'); chip.className = 'pzu-default-role';
+        chip.appendChild(dot(d.color));
+        chip.appendChild(document.createTextNode(d.name + ' → ' + d.role_name));
+        list.appendChild(chip);
+      });
+      defaultsEl.appendChild(title); defaultsEl.appendChild(list);
+    }
+    var htr = document.createElement('tr');
+    var capTh = document.createElement('th'); capTh.textContent = T.capability; htr.appendChild(capTh);
+    data.roles.forEach(function (role) {
+      var th = document.createElement('th'); th.className = 'pzu-role-head';
+      th.style.borderBottomColor = role.color || '';
+      th.appendChild(dot(role.color));
+      th.appendChild(document.createTextNode(role.name));
+      htr.appendChild(th);
+    });
+    rolesHead.appendChild(htr);
+    if (!caps.length) {
+      var empty = document.createElement('tr');
+      var emptyTd = document.createElement('td'); emptyTd.className = 'muted'; emptyTd.colSpan = data.roles.length + 1;
+      emptyTd.textContent = T.noRoles; empty.appendChild(emptyTd); rolesBody.appendChild(empty);
+      return;
+    }
+    caps.forEach(function (cap) {
+      var tr = document.createElement('tr');
+      var nameTd = document.createElement('td'); nameTd.textContent = cap.name; nameTd.className = 'pzu-cap-name';
+      tr.appendChild(nameTd);
+      data.roles.forEach(function (role) {
+        var td = document.createElement('td'); td.className = 'pzu-cap-cell';
+        if ((cap.roles || []).indexOf(role.id) !== -1) {
+          td.textContent = '✓';
+          if (role.color) td.style.color = role.color;
+          td.title = role.name;
+        } else {
+          td.textContent = '·'; td.className += ' muted';
+        }
+        tr.appendChild(td);
+      });
+      rolesBody.appendChild(tr);
+    });
+  }
+
   // ---------- actions ----------
   function doAction(action, fields) {
     if (locked) return;
@@ -491,9 +570,12 @@
       .then(function (d) {
         renderLock(d.lock || {}, d.transport);
         roles = d.roles || []; accessLevels = d.access_levels || [];
+        roleColors = {};
+        roles.forEach(function (role) { if (role && role.name) roleColors[role.name.toLowerCase()] = role.color || ''; });
         setMsg('pzu-error', d.error || '', 'error');
         renderBans(d.bans);     // compute banned sets first
         renderAllowed(d.allowed_steamids || []);
+        renderRoleMatrix(d.role_matrix);
         renderUsers(d.users || []);
       })
       .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });

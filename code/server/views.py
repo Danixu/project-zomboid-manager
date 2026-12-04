@@ -875,7 +875,7 @@ def pz_users_data(request):
     servername = lock['active'] or lock['selected']
     data = {
         'lock': lock, 'users': [], 'roles': [], 'bans': None,
-        'allowed_steamids': [],
+        'allowed_steamids': [], 'role_matrix': None,
         'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None,
         'transport': pz_users.available_transport(servername),
     }
@@ -886,6 +886,7 @@ def pz_users_data(request):
         data['roles'] = pz_users.list_roles(servername=servername)
         data['bans'] = pz_users.list_bans(servername=servername)
         data['allowed_steamids'] = pz_users.list_allowed_steamids(servername=servername)
+        data['role_matrix'] = pz_users.role_matrix(servername=servername)
     except pz_users.PzDbError as exc:
         data['error'] = str(exc)
     return JsonResponse(data)
