@@ -1274,3 +1274,4 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .adv-rich-surface:focus { box-shadow: inset 0 0 0 1px var(--accent); }
 .adv-rich-surface:empty::before { content: attr(data-placeholder); color: var(--text-muted); pointer-events: none; }
 .adv-rich-source[hidden] { display: none; }
+.adv-rich-surface { color: #0080ff; }

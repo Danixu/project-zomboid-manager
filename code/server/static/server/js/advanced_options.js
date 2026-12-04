@@ -44,11 +44,15 @@
     var wrap = document.createElement('div');
     var parent = wrap;
     var text = String(value || '').replace(/\\n/g, '<LINE>').replace(/\n/g, '<LINE>');
-    var parts = text.split(/(<LINE>|<RGB:\s*[^>]+>)/gi);
+    var parts = text.split(/(<LINE>|<SPACE>|<RGB:\s*[^>]+>)/gi);
     parts.forEach(function (part) {
       if (!part) return;
       if (/^<LINE>$/i.test(part)) {
         parent.appendChild(document.createElement('br'));
+        return;
+      }
+      if (/^<SPACE>$/i.test(part)) {
+        parent.appendChild(document.createTextNode(' '));
         return;
       }
       var rgb = part.match(/^<RGB:\s*([^>]+)>$/i);
@@ -94,14 +98,26 @@
     return null;
   }
 
+  // Default Project Zomboid system/server chat colour (0,128,255).
+  var SYSTEM_COLOR = '0,0.502,1';
+
   function serializePz(surface) {
     var out = '';
     var current = null;
 
+    function protectTrailingSpaces() {
+      var match = out.match(/ +$/);
+      if (!match) return;
+      out = out.slice(0, -match[0].length) + '<SPACE>'.repeat(match[0].length);
+    }
+
     function emitColor(color) {
       if (color === current) return;
+      // PZ trims whitespace immediately before a rich-text tag. Encode those
+      // spaces explicitly as <SPACE> so "Hello <RGB:...>World" keeps its gap.
+      protectTrailingSpaces();
       if (color) out += '<RGB:' + cssToPz(color) + '>';
-      else if (current) out += '<RGB:1,1,1>';
+      else if (current) out += '<RGB:' + SYSTEM_COLOR + '>';
       current = color;
     }
 
@@ -110,6 +126,14 @@
         var text = node.nodeValue.replace(/\u00a0/g, ' ');
         if (!text) return;
         emitColor(inherited);
+        // PZ also trims spaces immediately after a rich-text tag. Encode
+        // leading spaces as <SPACE> so "…<RGB> now" keeps the gap too.
+        if (/<RGB:[^>]+>$/.test(out)) {
+          var leading = text.match(/^ +/);
+          if (leading) {
+            text = '<SPACE>'.repeat(leading[0].length) + text.slice(leading[0].length);
+          }
+        }
         out += text.replace(/\n/g, '<LINE>');
         return;
       }
@@ -131,7 +155,7 @@
       walk(node, null);
     });
     out = out.replace(/^(?:<LINE>)+/, '').replace(/(?:<LINE>)+$/, '');
-    out = out.replace(/<RGB:1,1,1>$/, '');
+    out = out.replace(new RegExp('<RGB:' + SYSTEM_COLOR.replace(/\./g, '\\.') + '>$'), '');
     return out;
   }
 
