@@ -1276,3 +1276,6 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .adv-rich-source[hidden] { display: none; }
 .adv-rich-surface { color: #0080ff; }
 .pz-marker.is-offline { opacity: .5; filter: grayscale(.7); }
+.pz-map-viewport { cursor: grab; }
+.pz-map-viewport.is-dragging { cursor: grabbing; user-select: none; }
+.pz-map-viewport.is-dragging img { pointer-events: none; }

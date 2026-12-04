@@ -25,7 +25,7 @@ from PIL import Image
 
 from . import pz_config, pz_server, pz_users
 
-CELL_SIZE = 256.0  # Build 42: IsoCell.CELL_SIZE_IN_SQUARES
+CELL_SIZE = 300.0  # worldmap.xml/image cell grid (PZ CellGrid300)
 PREVIEW_MAX_WIDTH = 2200
 MAX_VEHICLES = 3000
 DEFAULT_MAP = 'Muldraugh, KY'

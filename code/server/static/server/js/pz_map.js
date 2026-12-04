@@ -274,6 +274,48 @@
     setZoom(1);
     if (viewport) { viewport.scrollLeft = 0; viewport.scrollTop = 0; }
   });
+  if (viewport) {
+    viewport.addEventListener('wheel', function (event) {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      var rect = viewport.getBoundingClientRect();
+      var pointerX = event.clientX - rect.left;
+      var pointerY = event.clientY - rect.top;
+      var worldX = viewport.scrollLeft + pointerX;
+      var worldY = viewport.scrollTop + pointerY;
+      var oldZoom = state.zoom;
+      setZoom(state.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
+      if (state.zoom !== oldZoom) {
+        var ratio = state.zoom / oldZoom;
+        viewport.scrollLeft = worldX * ratio - pointerX;
+        viewport.scrollTop = worldY * ratio - pointerY;
+      }
+    }, { passive: false });
+
+    var drag = null;
+    viewport.addEventListener('mousedown', function (event) {
+      if (event.button !== 0) return;
+      drag = {
+        x: event.clientX,
+        y: event.clientY,
+        left: viewport.scrollLeft,
+        top: viewport.scrollTop
+      };
+      viewport.classList.add('is-dragging');
+      event.preventDefault();
+    });
+    window.addEventListener('mousemove', function (event) {
+      if (!drag) return;
+      viewport.scrollLeft = drag.left - (event.clientX - drag.x);
+      viewport.scrollTop = drag.top - (event.clientY - drag.y);
+    });
+    window.addEventListener('mouseup', function () {
+      if (!drag) return;
+      drag = null;
+      viewport.classList.remove('is-dragging');
+    });
+  }
+
   if (showPlayers) showPlayers.addEventListener('change', function () {
     if (state.data) renderMarkers(state.data);
   });

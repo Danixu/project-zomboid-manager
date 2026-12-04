@@ -1335,6 +1335,10 @@ def pz_player(request, username: str):
         ),
         None,
     )
+    if player is not None:
+        player['position'] = pz_map._percent(
+            player['x'], player['y'], pz_map.map_bounds(pz_map.map_name(servername))
+        )
     perk_lines = []
     try:
         _total, lines = pz_logs.read_tail('perk', 5000)

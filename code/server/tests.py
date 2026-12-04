@@ -3617,7 +3617,7 @@ class PzMapTests(TestCase):
         self.assertTrue(data['players'][0]['online'])
         self.assertEqual(data['players'][0]['username'], 'alice')
         self.assertEqual(data['players'][0]['steamid'], '76561198174368415')
-        self.assertEqual(data['players'][0]['position']['left'], 1.776)
+        self.assertEqual(data['players'][0]['position']['left'], 1.515)
         self.assertEqual(data['vehicle_count'], 1)
 
     def test_snapshot_marks_disconnected_players_as_last_known(self):
@@ -3753,7 +3753,7 @@ class PzPlayerProfileTests(TestCase):
         }
         player = {
             'id': 1, 'username': 'ingame_alice', 'name': 'Alice In Game',
-            'steamid': '76561198000000000', 'x': 6400.0, 'y': 5500.0, 'z': 0.0,
+            'steamid': '76561198000000000', 'x': 7500.0, 'y': 6450.0, 'z': 0.0,
             'is_dead': False, 'online': True,
             'position': {'left': 50.0, 'top': 50.0, 'inside': True, 'cell_x': 25.0, 'cell_y': 21.5},
         }
@@ -3764,7 +3764,7 @@ class PzPlayerProfileTests(TestCase):
              mock.patch('server.pz_logs.read_tail', side_effect=__import__('server.pz_logs', fromlist=['LogSourceError']).LogSourceError('none')):
             response = self.client.get(reverse('server:pz-player', args=['alice']))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '6400, 5500, 0')
+        self.assertContains(response, '7500, 6450, 0')
         self.assertContains(response, '25,0, 21,5')
 
     def test_missing_user_404(self):
