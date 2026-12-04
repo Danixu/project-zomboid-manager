@@ -2580,3 +2580,9 @@ msgstr "Host al que PZ vincula el endpoint Prometheus. Por defecto: 127.0.0.1 (s
 
 msgid "Open files"
 msgstr "Archivos abiertos"
+
+msgid "Show players"
+msgstr "Mostrar jugadores"
+
+msgid "Show vehicles"
+msgstr "Mostrar vehículos"

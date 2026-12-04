@@ -230,6 +230,7 @@ input[type="text"], input[type="search"], input[type="password"], input[type="em
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: var(--ring); }
 input::placeholder { color: var(--text-dim); }
 input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* Native selects use the app's own chevron instead of the OS arrow. */
 select {
   appearance: none;
@@ -1102,7 +1103,7 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .adv-row[hidden] { display: none; }
 .adv-meta { min-width: 0; }
 .adv-key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; font-weight: 700; color: var(--accent-2); overflow-wrap: anywhere; }
-.adv-help { margin: .2rem 0 0; font-size: .72rem; line-height: 1.4; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.adv-help { margin: .2rem 0 0; font-size: .72rem; line-height: 1.4; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; max-height: 9rem; overflow: auto; padding-right: .3rem; }
 .adv-input { min-width: 0; }
 .adv-input input, .adv-input select, .adv-input textarea { width: 100%; }
 .adv-input textarea { min-height: 4.5rem; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; }
