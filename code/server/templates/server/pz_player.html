@@ -9,7 +9,11 @@
   <section class="card pz-player">
     <header class="pz-player-head">
       <div class="pz-player-identity">
-        <span class="pzu-avatar pz-player-avatar">{{ user.username|first|upper }}</span>
+        {% if steam.avatar_url %}
+          <img class="pzu-avatar pz-player-avatar pzu-avatar-img" src="{{ steam.avatar_url }}" alt="" referrerpolicy="no-referrer">
+        {% else %}
+          <span class="pzu-avatar pz-player-avatar">{{ user.username|first|upper }}</span>
+        {% endif %}
         <div>
           <h1 class="card-title">{{ user.username }}</h1>
           <p class="muted small">
@@ -61,6 +65,26 @@
           <dt>{% trans "Owner ID" %}</dt><dd>{{ user.ownerid|default:"—" }}</dd>
         </dl>
       </div>
+
+      {% if user.steamid %}
+      <div class="pz-detail-card">
+        <h3>{% trans "Steam profile" %}</h3>
+        {% if steam.persona_name or steam.avatar_url %}
+          <dl class="pz-details">
+            <dt>{% trans "Public name" %}</dt><dd>{{ steam.persona_name|default:"—" }}</dd>
+            <dt>{% trans "State" %}</dt><dd>{% if steam.state_label %}{% trans steam.state_label %}{% else %}—{% endif %}</dd>
+            <dt>{% trans "Visibility" %}</dt><dd>{% if steam.visibility_label %}{% trans steam.visibility_label %}{% else %}—{% endif %}</dd>
+            <dt>{% trans "VAC bans" %}</dt><dd>{% if not steam.bans_available %}{% trans "Requires API key" %}{% elif steam.vac_banned %}{{ steam.vac_count }}{% if steam.vac_days %} ({{ steam.vac_days }} d){% endif %}{% else %}{% trans "None" %}{% endif %}</dd>
+            <dt>{% trans "Game bans" %}</dt><dd>{% if not steam.bans_available %}{% trans "Requires API key" %}{% else %}{{ steam.game_bans|default:"0" }}{% endif %}</dd>
+            {% if steam.community_banned %}<dt>{% trans "Community ban" %}</dt><dd>{% trans "Yes" %}</dd>{% endif %}
+            {% if steam.economy_ban %}<dt>{% trans "Economy ban" %}</dt><dd>{% if steam.economy_label %}{% trans steam.economy_label %}{% else %}{{ steam.economy_ban }}{% endif %}</dd>{% endif %}
+            <dt>{% trans "Profile" %}</dt><dd><a href="{{ steam.profile_url }}" target="_blank" rel="noopener">{{ steam.profile_url }}</a></dd>
+          </dl>
+        {% else %}
+          <p class="muted small">{% trans "No public Steam data available for this account." %}</p>
+        {% endif %}
+      </div>
+      {% endif %}
 
       <div class="pz-detail-card">
         <h3>{% trans "Position" %}</h3>

@@ -227,6 +227,11 @@ Changed in **Application settings**. These affect the manager, not the PZ server
 - Server paths.
 - Metric intervals.
 - Prometheus.
+- Optional Steam API key.
+
+### Steam public data (optional)
+
+Public Steam avatars, names and profile state are read from Steam Community without a key. Add a **Steam API key** in **Application settings** only when you also want VAC/game ban details.
 
 ### Server settings
 

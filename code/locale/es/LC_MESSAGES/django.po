@@ -2961,3 +2961,81 @@ msgstr "Desconocido"
 
 msgid "Players / last known positions"
 msgstr "Jugadores / últimas posiciones conocidas"
+
+msgid "Steam"
+msgstr "Steam"
+
+msgid "Steam API key"
+msgstr "Clave API de Steam"
+
+msgid "Optional. Required for VAC/game ban details. Public avatars, names and profile state are read without a key. Get one at https://steamcommunity.com/dev/apikey."
+msgstr "Opcional. Necesaria para los detalles de baneos VAC/de juego. Los avatares, nombres y estado públicos se leen sin clave. Consigue una en https://steamcommunity.com/dev/apikey."
+
+msgid "VAC ban"
+msgstr "Baneo VAC"
+
+msgid "Game bans: {count}"
+msgstr "Baneos de juego: {count}"
+
+msgid "Steam profile"
+msgstr "Perfil de Steam"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "Visibility"
+msgstr "Visibilidad"
+
+msgid "VAC bans"
+msgstr "Baneos VAC"
+
+msgid "Game bans"
+msgstr "Baneos de juego"
+
+msgid "Community ban"
+msgstr "Baneo de comunidad"
+
+msgid "Economy ban"
+msgstr "Baneo económico"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "No public Steam data available for this account."
+msgstr "No hay datos públicos de Steam disponibles para esta cuenta."
+
+msgid "Configure a Steam API key in Application settings to show public Steam data."
+msgstr "Configura una clave API de Steam en Ajustes de aplicación para mostrar datos públicos de Steam."
+
+msgid "Busy"
+msgstr "Ocupado"
+
+msgid "Away"
+msgstr "Ausente"
+
+msgid "Snooze"
+msgstr "No molestar"
+
+msgid "Looking to trade"
+msgstr "Buscando intercambio"
+
+msgid "Looking to play"
+msgstr "Buscando partida"
+
+msgid "Private"
+msgstr "Privado"
+
+msgid "Friends only"
+msgstr "Solo amigos"
+
+msgid "Probation"
+msgstr "En periodo de prueba"
+
+msgid "Requires API key"
+msgstr "Requiere clave API"
+
+msgid "In game"
+msgstr "Jugando"

@@ -3689,6 +3689,74 @@ class BackupsViewTests(TestCase):
 from . import pz_map, pz_mods  # noqa: E402
 
 
+class SteamProfileTests(TestCase):
+    def setUp(self):
+        from . import pz_steam
+        pz_steam._CACHE.clear()
+
+    def test_no_key_uses_public_xml_without_vac_details(self):
+        from . import pz_steam
+        steamid = '76561198000000000'
+        profile = dict(pz_steam._empty_profile(steamid))
+        profile.update({
+            'persona_name': 'Alice',
+            'avatar_url': 'https://example.test/a.jpg',
+            'state_label': 'Online',
+            'visibility_label': 'Public',
+        })
+        with mock.patch('server.pz_steam.pz_config.app_setting', return_value=''), \
+             mock.patch('server.pz_steam._get_json') as get_json, \
+             mock.patch('server.pz_steam._get_xml', return_value=profile) as get_xml:
+            self.assertFalse(pz_steam.configured())
+            data = pz_steam.lookup_many([steamid])[steamid]
+        self.assertEqual(data['persona_name'], 'Alice')
+        self.assertEqual(data['avatar_url'], 'https://example.test/a.jpg')
+        self.assertFalse(data['bans_available'])
+        get_json.assert_not_called()
+        get_xml.assert_called_once_with(steamid)
+
+    def test_public_profile_and_vac_data(self):
+        from . import pz_steam
+        steamid = '76561198000000000'
+        summaries = {'response': {'players': [{
+            'steamid': steamid,
+            'personaname': 'Alice',
+            'avatarfull': 'https://example.test/a.jpg',
+            'profileurl': 'https://steamcommunity.com/profiles/' + steamid,
+            'personastate': 1,
+            'communityvisibilitystate': 3,
+        }]}}
+        bans = {'players': [{
+            'SteamId': steamid,
+            'VACBanned': True,
+            'NumberOfVACBans': 2,
+            'DaysSinceLastBan': 10,
+            'NumberOfGameBans': 1,
+            'CommunityBanned': False,
+            'EconomyBan': 'none',
+        }]}
+        with mock.patch('server.pz_steam.pz_config.app_setting', return_value='key'), \
+             mock.patch('server.pz_steam._get_json', side_effect=[summaries, bans]) as get_json:
+            data = pz_steam.lookup_many([steamid])[steamid]
+            cached = pz_steam.lookup_many([steamid])[steamid]
+        self.assertEqual(data['persona_name'], 'Alice')
+        self.assertEqual(data['avatar_url'], 'https://example.test/a.jpg')
+        self.assertEqual(data['state_label'], 'Online')
+        self.assertEqual(data['visibility_label'], 'Public')
+        self.assertTrue(data['vac_banned'])
+        self.assertEqual(data['vac_count'], 2)
+        self.assertEqual(data['game_bans'], 1)
+        self.assertEqual(cached['persona_name'], 'Alice')
+        self.assertEqual(get_json.call_count, 2)
+
+    def test_invalid_steamid_is_ignored(self):
+        from . import pz_steam
+        with mock.patch('server.pz_steam.pz_config.app_setting', return_value='key'), \
+             mock.patch('server.pz_steam._get_json') as get_json:
+            self.assertEqual(pz_steam.lookup_many(['not-a-steamid']), {})
+        get_json.assert_not_called()
+
+
 class PzMapTests(TestCase):
     def setUp(self):
         pz_stats.clear_summary_cache()

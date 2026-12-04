@@ -1280,3 +1280,10 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-viewport.is-dragging { cursor: grabbing; user-select: none; }
 .pz-map-viewport.is-dragging img { pointer-events: none; }
 .cfg-preset-desc { margin: .1rem 0 0; line-height: 1.35; white-space: pre-line; }
+.pzu-avatar-img { object-fit: cover; padding: 0; }
+.pzu-name-wrap { display: flex; flex-direction: column; min-width: 0; }
+.pzu-steam-name { font-size: .7rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.pzu-steam-id { font-size: .76rem; }
+.pzu-steam-meta { font-size: .7rem; color: var(--text-muted); }
+.pzu-steam-badges { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
+.pzu-steam-badges .badge { font-size: .65rem; }

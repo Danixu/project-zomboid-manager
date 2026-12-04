@@ -1432,6 +1432,7 @@ APP_DEFAULTS: dict[str, str] = {
     'PZ_PROMETHEUS_ENABLED': '0',
     'PZ_PROMETHEUS_PORT': '9000',
     'PZ_PROMETHEUS_HOST': '127.0.0.1',
+    'STEAM_API_KEY': '',
 }
 
 
@@ -1469,6 +1470,11 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
     'label': 'Run directory',
     'kind': 'text',
     'help': 'Directory for the pid file and captured server log. Default: <project>/run.'}]),
+ ('Steam',
+  [{'name': 'STEAM_API_KEY',
+    'label': 'Steam API key',
+    'kind': 'password',
+    'help': 'Optional. Required for VAC/game ban details. Public avatars, names and profile state are read without a key. Get one at https://steamcommunity.com/dev/apikey.'}]),
  ('Metrics',
   [{'name': 'PZ_PROMETHEUS_ENABLED',
     'label': 'Enable Prometheus/JVM metrics',

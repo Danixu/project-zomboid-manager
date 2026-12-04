@@ -48,6 +48,14 @@
                   <label class="cfg-field field-{{ f.name|lower }} cfg-bool" title="{% trans f.help %}">
                     <span class="cfg-row"><input type="checkbox" name="{{ f.name }}" value="1" {% if app_cfg|get_item:f.name == '1' or app_cfg|get_item:f.name == 'true' %}checked{% endif %} title="{% trans f.help %}"><span class="cfg-label">{% trans f.label %}</span></span>
                   </label>
+                {% elif f.kind == 'password' %}
+                  <label class="cfg-field field-{{ f.name|lower }}" title="{% trans f.help %}">
+                    {% trans f.label %}
+                    <span class="pwd-wrap">
+                      <input type="password" name="{{ f.name }}" value="{{ app_cfg|get_item:f.name }}" autocomplete="new-password" title="{% trans f.help %}">
+                      <button type="button" class="pwd-toggle" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'" aria-label="{% trans 'Show password' %}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    </span>
+                  </label>
                 {% else %}
                   <label class="cfg-field field-{{ f.name|lower }}" title="{% trans f.help %}">
                     {% trans f.label %}

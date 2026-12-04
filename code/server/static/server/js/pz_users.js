@@ -37,6 +37,7 @@
   var roles = [];          // [{name,...}]
   var roleColors = {};     // lower(name) -> hex color
   var accessLevels = [];   // names
+  var steam = {};          // steamid -> public Steam data
   var bannedNames = [];    // usernames banned (role=banned or in bannedip)
   var bannedSteam = [];    // banned SteamIDs
   var ds = root.dataset;
@@ -69,6 +70,7 @@
     bannedUsers: ds.i18nBannedUsers || 'Banned users', steamBans: ds.i18nSteamBans || 'Banned SteamIDs', ipBans: ds.i18nIpBans || 'Banned IPs',
     reason: ds.i18nReason || 'Reason', type: ds.i18nType || 'Type',
     usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP',
+    vacBan: ds.i18nVacBan || 'VAC ban', gameBans: ds.i18nGameBans || 'Game bans: {count}',
     allowedSteamids: ds.i18nAllowedSteamids || 'Allowed SteamIDs', addSteamid: ds.i18nAddSteamid || 'Add SteamID',
     steamidTitle: ds.i18nSteamidTitle || 'Add allowed SteamID', steamidMessage: ds.i18nSteamidMessage || 'Allow this SteamID even if the user is not in the whitelist.',
     steamidPlaceholder: ds.i18nSteamidPlaceholder || 'SteamID64 (17 digits)',
@@ -235,10 +237,22 @@
         u.username || '', u.role_name || '', u.steamid || '', u.lastConnection || ''
       ].join(' ').toLowerCase();
 
+      var sp = steam[String(u.steamid || '')] || {};
       var nameTd = document.createElement('td');
       var userWrap = document.createElement('div'); userWrap.className = 'pzu-user';
-      var avatar = document.createElement('span'); avatar.className = 'pzu-avatar';
-      avatar.textContent = (u.username || '?').charAt(0).toUpperCase();
+      if (sp.avatar_url) {
+        var avatarImg = document.createElement('img');
+        avatarImg.className = 'pzu-avatar pzu-avatar-img';
+        avatarImg.src = sp.avatar_url;
+        avatarImg.alt = '';
+        avatarImg.referrerPolicy = 'no-referrer';
+        userWrap.appendChild(avatarImg);
+      } else {
+        var avatar = document.createElement('span'); avatar.className = 'pzu-avatar';
+        avatar.textContent = (u.username || '?').charAt(0).toUpperCase();
+        userWrap.appendChild(avatar);
+      }
+      var nameWrap = document.createElement('span'); nameWrap.className = 'pzu-name-wrap';
       var nameSpan;
       if (u.username && ds.profileUrl) {
         nameSpan = document.createElement('a');
@@ -249,7 +263,13 @@
         nameSpan.className = 'pzu-username';
       }
       nameSpan.textContent = u.username || '—';
-      userWrap.appendChild(avatar); userWrap.appendChild(nameSpan);
+      nameWrap.appendChild(nameSpan);
+      if (sp.persona_name && sp.persona_name !== u.username) {
+        var steamName = document.createElement('span'); steamName.className = 'pzu-steam-name';
+        steamName.textContent = sp.persona_name;
+        nameWrap.appendChild(steamName);
+      }
+      userWrap.appendChild(nameWrap);
       nameTd.appendChild(userWrap); tr.appendChild(nameTd);
 
       // role selector (unified `.combo` style)
@@ -278,7 +298,29 @@
       }
       roleWrap.appendChild(combo); roleTd.appendChild(roleWrap); tr.appendChild(roleTd);
 
-      tr.appendChild(cell(u.steamid));
+      var steamTd = document.createElement('td');
+      var steamId = document.createElement('div'); steamId.className = 'pzu-steam-id';
+      steamId.textContent = u.steamid || '—';
+      steamTd.appendChild(steamId);
+      if (sp.persona_name || sp.state_label) {
+        var steamState = document.createElement('div'); steamState.className = 'pzu-steam-meta';
+        steamState.textContent = sp.state_label || '';
+        steamTd.appendChild(steamState);
+      }
+      if (sp.vac_banned || sp.game_bans) {
+        var steamBadges = document.createElement('div'); steamBadges.className = 'pzu-steam-badges';
+        if (sp.vac_banned) {
+          var vac = document.createElement('span'); vac.className = 'badge danger'; vac.textContent = T.vacBan;
+          steamBadges.appendChild(vac);
+        }
+        if (sp.game_bans) {
+          var gameBan = document.createElement('span'); gameBan.className = 'badge warn';
+          gameBan.textContent = T.gameBans.replace('{count}', sp.game_bans);
+          steamBadges.appendChild(gameBan);
+        }
+        steamTd.appendChild(steamBadges);
+      }
+      tr.appendChild(steamTd);
       tr.appendChild(cell(u.lastConnection));
 
       var actions = document.createElement('td'); actions.className = 'row-actions';
@@ -586,6 +628,7 @@
       .then(function (d) {
         renderLock(d.lock || {}, d.transport);
         scheduleRetry(d.lock || {});
+        steam = d.steam || {};
         roles = d.roles || []; accessLevels = d.access_levels || [];
         roleColors = {};
         roles.forEach(function (role) { if (role && role.name) roleColors[role.name.toLowerCase()] = role.color || ''; });

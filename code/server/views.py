@@ -879,13 +879,14 @@ def pz_users_page(request):
 @permission_required(PZU_PERM, raise_exception=True)
 def pz_users_data(request):
     """Current lock + read-only users/roles/bans from PZ SQLite. GET."""
-    from . import pz_users
+    from . import pz_steam, pz_users
 
     lock = pz_users.user_management_lock()
     servername = lock['active'] or lock['selected']
     data = {
         'lock': lock, 'users': [], 'roles': [], 'bans': None,
-        'allowed_steamids': [], 'role_matrix': None,
+        'allowed_steamids': [], 'role_matrix': None, 'steam': {},
+        'steam_configured': pz_steam.configured(),
         'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None,
         'transport': (lock.get('rcon') or {}).get('transport', ''),
     }
@@ -897,6 +898,9 @@ def pz_users_data(request):
         data['bans'] = pz_users.list_bans(servername=servername)
         data['allowed_steamids'] = pz_users.list_allowed_steamids(servername=servername)
         data['role_matrix'] = pz_users.role_matrix(servername=servername)
+        data['steam'] = pz_steam.lookup_many([
+            user.get('steamid') for user in data['users']
+        ])
     except pz_users.PzDbError as exc:
         data['error'] = str(exc)
     return JsonResponse(data)
@@ -1332,7 +1336,7 @@ def pz_moderation(request):
 @permission_required(PZU_PERM, raise_exception=True)
 def pz_player(request, username: str):
     """Read-only profile for one PZ whitelist user."""
-    from . import pz_logs, pz_map, pz_users
+    from . import pz_logs, pz_map, pz_steam, pz_users
 
     lock = pz_users.profile_lock()
     servername = lock['active'] or lock['selected']
@@ -1344,6 +1348,7 @@ def pz_player(request, username: str):
         raise Http404(_('Project Zomboid user not found.'))
 
     profile_steamid = str((profile.get('user') or {}).get('steamid') or '').strip()
+    steam = pz_steam.lookup(profile_steamid) if profile_steamid else {}
     player = next(
         (
             p for p in pz_map.players(servername)
@@ -1395,6 +1400,7 @@ def pz_player(request, username: str):
         'auth_label': auth_labels.get(profile['auth_type'], profile['auth_type_name']),
         'player': player,
         'perk_lines': perk_lines,
+        'steam': steam,
         'lock': lock,
         'servername': servername,
         'can_view_map': request.user.has_perm(PZ_MAP_PERM),
