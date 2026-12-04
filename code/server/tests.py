@@ -1646,6 +1646,9 @@ class ListBansTests(TestCase):
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value={
+                 'configured': True, 'ready': True, 'transport': 'rcon', 'reason': '',
+             }), \
              mock.patch('server.pz_users.list_roles', return_value=[{'name': 'user'}]), \
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.pz_users.list_bans', return_value={'bannedid': [], 'bannedip': [], 'banned_users': 1, 'banned_usernames': ['x']}), \
@@ -1661,6 +1664,10 @@ class PzUsersViewTests(TestCase):
         u = get_user_model().objects.create_user(username=name, password='x')
         u.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
         return u
+
+    def _rcon_ready(self, transport='rcon'):
+        return {'configured': transport == 'rcon', 'ready': True,
+                'transport': transport, 'reason': ''}
 
     def test_page_requires_permission(self):
         self.client.force_login(get_user_model().objects.create_user(username='nopzu', password='x'))
@@ -1699,6 +1706,7 @@ class PzUsersViewTests(TestCase):
         self.client.force_login(self._perm_user('pzu2b'))
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=self._rcon_ready()), \
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.pz_users.list_roles', return_value=[]), \
              mock.patch('server.pz_users.list_bans', return_value={'entries': []}), \
@@ -1729,6 +1737,7 @@ class PzUsersViewTests(TestCase):
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=self._rcon_ready()), \
              mock.patch('server.pz_users.list_roles', return_value=[{'name': 'admin'}, {'name': 'user'}]), \
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
@@ -1744,27 +1753,30 @@ class PzUsersViewTests(TestCase):
         self.client.force_login(self._perm_user('pzu6'))
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=self._rcon_ready()), \
              mock.patch('server.pz_users.list_roles', return_value=[{'name': 'admin'}]):
             res = self.client.post(reverse('server:pz-user-action'), {'action': 'setaccesslevel', 'username': 'x', 'role': 'root'})
         self.assertEqual(res.status_code, 400)
 
-    def test_action_rcon_disabled_400(self):
+    def test_action_blocked_when_console_is_unavailable(self):
         self.client.force_login(self._perm_user('pzu7'))
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
-        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='', timeout=1.0)
+        status = {'configured': False, 'ready': False, 'transport': '',
+                  'reason': 'console-unavailable'}
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
-             mock.patch('server.pz_users.list_roles', return_value=[]), \
-             mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
-             mock.patch('server.pz_server.send_console_command', return_value=False), \
+             mock.patch('server.pz_users.rcon_status', return_value=status), \
              mock.patch('server.rcon.rcon_execute') as ex:
             res = self.client.post(reverse('server:pz-user-action'), {'action': 'grantadmin', 'username': 'x'})
-        self.assertEqual(res.status_code, 400); ex.assert_not_called()
+        self.assertEqual(res.status_code, 403)
+        self.assertIn('consola', res.json()['error'])
+        ex.assert_not_called()
 
     def test_action_uses_console_when_rcon_disabled(self):
         self.client.force_login(self._perm_user('pzu9'))
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='', timeout=1.0)
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=self._rcon_ready('console')), \
              mock.patch('server.pz_users.list_roles', return_value=[]), \
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.pz_users.list_bans', return_value={'entries': []}), \
@@ -1781,6 +1793,7 @@ class PzUsersViewTests(TestCase):
         lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
         cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='rconpw', timeout=1.0)
         with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=self._rcon_ready()), \
              mock.patch('server.pz_users.list_users', return_value=[]), \
              mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
              mock.patch('server.rcon.rcon_execute', return_value=''):
@@ -2148,6 +2161,9 @@ class PzStopViewTests(TestCase):
 
 
 class PzUserTransportTests(TestCase):
+    def setUp(self):
+        pz_users._RCON_STATUS_CACHE.clear()
+
     def _cfg(self, password=''):
         return rcon_config.RconConfig(host='127.0.0.1', port=27015, password=password, timeout=1.0)
 
@@ -2189,15 +2205,82 @@ class PzUserTransportTests(TestCase):
 
         self.assertEqual(ctx.exception.kind, 'auth')
 
-    def test_available_transport_prefers_rcon_then_console(self):
-        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')):
+    def test_available_transport_uses_cached_status(self):
+        with mock.patch('server.pz_users.rcon_status',
+                        return_value={'ready': True, 'transport': 'rcon', 'reason': ''}):
             self.assertEqual(pz_users.available_transport(), 'rcon')
-        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
-             mock.patch('server.pz_server.console_available', return_value=True):
+        with mock.patch('server.pz_users.rcon_status',
+                        return_value={'ready': True, 'transport': 'console', 'reason': ''}):
             self.assertEqual(pz_users.available_transport(), 'console')
+        with mock.patch('server.pz_users.rcon_status',
+                        return_value={'ready': False, 'transport': 'waiting', 'reason': 'rcon-not-ready'}):
+            self.assertEqual(pz_users.available_transport(), 'waiting')
+
+    def _running(self):
+        return (
+            mock.patch('server.pz_users.pz_server.is_running', return_value=True),
+            mock.patch('server.pz_users.pz_server.is_starting', return_value=False),
+            mock.patch('server.pz_users.pz_server.is_stopping', return_value=False),
+        )
+
+    def test_rcon_status_ready_after_successful_probe(self):
+        p1, p2, p3 = self._running()
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')), \
+             p1, p2, p3, mock.patch('server.rcon.RconClient') as client:
+            status = pz_users.rcon_status()
+        self.assertTrue(status['ready'])
+        self.assertEqual(status['transport'], 'rcon')
+        client.return_value.__enter__.return_value.authenticate.assert_called_once()
+
+    def test_rcon_status_waits_until_reachable(self):
+        p1, p2, p3 = self._running()
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('pw')), \
+             p1, p2, p3, mock.patch('server.rcon.RconClient', side_effect=rcon.RconError('refused')):
+            status = pz_users.rcon_status()
+        self.assertFalse(status['ready'])
+        self.assertEqual(status['reason'], 'rcon-not-ready')
+        self.assertEqual(status['transport'], 'waiting')
+
+    def test_rcon_status_reports_auth_failure(self):
+        p1, p2, p3 = self._running()
+        with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('bad')), \
+             p1, p2, p3, mock.patch('server.rcon.RconClient', side_effect=rcon.RconAuthError('bad')):
+            status = pz_users.rcon_status()
+        self.assertFalse(status['ready'])
+        self.assertEqual(status['reason'], 'rcon-auth')
+        self.assertEqual(status['transport'], '')
+
+    def test_rcon_status_console_fallback_when_disabled(self):
+        p1, p2, p3 = self._running()
         with mock.patch('server.rcon_config.resolve_rcon_config', return_value=self._cfg('')), \
-             mock.patch('server.pz_server.console_available', return_value=False):
-            self.assertEqual(pz_users.available_transport(), '')
+             p1, p2, p3, mock.patch('server.pz_server.console_available', return_value=True):
+            status = pz_users.rcon_status()
+        self.assertTrue(status['ready'])
+        self.assertEqual(status['transport'], 'console')
+
+    def test_user_management_lock_waits_for_rcon(self):
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest',
+                'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        status = {'configured': True, 'ready': False,
+                  'transport': 'waiting', 'reason': 'rcon-not-ready'}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=status):
+            result = pz_users.user_management_lock()
+        self.assertTrue(result['locked'])
+        self.assertEqual(result['reason'], 'rcon-not-ready')
+        self.assertEqual(result['rcon'], status)
+
+    def test_user_management_lock_waits_while_starting(self):
+        lock = {'locked': True, 'reason': 'pz-not-running', 'selected': 'servertest',
+                'active': None, 'running': False, 'starting': True, 'stopping': False,
+                'db': 'x', 'db_available': True}
+        status = {'configured': True, 'ready': False,
+                  'transport': '', 'reason': 'rcon-not-ready'}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.rcon_status', return_value=status):
+            result = pz_users.user_management_lock()
+        self.assertTrue(result['locked'])
+        self.assertEqual(result['reason'], 'rcon-not-ready')
 
 
 # ---------------------------------------------------------------------------

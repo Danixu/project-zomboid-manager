@@ -2937,3 +2937,18 @@ msgstr "Quitar formato"
 
 msgid "Type the welcome message…"
 msgstr "Escribe el mensaje de bienvenida…"
+
+msgid "Waiting for RCON…"
+msgstr "Esperando a RCON…"
+
+msgid "RCON is not ready yet. This page will unlock automatically when the server finishes starting."
+msgstr "RCON aún no está disponible. Esta página se desbloqueará automáticamente cuando el servidor termine de arrancar."
+
+msgid "RCON authentication failed. Check the RCON password."
+msgstr "La autenticación RCON falló. Revisa la contraseña RCON."
+
+msgid "RCON is disabled and the PZ console is unavailable."
+msgstr "RCON está desactivado y la consola de PZ no está disponible."
+
+msgid "RCON is not ready yet. Wait for the server to finish starting; this page will unlock automatically."
+msgstr "RCON aún no está disponible. Espera a que el servidor termine de arrancar; esta página se desbloqueará automáticamente."

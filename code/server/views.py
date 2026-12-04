@@ -871,13 +871,13 @@ def pz_users_data(request):
     """Current lock + read-only users/roles/bans from PZ SQLite. GET."""
     from . import pz_users
 
-    lock = pz_users.profile_lock()
+    lock = pz_users.user_management_lock()
     servername = lock['active'] or lock['selected']
     data = {
         'lock': lock, 'users': [], 'roles': [], 'bans': None,
         'allowed_steamids': [], 'role_matrix': None,
         'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None,
-        'transport': pz_users.available_transport(servername),
+        'transport': (lock.get('rcon') or {}).get('transport', ''),
     }
     if lock['locked']:
         return JsonResponse(data)
@@ -904,11 +904,19 @@ def pz_user_action(request):
     from . import pz_users
 
     # Re-evaluate lock server-side (never trust client state).
-    lock = pz_users.profile_lock()
+    lock = pz_users.user_management_lock()
     if lock['locked']:
+        reason = lock.get('reason') or ''
+        if reason == 'rcon-not-ready':
+            message = _('RCON is not ready yet. Wait for the server to finish starting; this page will unlock automatically.')
+        elif reason == 'rcon-auth':
+            message = _('RCON authentication failed. Check the RCON password.')
+        elif reason == 'console-unavailable':
+            message = _('RCON is disabled and the PZ console is unavailable.')
+        else:
+            message = _('User management is locked: server profile changed; restart the server.')
         return JsonResponse({'ok': False, 'locked': True, 'lock': lock,
-                             'error': _('User management is locked: server profile changed; restart the server.')},
-                            status=403)
+                             'error': message}, status=403)
     servername = lock['active'] or lock['selected']
 
     action = (request.POST.get('action') or '').strip()

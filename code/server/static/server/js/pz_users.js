@@ -32,6 +32,7 @@
   var dialogConfirm = document.getElementById('pzu-dialog-confirm');
   var dialogCancel = document.getElementById('pzu-dialog-cancel');
   var dialogAction = null;
+  var retryTimer = null;
   var locked = true;
   var roles = [];          // [{name,...}]
   var roleColors = {};     // lower(name) -> hex color
@@ -41,6 +42,10 @@
   var ds = root.dataset;
   var T = {
     stopped: ds.i18nStopped || 'Stopped', locked: ds.i18nLocked || 'Locked', rconReady: ds.i18nRconReady || 'RCON ready',
+    rconWaiting: ds.i18nRconWaiting || 'Waiting for RCON…',
+    rconWaitingLock: ds.i18nRconWaitingLock || 'RCON is not ready yet. This page will unlock automatically when the server finishes starting.',
+    rconAuth: ds.i18nRconAuth || 'RCON authentication failed. Check the RCON password.',
+    consoleUnavailable: ds.i18nConsoleUnavailable || 'RCON is disabled and the PZ console is unavailable.',
     consoleReady: ds.i18nConsoleReady || 'Console ready',
     noTransport: ds.i18nNoTransport || 'No RCON or console transport available.',
     sentConsole: ds.i18nSentConsole || 'Sent via console (no RCON confirmation).',
@@ -174,6 +179,9 @@
       var msg = '';
       if (reason === 'pz-not-running') msg = T.notRunning;
       else if (reason === 'unknown-active-profile') msg = T.unknownActive;
+      else if (reason === 'rcon-not-ready') msg = T.rconWaitingLock;
+      else if (reason === 'rcon-auth') msg = T.rconAuth;
+      else if (reason === 'console-unavailable') msg = T.consoleUnavailable;
       else if (reason === 'profile-not-in-use') {
         msg = T.lockProfile.replace('{selected}', lock.selected || '').replace('{active}', lock.active || '?');
       } else msg = T.lockedGeneric;
@@ -183,6 +191,7 @@
     }
     // status badge
     if (!lock.running) { statusLabel.textContent = T.stopped; setStatus('danger'); }
+    else if (locked && lock.reason === 'rcon-not-ready') { statusLabel.textContent = T.rconWaiting; setStatus('warn'); }
     else if (locked) { statusLabel.textContent = T.locked; setStatus('warn'); }
     else if (transport === 'rcon') { statusLabel.textContent = T.rconReady; setStatus('ok'); }
     else if (transport === 'console') { statusLabel.textContent = T.consoleReady; setStatus('ok'); }
@@ -195,6 +204,13 @@
     metaEl.textContent = meta.join(' · ');
   }
   function setStatus(cls) { statusEl.className = 'badge ' + cls; }
+
+  function scheduleRetry(lock) {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (lock && (lock.reason === 'rcon-not-ready' || lock.reason === 'pz-not-running')) {
+      retryTimer = setTimeout(refresh, 4000);
+    }
+  }
 
   // ---------- render users ----------
   function renderUsers(users) {
@@ -550,7 +566,7 @@
     fetch(actionUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken() }, body: bodyParams })
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: T.error }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
-        if (d.lock) renderLock(d.lock, d.transport);
+        if (d.lock) { renderLock(d.lock, d.transport); scheduleRetry(d.lock); }
         if (!d.ok) { setMsg('pzu-error', d.error || T.error, 'error'); setMsg('pzu-notice', '', 'success'); }
         else {
           setMsg('pzu-error', '', 'error');
@@ -569,6 +585,7 @@
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
       .then(function (d) {
         renderLock(d.lock || {}, d.transport);
+        scheduleRetry(d.lock || {});
         roles = d.roles || []; accessLevels = d.access_levels || [];
         roleColors = {};
         roles.forEach(function (role) { if (role && role.name) roleColors[role.name.toLowerCase()] = role.color || ''; });

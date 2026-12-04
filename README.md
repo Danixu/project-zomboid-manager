@@ -417,7 +417,9 @@ PZ's RCON is a remote wrapper over the **same console commands** (`save`,
 RCON is disabled. User management prefers RCON (it returns output/errors) and
 falls back to the console FIFO when RCON is disabled; the PZ database is only
 read, never edited. The console fallback is fire-and-forget: the UI shows
-“sent via console, no RCON confirmation”.
+“sent via console, no RCON confirmation”. When RCON is enabled, **PZ Users
+stays locked and retries automatically until a real RCON connect+auth succeeds**
+(2 s cached probe), so it does not unlock just because the PZ process started.
 
 - `POST /rcon/exec/` (CSRF + perm) `command` → `{ok,command,output}` /
   `{ok:false,error}` (empty→400, not running→409, RCON off→400,

@@ -99,6 +99,8 @@ def profile_lock() -> dict:
     """
     selected = selected_server_name()
     running = pz_server.is_running()
+    starting = pz_server.is_starting()
+    stopping = pz_server.is_stopping()
     active = active_server_name()
 
     locked = True
@@ -119,6 +121,8 @@ def profile_lock() -> dict:
         'selected': selected,
         'active': active,
         'running': running,
+        'starting': starting,
+        'stopping': stopping,
         'db': str(db),
         'db_available': db.is_file(),
     }
@@ -522,25 +526,95 @@ def build_rcon_command(
 # ---------------------------------------------------------------------------
 
 CONSOLE_SETTLE_SECONDS = 0.2
+RCON_PROBE_TIMEOUT = 0.75
+RCON_STATUS_TTL = 2.0
+_RCON_STATUS_CACHE: dict[tuple, tuple[float, dict]] = {}
 
 
-def available_transport(servername: str | None = None) -> str:
-    """Preferred transport for mutations: ``'rcon'``, ``'console'`` or ``''``.
+def rcon_status(servername: str | None = None) -> dict:
+    """Whether mutations can be delivered right now.
 
-    RCON is preferred because it returns command output and errors. When it is
-    disabled (empty ``RCONPassword``), the stdin FIFO is used instead, which
-    works without RCON but has no response channel.
+    RCON enabled: probe a real TCP connect + auth. Until PZ accepts RCON the
+    result is ``ready=False`` / ``reason='rcon-not-ready'``. RCON disabled:
+    fall back to the console FIFO, as before. Results are cached briefly so a
+    page render does not open several probe connections.
     """
     try:
         from . import rcon_config
 
-        if rcon_config.resolve_rcon_config(servername=servername).rcon_enabled:
-            return 'rcon'
+        cfg = rcon_config.resolve_rcon_config(servername=servername)
     except Exception:  # noqa: BLE001 - status display must never break
-        pass
-    if pz_server.console_available():
-        return 'console'
-    return ''
+        return {'configured': False, 'ready': False, 'transport': '',
+                'reason': 'rcon-config'}
+
+    if not pz_server.is_running():
+        return {'configured': bool(cfg.rcon_enabled), 'ready': False,
+                'transport': '', 'reason': 'pz-not-running'}
+    if pz_server.is_starting() or pz_server.is_stopping():
+        return {'configured': bool(cfg.rcon_enabled), 'ready': False,
+                'transport': '', 'reason': 'rcon-not-ready'}
+
+    if not cfg.rcon_enabled:
+        if pz_server.console_available():
+            return {'configured': False, 'ready': True,
+                    'transport': 'console', 'reason': ''}
+        return {'configured': False, 'ready': False, 'transport': '',
+                'reason': 'console-unavailable'}
+
+    key = (
+        servername or '',
+        str(cfg.host),
+        int(cfg.port),
+        hash(str(cfg.password or '')),
+    )
+    now = time.monotonic()
+    cached = _RCON_STATUS_CACHE.get(key)
+    if cached is not None and now - cached[0] < RCON_STATUS_TTL:
+        return dict(cached[1])
+
+    reason = ''
+    ready = False
+    try:
+        from . import rcon
+
+        timeout = min(RCON_PROBE_TIMEOUT, float(cfg.timeout or RCON_PROBE_TIMEOUT))
+        with rcon.RconClient(cfg.host, cfg.port, cfg.password, timeout=timeout) as client:
+            client.authenticate()
+        ready = True
+    except Exception as exc:  # noqa: BLE001 - classify for the UI
+        from . import rcon
+
+        if isinstance(exc, rcon.RconAuthError):
+            reason = 'rcon-auth'
+        else:
+            reason = 'rcon-not-ready'
+
+    result = {
+        'configured': True,
+        'ready': ready,
+        'transport': 'rcon' if ready else ('waiting' if reason == 'rcon-not-ready' else ''),
+        'reason': reason,
+    }
+    _RCON_STATUS_CACHE[key] = (now, dict(result))
+    return result
+
+
+def user_management_lock() -> dict:
+    """Profile lock + RCON readiness; blocks mutations until RCON answers."""
+    lock = profile_lock()
+    status = rcon_status(lock['active'] or lock['selected'])
+    lock['rcon'] = status
+    if lock.get('starting') and lock.get('reason') == 'pz-not-running':
+        lock['reason'] = 'rcon-not-ready'
+    if not lock['locked'] and not status['ready']:
+        lock['locked'] = True
+        lock['reason'] = status.get('reason') or 'rcon-not-ready'
+    return lock
+
+
+def available_transport(servername: str | None = None) -> str:
+    """Preferred transport: ``'rcon'``, ``'console'``, ``'waiting'`` or ``''``."""
+    return rcon_status(servername).get('transport', '')
 
 
 # ---------------------------------------------------------------------------
