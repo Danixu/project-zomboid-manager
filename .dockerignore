@@ -47,7 +47,7 @@ staticfiles/
 *~
 
 # Docker files themselves
-Dockerfile
+Dockerfile*
 .dockerignore
 docker-compose.yaml
 

@@ -1,22 +1,43 @@
 # syntax=docker/dockerfile:1
-#
-# Project Zomboid Manager (Django) ON TOP of a real PZ dedicated server.
-#
-# Base image already ships a Project Zomboid dedicated server (SteamCMD,
-# app 380870) at ${STEAMAPPDIR} (/home/steam/pz-dedicated), runs as `steam`,
-# Debian-based. We add Python 3 + pip + a virtualenv, install our Django
-# requirements, and layer this app in. We override the base ENTRYPOINT so
-# THIS manager decides when to launch PZ (pz_server), instead of the base
-# image auto-starting a standalone PZ.
-FROM danixu86/project-zomboid-dedicated-server:latest
 
-# --- Python toolchain (base is Debian, NOT Alpine; no apk) --------------
-# Use python3-venv + a venv to avoid Debian PEP 668 "externally-managed"
-# breakage on `pip install`.
-ARG PYTHON_VERSION=3
+# ---------------------------------------------------------------------------
+# Project Zomboid Manager — production image
+#
+# Built on top of the official PZ dedicated server image so the manager can
+# launch and control the real Project Zomboid server that ships in the base.
+#
+# The base image tag is configurable at build time:
+#
+#   docker build \
+#     --build-arg PZ_BASE_TAG=latest \
+#     -t projectzomboidmanager .
+#
+#   docker build \
+#     --build-arg PZ_BASE_IMAGE=danixu86/project-zomboid-dedicated-server \
+#     --build-arg PZ_BASE_TAG=1.2.3 \
+#     -t projectzomboidmanager .
+# ---------------------------------------------------------------------------
+ARG PZ_BASE_IMAGE=danixu86/project-zomboid-dedicated-server
+ARG PZ_BASE_TAG=latest
+
+FROM ${PZ_BASE_IMAGE}:${PZ_BASE_TAG}
+
+LABEL org.opencontainers.image.title="Project Zomboid Manager" \
+      org.opencontainers.image.description="Django manager for a Project Zomboid dedicated server" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/Danixu/ProjectZomboidManager"
+
+# ---------------------------------------------------------------------------
+# Python toolchain
+#
+# The base is Debian, not Alpine, so apt is used. A virtualenv keeps Debian's
+# PEP 668 "externally managed" guard from blocking pip installs.
+# ---------------------------------------------------------------------------
+ARG DEBIAN_FRONTEND=noninteractive
+
 RUN set -eux; \
     apt-get update; \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    apt-get install -y --no-install-recommends \
         python3 \
         python3-pip \
         python3-venv \
@@ -27,31 +48,41 @@ RUN set -eux; \
         ca-certificates; \
     rm -rf /var/lib/apt/lists/*
 
-# Virtualenv on PATH.
 ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv "$VIRTUAL_ENV"
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# --- App ---------------------------------------------------------------
-RUN mkdir -p /app
+# ---------------------------------------------------------------------------
+# Application
+# ---------------------------------------------------------------------------
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    DJANGO_SETTINGS_MODULE=ProjectZomboidManager.production_settings \
+    PZ_SERVER_DIR=${STEAMAPPDIR:-/home/steam/pz-dedicated} \
+    APP_PORT=8000
+
 WORKDIR /app
 
 COPY code/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -U pip \
     && pip install --no-cache-dir -r /app/requirements.txt
 
-ENV PYTHONUNBUFFERED=1
 COPY code /app
 
-# Where the real PZ dedicated server lives in the base image (used by
-# pz_server.find_binary; set PZ_SERVER_BINARY/PZ_SERVER_DIR to override).
-# Real PZ prints version=X.Y.Z -> our Server Logs + version detection.
-ENV PZ_SERVER_DIR=${STEAMAPPDIR:-/home/steam/pz-dedicated}
+# Collect static files once at build time; WhiteNoise serves them at runtime.
+RUN PZ_METRICS_ENABLED=0 python manage.py collectstatic --noinput
 
-# We override ENTRYPOINT (base starts standalone PZ). The app starts PZ
-# itself via pz_server. Autostart at app startup is controlled in the
-# server-config UI (app-level DB; default OFF) — not via this env var.
-# CMD can be overridden; default runs Django. NOTE: run migrations:
-#   docker compose exec web python manage.py migrate
+EXPOSE 8000
+
+# Migrations run on every start (idempotent). Gunicorn uses ONE worker with
+# multiple threads on purpose: the app owns a single PZ subprocess, pidfile
+# and background samplers, so multiple processes would fight over them.
+# `exec` keeps Gunicorn as PID 1 so `docker stop` reaches the app's SIGTERM
+# handler, which sends `quit` to PZ and waits for the world to be saved.
 ENTRYPOINT []
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn ProjectZomboidManager.wsgi:application --bind 0.0.0.0:${APP_PORT:-8000} --workers ${GUNICORN_WORKERS:-1} --threads ${GUNICORN_THREADS:-8} --timeout ${GUNICORN_TIMEOUT:-300} --graceful-timeout ${GUNICORN_GRACEFUL_TIMEOUT:-120} --access-logfile - --error-logfile -"]
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('APP_PORT', '8000') + '/login/', timeout=4)"

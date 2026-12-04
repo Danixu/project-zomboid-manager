@@ -2235,7 +2235,9 @@ class ServerLogsViewTests(TestCase):
     def test_logs_feed_returns_tail(self):
         self.client.force_login(self._user('logs4'))
         with mock.patch(
-            'server.pz_server.read_log_tail', return_value=(2, ['a', 'b']),
+            'server.pz_logs.source_file', return_value=Path('/tmp/pz-server.log'),
+        ), mock.patch(
+            'server.pz_logs.read_tail', return_value=(2, ['a', 'b']),
         ):
             response = self.client.get(reverse('server:pz-logs-feed'))
         self.assertEqual(response.status_code, 200)

@@ -154,6 +154,24 @@ docker compose exec web python manage.py createsuperuser
 `docker-compose.yaml`: `web` → `python manage.py runserver 0.0.0.0:8000`,
 `0.0.0.0:8000:8000`, `./code:/app`, env below.
 
+### Production image
+
+`Dockerfile` builds the final image on top of
+`danixu86/project-zomboid-dedicated-server` (base tag configurable):
+
+```bash
+docker build -t projectzomboidmanager .
+docker build --build-arg PZ_BASE_TAG=<tag> -t projectzomboidmanager .
+```
+
+It installs Gunicorn + WhiteNoise, runs `collectstatic` at build time and
+`migrate` on every start. Django listens on `8000` (`APP_PORT`). Configure it
+with `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`
+and, behind an HTTPS proxy, `DJANGO_USE_X_FORWARDED_PROTO=1`.
+`Dockerfile.dev` remains the development image used by `docker compose`.
+When running this image with Compose, keep `stop_grace_period: 120s` so PZ
+can save the world before the container is stopped.
+
 - **8000** = Django. **PZ**: `16261/udp`,`16262/udp`,`8766/udp`,`8767/udp`,
   `27015/tcp`,`16262-16272/tcp`. `ADMINPASSWORD`/`RCONPASSWORD`… are **PZ server
   options in this app** (`_ENV_NAMES`, app perfil, INI/CLI), not Django; `ADMINPASSWORD`
@@ -203,7 +221,7 @@ App-level `PZ_*` (app `_setting`, **app-level `AppSetting` DB → `os.environ` �
 | Var | Default | Notes |
 |-----|---------|-------|
 | `PZ_SERVER_BINARY` | `start-server.sh`/`ProjectZomboidServer(64)`/`PZ_SERVER_DIR`/`PATH` | launcher path; app `_setting` app-DB→env→…; app-DB wins; `.env` no; `_start_attempts` pops child |
-| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir; `_setting`; `Dockerfile`; app-DB wins; `server_install_dir()`/`list_server_presets` (`STEAMAPPDIR`→env→app-DB); `_start_attempts` pops |
+| `PZ_SERVER_DIR` | `/home/steam/pz-dedicated` (Docker) | PZ install dir; `_setting`; `Dockerfile.dev`; app-DB wins; `server_install_dir()`/`list_server_presets` (`STEAMAPPDIR`→env→app-DB); `_start_attempts` pops |
 | `PZ_SERVER_ARGS` | `''` | extra args `shlex.split`; `_setting`; app-DB wins; `.env` no; popped child |
 | `PZ_AUTOSTART` | `0` (app-level `AppSetting`; **not** env; `_ENV_NAMES` no) | app `app_flag('PZ_AUTOSTART', default=False)`; set in app-settings; default OFF; skipped `test`/`migrate`/`check`/…, reloader; `_start_attempts` pops |
 | `PZ_START_RETRIES` | `5` | extra attempts; total `1+N`; `0`=no retry; `_setting`; app-DB; `.env` no; not popped |
@@ -444,7 +462,7 @@ PZ_SERVER_BINARY=/path/to/start-server.sh python manage.py runserver 0.0.0.0:800
 
 ```
 .
-├── Dockerfile  docker-compose.yaml  .dockerignore  .gitignore
+├── Dockerfile.dev  docker-compose.yaml  .dockerignore  .gitignore
 ├── LICENSE  README.md
 └── code/
     ├── manage.py  requirements.txt
