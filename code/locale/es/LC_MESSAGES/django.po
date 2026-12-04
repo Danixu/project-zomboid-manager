@@ -2856,3 +2856,45 @@ msgstr "No hay roles ni capacidades disponibles."
 
 msgid "Start the server to load the role matrix."
 msgstr "Arranca el servidor para cargar la matriz de roles."
+
+msgid "Compare with INI"
+msgstr "Comparar con INI"
+
+msgid "Compare configuration"
+msgstr "Comparar configuración"
+
+msgid "Saved INI"
+msgstr "INI guardado"
+
+msgid "Active runtime"
+msgstr "Runtime activo"
+
+msgid "Different"
+msgstr "Diferente"
+
+msgid "Only in INI"
+msgstr "Solo en INI"
+
+msgid "Only in runtime"
+msgstr "Solo en runtime"
+
+msgid "matching"
+msgstr "coinciden"
+
+msgid "Differences: {different} · Only in INI: {missing} · Only in runtime: {runtime} · Matching: {matching}"
+msgstr "Diferencias: {different} · Solo en INI: {missing} · Solo en runtime: {runtime} · Coinciden: {matching}"
+
+msgid "No differences found."
+msgstr "No se encontraron diferencias."
+
+msgid "The saved server INI is empty or does not exist."
+msgstr "El INI guardado del servidor está vacío o no existe."
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+msgid "Could not compare the configuration."
+msgstr "No se pudo comparar la configuración."
+
+msgid "Comparing the saved INI with the options loaded by Project Zomboid."
+msgstr "Comparando el INI guardado con las opciones cargadas por Project Zomboid."

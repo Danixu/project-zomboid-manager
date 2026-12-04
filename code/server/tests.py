@@ -2966,6 +2966,71 @@ class PzStatusViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['ok'])
 
+    def test_compare_endpoint(self):
+        user = get_user_model().objects.create_user(username='pzstatus5', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        payload = {
+            'rows': [{'key': 'PublicName', 'ini': 'A', 'runtime': 'B', 'status': 'different'}],
+            'counts': {'total': 1, 'different': 1, 'missing': 0, 'runtime_only': 0, 'matching': 2},
+            'ini_path': '/x', 'servername': 'servertest',
+        }
+        with mock.patch('server.pz_options_compare.compare_configuration', return_value=payload):
+            response = self.client.get(reverse('server:pz-status-compare'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+        self.assertEqual(response.json()['counts']['different'], 1)
+
+    def test_compare_endpoint_empty_ini(self):
+        from . import pz_options_compare
+        user = get_user_model().objects.create_user(username='pzstatus6', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        with mock.patch(
+            'server.pz_options_compare.compare_configuration',
+            side_effect=pz_options_compare.CompareError('empty'),
+        ):
+            response = self.client.get(reverse('server:pz-status-compare'))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error'], 'ini-empty')
+
+
+class OptionsCompareTests(TestCase):
+    def test_compare_differences_missing_runtime_only_and_masking(self):
+        from . import pz_options_compare
+        ini = [
+            {'key': 'PublicName', 'value': 'Saved'},
+            {'key': 'Public', 'value': 'true'},
+            {'key': 'RCONPassword', 'value': 'old-secret'},
+            {'key': 'OnlyIni', 'value': 'x'},
+        ]
+        runtime = [
+            {'key': 'PublicName', 'value': 'Active'},
+            {'key': 'Public', 'value': 'TRUE'},
+            {'key': 'RCONPassword', 'value': 'new-secret'},
+            {'key': 'OnlyRuntime', 'value': 'y'},
+        ]
+        with mock.patch('server.pz_options_compare.pz_ini_editor.options', return_value=ini), \
+             mock.patch('server.pz_options_compare.pz_stats.effective_options', return_value=runtime), \
+             mock.patch('server.pz_options_compare.pz_config.server_ini_path', return_value=Path('/x.ini')):
+            result = pz_options_compare.compare_configuration('servertest')
+        self.assertEqual(result['counts'], {
+            'total': 4, 'different': 2, 'missing': 1,
+            'runtime_only': 1, 'matching': 1,
+        })
+        by_key = {row['key']: row for row in result['rows']}
+        self.assertEqual(by_key['PublicName']['status'], 'different')
+        self.assertEqual(by_key['OnlyIni']['status'], 'missing')
+        self.assertEqual(by_key['OnlyRuntime']['status'], 'runtime_only')
+        self.assertEqual(by_key['RCONPassword']['ini'], '••••••')
+        self.assertEqual(by_key['RCONPassword']['runtime'], '••••••')
+
+    def test_compare_requires_ini(self):
+        from . import pz_options_compare
+        with mock.patch('server.pz_options_compare.pz_ini_editor.options', return_value=[]):
+            with self.assertRaises(pz_options_compare.CompareError):
+                pz_options_compare.compare_configuration()
+
 
 class ModerationReadTests(TestCase):
     def _mk_db(self):

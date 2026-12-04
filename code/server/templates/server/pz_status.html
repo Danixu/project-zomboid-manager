@@ -11,6 +11,7 @@
     data-data-url="{% url 'server:pz-status-data' %}"
     data-history-url="{% url 'server:pz-status-history' %}"
     data-options-url="{% url 'server:pz-status-options' %}"
+    data-compare-url="{% url 'server:pz-status-compare' %}"
     data-check-mods-url="{% url 'server:pz-status-check-mods' %}"
     data-i18n-offline="{% trans 'Server stopped.' %}"
     data-i18n-starting="{% trans 'Server starting…' %}"
@@ -26,6 +27,15 @@
     data-i18n-checking="{% trans 'Checking mods…' %}"
     data-i18n-failed="{% trans 'Could not check mods.' %}"
     data-i18n-no-options="{% trans 'No options match the filter.' %}"
+    data-i18n-compare-different="{% trans 'Different' %}"
+    data-i18n-compare-missing="{% trans 'Only in INI' %}"
+    data-i18n-compare-runtime-only="{% trans 'Only in runtime' %}"
+    data-i18n-compare-matching="{% trans 'matching' %}"
+    data-i18n-compare-summary="{% trans 'Differences: {different} · Only in INI: {missing} · Only in runtime: {runtime} · Matching: {matching}' %}"
+    data-i18n-compare-no-differences="{% trans 'No differences found.' %}"
+    data-i18n-compare-empty-ini="{% trans 'The saved server INI is empty or does not exist.' %}"
+    data-i18n-compare-loading="{% trans 'Loading…' %}"
+    data-i18n-compare-error="{% trans 'Could not compare the configuration.' %}"
     data-i18n-15min="{% trans '15 min' %}"
     data-i18n-1hour="{% trans '1 hour' %}"
     data-i18n-6hours="{% trans '6 hours' %}"
@@ -129,6 +139,7 @@
         <div class="pz-runtime-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="pz-check-mods">{% trans "Check mod updates" %}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="pz-show-options">{% trans "Active options" %}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="pz-compare-options">{% trans "Compare with INI" %}</button>
         </div>
       </div>
       <div class="pz-runtime-grid">
@@ -201,6 +212,24 @@
         <table class="table pz-options-table">
           <thead><tr><th>{% trans "Option" %}</th><th>{% trans "Value" %}</th></tr></thead>
           <tbody id="pz-options-body"><tr><td colspan="2" class="muted">…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">{% trans "Close" %}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="pz-compare-dialog" class="modal pz-options-dialog">
+    <form method="dialog" class="stack">
+      <div class="pz-options-head">
+        <h3>{% trans "Compare configuration" %}</h3>
+      </div>
+      <p class="muted small" id="pz-compare-summary">{% trans "Comparing the saved INI with the options loaded by Project Zomboid." %}</p>
+      <div class="pz-options-wrap">
+        <table class="table pz-options-table pz-compare-table">
+          <thead><tr><th>{% trans "Option" %}</th><th>{% trans "Saved INI" %}</th><th>{% trans "Active runtime" %}</th><th>{% trans "Status" %}</th></tr></thead>
+          <tbody id="pz-compare-body"><tr><td colspan="4" class="muted">…</td></tr></tbody>
         </table>
       </div>
       <div class="modal-actions">

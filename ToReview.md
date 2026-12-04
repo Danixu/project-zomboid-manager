@@ -365,6 +365,6 @@ También se puede cruzar `stats version` con la build de SteamCMD para avisar de
 - [x] Backups manuales, subida de ZIP, borrado y restauración en un perfil nuevo.
 - [x] Matriz de capacidades/permisos de PZ, roles por defecto y colores de rol.
 - [x] Gestión de `allowedsteamid` y bans por SteamID/IP.
+- [x] Comparación del `.ini` con las opciones efectivas de `showoptions`.
 - [ ] Histórico/diff de `WorldDictionaryLog.lua` entre ejecuciones.
-- [ ] Comparar el `.ini` con las opciones efectivas de `showoptions`.
 - [ ] Datos públicos de Steam: avatar, estado del perfil y VAC.

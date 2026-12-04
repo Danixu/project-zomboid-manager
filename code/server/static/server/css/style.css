@@ -1257,3 +1257,6 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .cfg-delete-profile:hover { background: var(--danger-soft); border-color: var(--danger-line); }
 .btn-danger-ghost { background: transparent; border-color: transparent; color: var(--danger-2); }
 .btn-danger-ghost:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+#pz-compare-dialog { max-width: min(72rem, 96vw); }
+.pz-compare-table td { vertical-align: top; }
+.pz-compare-table .badge { white-space: nowrap; }

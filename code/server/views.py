@@ -1123,6 +1123,26 @@ def pz_status_options(request):
 
 @login_required
 @permission_required('server.change_server_config', raise_exception=True)
+def pz_status_compare(request):
+    """Diff the saved INI against PZ's effective runtime options (on demand)."""
+    from . import pz_config, pz_options_compare, pz_stats
+
+    servername = pz_server.active_server_name() or pz_config.selected_profile_name()
+    try:
+        result = pz_options_compare.compare_configuration(servername=servername)
+    except pz_options_compare.CompareError as exc:
+        return JsonResponse(
+            {'ok': False, 'error': 'ini-empty', 'message': str(exc)}, status=409,
+        )
+    except pz_stats.PzStatsError as exc:
+        return JsonResponse(
+            {'ok': False, 'error': exc.kind, 'message': str(exc)}, status=409,
+        )
+    return JsonResponse({'ok': True, **result})
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
 @require_POST
 def pz_status_check_mods(request):
     """Ask PZ to check Workshop mod updates (answer is written to logs/chat)."""

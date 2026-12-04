@@ -40,7 +40,16 @@
       error: ds.i18nError || 'Could not load PZ statistics.',
       checking: ds.i18nChecking || 'Checking mods…',
       failed: ds.i18nFailed || 'Could not check mods.',
-      noOptions: ds.i18nNoOptions || 'No options match the filter.'
+      noOptions: ds.i18nNoOptions || 'No options match the filter.',
+    compareDifferent: ds.i18nCompareDifferent || 'Different',
+    compareMissing: ds.i18nCompareMissing || 'Only in INI',
+    compareRuntimeOnly: ds.i18nCompareRuntimeOnly || 'Only in runtime',
+    compareMatching: ds.i18nCompareMatching || 'matching',
+    compareSummary: ds.i18nCompareSummary || 'Differences: {different} · Only in INI: {missing} · Only in runtime: {runtime} · Matching: {matching}',
+    compareNoDifferences: ds.i18nCompareNoDifferences || 'No differences found.',
+    compareEmptyIni: ds.i18nCompareEmptyIni || 'The saved server INI is empty or does not exist.',
+    compareLoading: ds.i18nCompareLoading || 'Loading…',
+    compareError: ds.i18nCompareError || 'Could not compare the configuration.'
     };
   }
 
@@ -196,6 +205,7 @@
   // ---------- options dialog ----------
   var optionsLoaded = false;
   var optionsData = [];
+  var compareLoaded = false;
 
   function renderOptions() {
     var search = (el('pz-options-search') && el('pz-options-search').value || '').toLowerCase();
@@ -254,6 +264,74 @@
     });
   }
 
+  function renderCompare(payload) {
+    var summary = el('pz-compare-summary');
+    var body = el('pz-compare-body');
+    if (!body) return;
+    while (body.firstChild) body.removeChild(body.firstChild);
+    var counts = payload.counts || {};
+    if (summary) {
+      summary.textContent = T.compareSummary
+        .replace('{different}', counts.different || 0)
+        .replace('{missing}', counts.missing || 0)
+        .replace('{runtime}', counts.runtime_only || 0)
+        .replace('{matching}', counts.matching || 0);
+    }
+    var rows = payload.rows || [];
+    if (!rows.length) {
+      var empty = document.createElement('tr');
+      var cell = document.createElement('td');
+      cell.colSpan = 4; cell.className = 'muted'; cell.textContent = T.compareNoDifferences;
+      empty.appendChild(cell); body.appendChild(empty);
+      return;
+    }
+    var labels = {
+      different: { text: T.compareDifferent, cls: 'warn' },
+      missing: { text: T.compareMissing, cls: 'danger' },
+      runtime_only: { text: T.compareRuntimeOnly, cls: 'ok' }
+    };
+    rows.forEach(function (row) {
+      var tr = document.createElement('tr');
+      var key = document.createElement('td'); key.className = 'pz-option-key'; key.textContent = row.key;
+      var ini = document.createElement('td'); ini.className = 'pz-option-value'; ini.textContent = row.ini || '—';
+      var runtime = document.createElement('td'); runtime.className = 'pz-option-value'; runtime.textContent = row.runtime || '—';
+      var status = document.createElement('td');
+      var label = labels[row.status] || { text: row.status, cls: '' };
+      var badge = document.createElement('span'); badge.className = 'badge ' + label.cls; badge.textContent = label.text;
+      status.appendChild(badge);
+      tr.appendChild(key); tr.appendChild(ini); tr.appendChild(runtime); tr.appendChild(status);
+      body.appendChild(tr);
+    });
+  }
+
+  function openCompare() {
+    var dialog = el('pz-compare-dialog');
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', 'open');
+    if (compareLoaded) return;
+    var root = el('pz-status');
+    var summary = el('pz-compare-summary');
+    var body = el('pz-compare-body');
+    if (summary) summary.textContent = T.compareLoading;
+    if (body) {
+      while (body.firstChild) body.removeChild(body.firstChild);
+      var tr = document.createElement('tr');
+      var td = document.createElement('td'); td.colSpan = 4; td.className = 'muted'; td.textContent = T.compareLoading;
+      tr.appendChild(td); body.appendChild(tr);
+    }
+    fetchJSON(root.dataset.compareUrl).then(function (payload) {
+      if (payload.ok) {
+        compareLoaded = true;
+        renderCompare(payload);
+      } else {
+        if (summary) summary.textContent = payload.error === 'ini-empty' ? T.compareEmptyIni : (T[payload.error] || T.compareError);
+      }
+    }).catch(function () {
+      if (summary) summary.textContent = T.compareError;
+    });
+  }
+
   function checkMods() {
     var root = el('pz-status');
     var button = el('pz-check-mods');
@@ -289,6 +367,8 @@
     if (range) range.addEventListener('change', refreshHistory);
     var optionsBtn = el('pz-show-options');
     if (optionsBtn) optionsBtn.addEventListener('click', openOptions);
+    var compareBtn = el('pz-compare-options');
+    if (compareBtn) compareBtn.addEventListener('click', openCompare);
     var checkBtn = el('pz-check-mods');
     if (checkBtn) checkBtn.addEventListener('click', checkMods);
     var search = el('pz-options-search');
