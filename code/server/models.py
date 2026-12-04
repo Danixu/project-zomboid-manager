@@ -37,6 +37,7 @@ class UserProfile(models.Model):
             ('change_server_config', 'Can change server config'),
             ('use_rcon', 'Can use RCON console'),
             ('manage_pz_users', 'Can manage Project Zomboid users'),
+            ('view_live_map', 'Can view the live player map'),
         ]
 
 

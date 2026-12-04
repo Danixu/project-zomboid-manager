@@ -70,7 +70,7 @@
             <dt>{% trans "Cell" %}</dt><dd>{{ player.position.cell_x }}, {{ player.position.cell_y }}</dd>
             <dt>{% trans "Status" %}</dt><dd>{% if player.is_dead %}{% trans "Dead" %}{% else %}{% trans "In world" %}{% endif %}</dd>
           </dl>
-          <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-map' %}">{% trans "Open live map" %}</a>
+          {% if can_view_map %}<a class="btn btn-ghost btn-sm" href="{% url 'server:pz-map' %}">{% trans "Open live map" %}</a>{% endif %}
         {% else %}
           <p class="muted small">{% trans "This player is not currently in the world database." %}</p>
         {% endif %}

@@ -32,10 +32,14 @@
          href="{% url 'server:pz-status' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "PZ Status" %}
       </a>
+      {% endif %}
+      {% if perms.server.view_live_map %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-map' %}is-active{% endif %}"
          href="{% url 'server:pz-map' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'map' %}</span> {% trans "Live map" %}
       </a>
+      {% endif %}
+      {% if perms.server.view_server_status %}
       <a class="nav-item {% if request.resolver_match.url_name == 'pz-content' %}is-active{% endif %}"
          href="{% url 'server:pz-content' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'layers' %}</span> {% trans "Content browser" %}

@@ -2586,3 +2586,15 @@ msgstr "Mostrar jugadores"
 
 msgid "Show vehicles"
 msgstr "Mostrar vehículos"
+
+msgid "Can view the live player map"
+msgstr "Puede ver el mapa en vivo de jugadores"
+
+msgid "Click a tag to filter recipes."
+msgstr "Pulsa una etiqueta para filtrar las recetas."
+
+msgid "Clear tag filter"
+msgstr "Quitar filtro de etiqueta"
+
+msgid "Tag"
+msgstr "Etiqueta"

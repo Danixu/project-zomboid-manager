@@ -14,10 +14,11 @@
     of: ds.i18nOf || 'of',
     removed: ds.i18nRemoved || 'Removed',
     obsolete: ds.i18nObsolete || 'Obsolete',
-    ok: ds.i18nOk || 'OK'
+    ok: ds.i18nOk || 'OK',
+    tag: ds.i18nTag || 'Tag'
   };
 
-  var state = { kind: 'items', q: '', offset: 0, total: 0, rows: 0, loading: false };
+  var state = { kind: 'items', q: '', tag: '', offset: 0, total: 0, rows: 0, loading: false };
   var itemsTable = document.getElementById('content-items-table');
   var recipesTable = document.getElementById('content-recipes-table');
   var itemsBody = document.getElementById('content-items-body');
@@ -28,6 +29,9 @@
   var tabs = [document.getElementById('content-tab-items'), document.getElementById('content-tab-recipes')];
   var tagsEl = document.getElementById('content-tags');
   var tagList = document.getElementById('content-tag-list');
+  var tagFilter = document.getElementById('content-tag-filter');
+  var tagFilterLabel = document.getElementById('content-tag-filter-label');
+  var tagClear = document.getElementById('content-tag-clear');
 
   function clear(node) { while (node && node.firstChild) node.removeChild(node.firstChild); }
   function cell(text, className) {
@@ -72,15 +76,31 @@
     });
   }
 
+  function tagBadge(tag) {
+    var span = document.createElement('span');
+    span.className = 'badge';
+    span.textContent = tag;
+    return span;
+  }
+
   function renderRecipes(rows, reset) {
     if (reset) { clear(recipesBody); state.rows = 0; }
     if (reset && !rows.length) {
-      emptyRow(recipesBody, 1, T.noRecipes);
+      emptyRow(recipesBody, 2, T.noRecipes);
       return;
     }
     rows.forEach(function (row) {
       var tr = document.createElement('tr');
       tr.appendChild(cell(row.name, 'pz-content-name'));
+      var tagsTd = document.createElement('td');
+      var wrap = document.createElement('span');
+      wrap.className = 'pz-recipe-tags';
+      (row.tags || []).forEach(function (tag) {
+        wrap.appendChild(tagBadge(tag));
+      });
+      if (!wrap.children.length) wrap.textContent = '—';
+      tagsTd.appendChild(wrap);
+      tr.appendChild(tagsTd);
       recipesBody.appendChild(tr);
       state.rows++;
     });
@@ -95,11 +115,20 @@
     }
     tagsEl.hidden = false;
     tags.forEach(function (tag) {
-      var span = document.createElement('span');
-      span.className = 'badge';
-      span.textContent = tag;
-      tagList.appendChild(span);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'badge pz-tag-btn';
+      btn.textContent = tag;
+      btn.title = T.tag + ': ' + tag;
+      btn.addEventListener('click', function () { selectTag(tag); });
+      tagList.appendChild(btn);
     });
+  }
+
+  function updateTagFilter() {
+    if (!tagFilter) return;
+    tagFilter.hidden = !state.tag;
+    if (tagFilterLabel && state.tag) tagFilterLabel.textContent = T.tag + ': ' + state.tag;
   }
 
   function updateCount() {
@@ -108,16 +137,33 @@
     if (moreBtn) moreBtn.hidden = state.offset + state.rows >= state.total || state.loading;
   }
 
-  function setTab(kind) {
-    state.kind = kind;
-    state.offset = 0;
-    state.q = (search && search.value || '').trim();
+  function updateTables() {
+    if (itemsTable) itemsTable.hidden = state.kind !== 'items';
+    if (recipesTable) recipesTable.hidden = state.kind !== 'recipes';
     tabs.forEach(function (tab) {
       if (!tab) return;
-      tab.classList.toggle('is-active', tab.dataset.kind === kind);
+      tab.classList.toggle('is-active', tab.dataset.kind === state.kind);
     });
-    if (itemsTable) itemsTable.hidden = kind !== 'items';
-    if (recipesTable) recipesTable.hidden = kind !== 'recipes';
+  }
+
+  function setTab(kind) {
+    state.kind = kind;
+    state.tag = '';
+    state.offset = 0;
+    state.q = (search && search.value || '').trim();
+    updateTables();
+    updateTagFilter();
+    fetchData(true);
+  }
+
+  function selectTag(tag) {
+    state.kind = 'recipes';
+    state.tag = tag;
+    state.offset = 0;
+    state.q = '';
+    if (search) search.value = '';
+    updateTables();
+    updateTagFilter();
     fetchData(true);
   }
 
@@ -128,6 +174,7 @@
     try {
       var url = ds.dataUrl + '?kind=' + encodeURIComponent(state.kind) +
         '&q=' + encodeURIComponent(state.q) +
+        '&tag=' + encodeURIComponent(state.tag) +
         '&offset=' + encodeURIComponent(state.offset) +
         '&limit=100';
       var response = await fetch(url, {
@@ -143,7 +190,7 @@
       updateCount();
     } catch (e) {
       if (state.kind === 'items') emptyRow(itemsBody, 4, T.noItems);
-      else emptyRow(recipesBody, 1, T.noRecipes);
+      else emptyRow(recipesBody, 2, T.noRecipes);
     } finally {
       state.loading = false;
       if (moreBtn) moreBtn.disabled = false;
@@ -153,6 +200,14 @@
 
   if (tabs[0]) tabs[0].addEventListener('click', function () { setTab('items'); });
   if (tabs[1]) tabs[1].addEventListener('click', function () { setTab('recipes'); });
+  if (tagClear) {
+    tagClear.addEventListener('click', function () {
+      state.tag = '';
+      state.offset = 0;
+      updateTagFilter();
+      fetchData(true);
+    });
+  }
   if (search) {
     var timer = null;
     search.addEventListener('input', function () {

@@ -2687,6 +2687,7 @@ class PzMapTests(TestCase):
     def test_map_views(self):
         user = get_user_model().objects.create_user(username='map1', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
         self.client.force_login(user)
         with mock.patch('server.pz_map.snapshot', return_value={
                 'map_name': 'Muldraugh, KY', 'map_available': True,
@@ -2703,6 +2704,14 @@ class PzMapTests(TestCase):
         self.assertEqual(data.status_code, 200)
         self.assertEqual(data.json()['player_count'], 0)
         self.assertEqual(image.status_code, 404)
+
+    def test_map_requires_live_map_permission(self):
+        user = get_user_model().objects.create_user(username='map2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(reverse('server:pz-map')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('server:pz-map-data')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('server:pz-map-image')).status_code, 403)
 
 
 class PzPlayerProfileTests(TestCase):
@@ -2864,15 +2873,26 @@ class ContentBrowserTests(TestCase):
                 'All Recipes:\n0: MakeAxe\n1: MakeThing\n',
                 encoding='utf-8',
             )
+            scripts = base / 'scripts'
+            scripts.mkdir()
+            (scripts / 'recipes.txt').write_text(
+                'craftRecipe MakeAxe\n{\n    Tags = Cooking;TestTag,\n}\n',
+                encoding='utf-8',
+            )
             with mock.patch('server.pz_map.world_dir', return_value=world), \
-                 mock.patch('server.pz_content._recipes_path', return_value=crafting / 'AllRecipes.txt'):
+                 mock.patch('server.pz_content._recipes_path', return_value=crafting / 'AllRecipes.txt'), \
+                 mock.patch('server.pz_content._script_roots', return_value=[scripts]):
+                pz_content._CACHE.clear()
                 items = pz_content.search_items()
                 recipes = pz_content.search_recipes()
                 filtered = pz_content.search_items('mymod')
+                by_tag = pz_content.search_recipes(tag='cooking')
         self.assertEqual(items['total'], 2)
         self.assertEqual(recipes['total'], 2)
-        self.assertEqual(recipes['tags'], ['tagone', 'tagtwo'])
+        self.assertEqual(recipes['tags'], ['Cooking', 'TestTag'])
         self.assertEqual(filtered['total'], 1)
+        self.assertEqual(by_tag['total'], 1)
+        self.assertEqual(by_tag['rows'][0]['tags'], ['Cooking', 'TestTag'])
 
 
 class PrometheusTests(TestCase):

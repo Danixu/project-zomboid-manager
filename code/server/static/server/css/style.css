@@ -1133,3 +1133,9 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 }
 .pz-prometheus #prom-note { margin: .45rem 0 0; }
 .pz-prometheus #prom-samples { margin: .55rem 0 0; }
+.pz-tag-btn { cursor: pointer; color: var(--text-muted); font-family: inherit; }
+.pz-tag-btn:hover { color: var(--accent-2); border-color: var(--accent-line); }
+.pz-tag-filter { display: inline-flex; align-items: center; gap: .35rem; }
+.pz-tag-filter button { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; padding: 0 .15rem; line-height: 1; }
+.pz-tag-filter button:hover { color: var(--danger-2); }
+.pz-recipe-tags { display: inline-flex; flex-wrap: wrap; gap: .25rem; }

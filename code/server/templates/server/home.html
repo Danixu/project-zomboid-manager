@@ -27,6 +27,8 @@
     <div class="home-hero-actions">
       {% if perms.server.view_server_status %}
         <a class="btn btn-ghost" href="{% url 'server:pz-status' %}">{% trans "PZ Status" %}</a>
+      {% endif %}
+      {% if perms.server.view_live_map %}
         <a class="btn btn-ghost" href="{% url 'server:pz-map' %}">{% trans "Live map" %}</a>
       {% endif %}
       {% if perms.server.change_server_config %}

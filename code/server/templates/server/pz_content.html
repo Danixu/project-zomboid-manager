@@ -18,7 +18,8 @@
     data-i18n-of="{% trans 'of' %}"
     data-i18n-removed="{% trans 'Removed' %}"
     data-i18n-obsolete="{% trans 'Obsolete' %}"
-    data-i18n-ok="{% trans 'OK' %}">
+    data-i18n-ok="{% trans 'OK' %}"
+    data-i18n-tag="{% trans 'Tag' %}">
 
     <header class="card-head pzu-head">
       <div>
@@ -36,12 +37,22 @@
       <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.obsolete }}</span><span class="pzu-stat-label">{% trans "Obsolete" %}</span></div>
     </div>
 
+    <details class="pz-content-tags" id="content-tags" hidden>
+      <summary>{% trans "Crafting tags" %}</summary>
+      <p class="muted small">{% trans "Click a tag to filter recipes." %}</p>
+      <div class="pz-tag-list" id="content-tag-list"></div>
+    </details>
+
     <div class="pz-content-toolbar">
       <div class="pz-content-tabs" role="tablist">
         <button type="button" class="btn btn-ghost is-active" id="content-tab-items" data-kind="items">{% trans "Items" %}</button>
         <button type="button" class="btn btn-ghost" id="content-tab-recipes" data-kind="recipes">{% trans "Recipes" %}</button>
       </div>
       <input type="search" id="content-search" placeholder="{% trans 'Search items or recipes…' %}" aria-label="{% trans 'Search items or recipes' %}" autocomplete="off">
+      <span class="badge pz-tag-filter" id="content-tag-filter" hidden>
+        <span id="content-tag-filter-label"></span>
+        <button type="button" id="content-tag-clear" aria-label="{% trans 'Clear tag filter' %}">×</button>
+      </span>
       <span class="muted small" id="content-count"></span>
     </div>
 
@@ -51,8 +62,8 @@
         <tbody id="content-items-body"><tr><td colspan="4" class="muted">…</td></tr></tbody>
       </table>
       <table class="table pz-content-table" id="content-recipes-table" hidden>
-        <thead><tr><th>{% trans "Recipe" %}</th></tr></thead>
-        <tbody id="content-recipes-body"><tr><td class="muted">…</td></tr></tbody>
+        <thead><tr><th>{% trans "Recipe" %}</th><th>{% trans "Tags" %}</th></tr></thead>
+        <tbody id="content-recipes-body"><tr><td colspan="2" class="muted">…</td></tr></tbody>
       </table>
     </div>
 
@@ -60,10 +71,6 @@
       <button type="button" class="btn btn-ghost" id="content-more" hidden>{% trans "Load more" %}</button>
     </div>
 
-    <details class="pz-content-tags" id="content-tags" hidden>
-      <summary>{% trans "Crafting tags" %}</summary>
-      <div class="pz-tag-list" id="content-tag-list"></div>
-    </details>
   </section>
 {% endblock %}
 

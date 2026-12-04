@@ -872,6 +872,7 @@ def pz_user_action(request):
 # --- PZ live statistics (RCON stats) ------------------------------------
 
 PZ_STATUS_PERM = 'server.view_server_status'
+PZ_MAP_PERM = 'server.view_live_map'
 
 
 @login_required
@@ -1068,6 +1069,7 @@ def pz_content_data(request):
 
     kind = (request.GET.get('kind') or 'items').strip().lower()
     query = (request.GET.get('q') or '').strip()
+    tag = (request.GET.get('tag') or '').strip()
     try:
         limit = int(request.GET.get('limit', 100))
     except (TypeError, ValueError):
@@ -1077,7 +1079,9 @@ def pz_content_data(request):
     except (TypeError, ValueError):
         offset = 0
     if kind == 'recipes':
-        payload = pz_content_module.search_recipes(query, limit=limit, offset=offset)
+        payload = pz_content_module.search_recipes(
+            query, limit=limit, offset=offset, tag=tag
+        )
     else:
         payload = pz_content_module.search_items(query, limit=limit, offset=offset)
     return JsonResponse({'ok': True, **payload})
@@ -1086,7 +1090,7 @@ def pz_content_data(request):
 # --- Live world map -----------------------------------------------------
 
 @login_required
-@permission_required(PZ_STATUS_PERM, raise_exception=True)
+@permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map(request):
     """Live player/vehicle map."""
     from . import pz_map as pz_map_module
@@ -1098,7 +1102,7 @@ def pz_map(request):
 
 
 @login_required
-@permission_required(PZ_STATUS_PERM, raise_exception=True)
+@permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map_data(request):
     """JSON snapshot of player/vehicle positions and map metadata."""
     from . import pz_map as pz_map_module
@@ -1115,7 +1119,7 @@ def pz_map_data(request):
 
 
 @login_required
-@permission_required(PZ_STATUS_PERM, raise_exception=True)
+@permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map_image(request):
     """Cached JPEG preview of the configured map (generated on first use)."""
     from . import pz_map as pz_map_module
@@ -1239,6 +1243,7 @@ def pz_player(request, username: str):
         'perk_lines': perk_lines,
         'lock': lock,
         'servername': servername,
+        'can_view_map': request.user.has_perm(PZ_MAP_PERM),
     })
 
 
