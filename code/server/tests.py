@@ -3595,6 +3595,7 @@ class PzMapTests(TestCase):
         conn.commit(); conn.close()
 
     def test_snapshot_reads_players_and_vehicles(self):
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             self._mk_world(cache)
@@ -3604,13 +3605,77 @@ class PzMapTests(TestCase):
                  mock.patch('server.pz_map.map_bounds', return_value={
                      'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
                  }), \
-                 mock.patch('server.pz_map.map_image_path', return_value=None):
+                 mock.patch('server.pz_map.map_image_path', return_value=None), \
+                 mock.patch('server.pz_server.is_running', return_value=True), \
+                 mock.patch('server.pz_users.rcon_status', return_value={
+                     'ready': True, 'transport': 'rcon', 'reason': '',
+                 }), \
+                 mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+                 mock.patch('server.rcon.rcon_execute', return_value='Players connected (1): \n-alice\n'):
                 data = pz_map.snapshot()
         self.assertEqual(data['player_count'], 1)
+        self.assertTrue(data['players'][0]['online'])
         self.assertEqual(data['players'][0]['username'], 'alice')
         self.assertEqual(data['players'][0]['steamid'], '76561198174368415')
         self.assertEqual(data['players'][0]['position']['left'], 1.776)
         self.assertEqual(data['vehicle_count'], 1)
+
+    def test_snapshot_marks_disconnected_players_as_last_known(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._mk_world(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_map.server_name', return_value='servertest'), \
+                 mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+                 mock.patch('server.pz_map.map_bounds', return_value={
+                     'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
+                 }), \
+                 mock.patch('server.pz_map.map_image_path', return_value=None), \
+                 mock.patch('server.pz_server.is_running', return_value=False):
+                data = pz_map.snapshot()
+        self.assertFalse(data['players'][0]['online'])
+        self.assertEqual(data['player_count'], 0)
+
+    def test_snapshot_player_is_online_only_if_rcon_lists_it(self):
+        cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._mk_world(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_map.server_name', return_value='servertest'), \
+                 mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+                 mock.patch('server.pz_map.map_bounds', return_value={
+                     'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
+                 }), \
+                 mock.patch('server.pz_map.map_image_path', return_value=None), \
+                 mock.patch('server.pz_server.is_running', return_value=True), \
+                 mock.patch('server.pz_users.rcon_status', return_value={
+                     'ready': True, 'transport': 'rcon', 'reason': '',
+                 }), \
+                 mock.patch('server.rcon_config.resolve_rcon_config', return_value=cfg), \
+                 mock.patch('server.rcon.rcon_execute', return_value='Players connected (0): \n'):
+                data = pz_map.snapshot()
+        self.assertFalse(data['players'][0]['online'])
+        self.assertEqual(data['player_count'], 0)
+
+    def test_snapshot_marks_players_unknown_without_rcon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._mk_world(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_map.server_name', return_value='servertest'), \
+                 mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+                 mock.patch('server.pz_map.map_bounds', return_value={
+                     'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
+                 }), \
+                 mock.patch('server.pz_map.map_image_path', return_value=None), \
+                 mock.patch('server.pz_server.is_running', return_value=True), \
+                 mock.patch('server.pz_users.rcon_status', return_value={
+                     'ready': False, 'transport': 'waiting', 'reason': 'rcon-not-ready',
+                 }):
+                data = pz_map.snapshot()
+        self.assertIsNone(data['players'][0]['online'])
+        self.assertFalse(data['online_known'])
 
     def test_percent_outside_bounds(self):
         bounds = {'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52}
@@ -3672,6 +3737,35 @@ class PzPlayerProfileTests(TestCase):
             response = self.client.get(reverse('server:pz-player', args=['alice']))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'alice')
+
+    def test_position_matches_by_steamid_when_in_game_name_differs(self):
+        user = get_user_model().objects.create_user(username='profilepz3', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        profile = {
+            'user': {'username': 'alice', 'role_name': 'user', 'steamid': '76561198000000000',
+                     'lastConnection': '2026-01-01', 'displayName': 'Alice',
+                     'has_password': True, 'ownerid': '', 'googleKey': ''},
+            'auth_type': 1, 'auth_type_name': 'Username & password', 'has_2fa': False,
+            'warning_points': 0, 'suspicion_points': 0, 'kicks': 0, 'bans_count': 0,
+            'notes': 0, 'suspicious_events': 0, 'dupe_items': 0, 'lua_checksum': 0,
+            'unauthorized_packets': 0, 'last_update': '', 'events': [], 'bans': [], 'tickets': [],
+        }
+        player = {
+            'id': 1, 'username': 'ingame_alice', 'name': 'Alice In Game',
+            'steamid': '76561198000000000', 'x': 6400.0, 'y': 5500.0, 'z': 0.0,
+            'is_dead': False, 'online': True,
+            'position': {'left': 50.0, 'top': 50.0, 'inside': True, 'cell_x': 25.0, 'cell_y': 21.5},
+        }
+        lock = {'locked': False, 'selected': 'servertest', 'active': 'servertest', 'running': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.user_profile', return_value=profile), \
+             mock.patch('server.pz_map.players', return_value=[player]), \
+             mock.patch('server.pz_logs.read_tail', side_effect=__import__('server.pz_logs', fromlist=['LogSourceError']).LogSourceError('none')):
+            response = self.client.get(reverse('server:pz-player', args=['alice']))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '6400, 5500, 0')
+        self.assertContains(response, '25,0, 21,5')
 
     def test_missing_user_404(self):
         user = get_user_model().objects.create_user(username='profilepz2', password='x')

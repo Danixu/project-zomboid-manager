@@ -72,26 +72,64 @@ def _text(value) -> str:
     return '' if value is None else str(value).strip()
 
 
-def players(servername: str | None = None) -> list[dict]:
+def _online_player_names(servername: str | None = None) -> set[str] | None:
+    """Names reported by RCON ``players``; None when it cannot be determined."""
+    if not pz_server.is_running():
+        return set()
+    try:
+        status = pz_users.rcon_status(servername)
+        if not status.get('ready') or status.get('transport') != 'rcon':
+            return None
+        from . import rcon, rcon_config
+
+        cfg = rcon_config.resolve_rcon_config(servername=servername)
+        output = rcon.rcon_execute(
+            cfg.host, cfg.port, cfg.password, 'players',
+            timeout=min(float(cfg.timeout or 2.0), 2.0),
+        )
+    except Exception:  # noqa: BLE001 - map must stay best-effort
+        return None
+    names: set[str] = set()
+    for line in (output or '').splitlines():
+        line = line.strip()
+        if line.startswith('-'):
+            name = line[1:].strip()
+            if name:
+                names.add(name.casefold())
+    return names
+
+
+def players(
+    servername: str | None = None,
+    *,
+    with_online: bool = False,
+) -> list[dict]:
     path = world_dir(servername) / 'players.db'
     rows = _read_db(
         path,
         'SELECT id, username, name, steamid, x, y, z, isDead, playerIndex '
         'FROM networkPlayers ORDER BY id',
     )
+    online_names = _online_player_names(servername) if with_online else None
     out = []
     for row in rows:
+        username = _text(row['username']) or _text(row['name'])
+        name = _text(row['name'])
+        if online_names is None:
+            online = None
+        else:
+            online = (username or name).casefold() in online_names
         out.append({
             'id': row['id'],
-            'username': _text(row['username']) or _text(row['name']),
-            'name': _text(row['name']),
+            'username': username,
+            'name': name,
             'steamid': _text(row['steamid']),
             'x': float(row['x']) if row['x'] is not None else None,
             'y': float(row['y']) if row['y'] is not None else None,
             'z': float(row['z']) if row['z'] is not None else 0.0,
             'is_dead': bool(row['isDead']),
             'player_index': row['playerIndex'],
-            'online': True,
+            'online': online,
         })
     return [p for p in out if p['x'] is not None and p['y'] is not None]
 
@@ -250,8 +288,13 @@ def snapshot(servername: str | None = None) -> dict:
     bounds = map_bounds(name)
     source = map_image_path(name)
     size = image_size(source)
-    player_rows = players(servername)
+    player_rows = players(servername, with_online=True)
     vehicle_rows, vehicle_total = vehicles(servername)
+    online_known = all(p['online'] is not None for p in player_rows)
+    player_count = (
+        sum(1 for p in player_rows if p['online'])
+        if online_known and player_rows else len(player_rows)
+    )
     for row in player_rows:
         row['position'] = _percent(row['x'], row['y'], bounds)
     for row in vehicle_rows:
@@ -262,7 +305,8 @@ def snapshot(servername: str | None = None) -> dict:
         'image_size': list(size) if size else None,
         'bounds': bounds,
         'players': player_rows,
-        'player_count': len(player_rows),
+        'player_count': player_count,
+        'online_known': online_known,
         'vehicles': vehicle_rows,
         'vehicle_count': vehicle_total,
         'vehicles_truncated': vehicle_total > len(vehicle_rows),

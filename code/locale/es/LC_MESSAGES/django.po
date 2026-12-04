@@ -2952,3 +2952,12 @@ msgstr "RCON está desactivado y la consola de PZ no está disponible."
 
 msgid "RCON is not ready yet. Wait for the server to finish starting; this page will unlock automatically."
 msgstr "RCON aún no está disponible. Espera a que el servidor termine de arrancar; esta página se desbloqueará automáticamente."
+
+msgid "Last known"
+msgstr "Última posición"
+
+msgid "Unknown"
+msgstr "Desconocido"
+
+msgid "Players / last known positions"
+msgstr "Jugadores / últimas posiciones conocidas"

@@ -21,6 +21,8 @@
     vehiclesLimited: ds.i18nVehiclesLimited || 'Showing up to {count} vehicles',
     noMap: ds.i18nNoMap || 'Map preview not available.',
     online: ds.i18nOnline || 'Online',
+    lastKnown: ds.i18nLastKnown || 'Last known',
+    unknown: ds.i18nUnknown || 'Unknown',
     dead: ds.i18nDead || 'Dead',
     cell: ds.i18nCell || 'Cell'
   };
@@ -128,6 +130,7 @@
       (data.players || []).forEach(function (player) {
         var marker = makeMarker('player', player, player.username || player.name || '');
         if (player.is_dead) marker.classList.add('is-dead');
+        if (player.online === false) marker.classList.add('is-offline');
         if (player.steamid) marker.dataset.steamid = player.steamid;
         markers.appendChild(marker);
       });
@@ -169,8 +172,19 @@
 
       var statusTd = document.createElement('td');
       var badgeEl = document.createElement('span');
-      badgeEl.className = 'badge ' + (player.is_dead ? 'danger' : 'ok');
-      badgeEl.textContent = player.is_dead ? T.dead : T.online;
+      if (player.is_dead) {
+        badgeEl.className = 'badge danger';
+        badgeEl.textContent = T.dead;
+      } else if (player.online === true) {
+        badgeEl.className = 'badge ok';
+        badgeEl.textContent = T.online;
+      } else if (player.online === false) {
+        badgeEl.className = 'badge warn';
+        badgeEl.textContent = T.lastKnown;
+      } else {
+        badgeEl.className = 'badge warn';
+        badgeEl.textContent = T.unknown;
+      }
       statusTd.appendChild(badgeEl);
       tr.appendChild(statusTd);
 

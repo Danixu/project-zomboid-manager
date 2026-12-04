@@ -1275,3 +1275,4 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .adv-rich-surface:empty::before { content: attr(data-placeholder); color: var(--text-muted); pointer-events: none; }
 .adv-rich-source[hidden] { display: none; }
 .adv-rich-surface { color: #0080ff; }
+.pz-marker.is-offline { opacity: .5; filter: grayscale(.7); }

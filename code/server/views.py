@@ -1325,11 +1325,13 @@ def pz_player(request, username: str):
     if profile is None:
         raise Http404(_('Project Zomboid user not found.'))
 
+    profile_steamid = str((profile.get('user') or {}).get('steamid') or '').strip()
     player = next(
         (
             p for p in pz_map.players(servername)
             if (p.get('username') or '').casefold() == username.casefold()
             or (p.get('name') or '').casefold() == username.casefold()
+            or (profile_steamid and (p.get('steamid') or '') == profile_steamid)
         ),
         None,
     )
