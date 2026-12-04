@@ -1225,8 +1225,16 @@ def pz_map(request):
     """Live player/vehicle map."""
     from . import pz_map as pz_map_module
 
+    name = pz_map_module.map_name()
+    source = pz_map_module.map_image_path(name)
+    try:
+        image_mtime = int(source.stat().st_mtime) if source else 0
+    except OSError:
+        image_mtime = 0
     return render(request, 'server/pz_map.html', {
-        'map_name': pz_map_module.map_name(),
+        'map_name': name,
+        'image_available': source is not None,
+        'image_mtime': image_mtime,
         'can_manage_users': request.user.has_perm(PZU_PERM),
     })
 

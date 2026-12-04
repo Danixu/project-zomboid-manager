@@ -80,7 +80,8 @@
       state.imageKey = key;
       state.imageLoaded = false;
       state.imageError = false;
-      image.src = data.image_url + '?v=' + encodeURIComponent(data.image_mtime || '');
+      var src = data.image_url + '?v=' + encodeURIComponent(data.image_mtime || '');
+      if (image.getAttribute('src') !== src) image.src = src;
     }
     image.hidden = false;
     if (grid) grid.hidden = true;

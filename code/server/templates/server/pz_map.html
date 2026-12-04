@@ -61,7 +61,8 @@
 
     <div class="pz-map-viewport" id="pz-map-viewport">
       <div class="pz-map-canvas" id="pz-map-canvas">
-        <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false">
+        <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
+             {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}"{% else %}hidden{% endif %}>
         <div class="pz-map-grid" id="pz-map-grid" hidden></div>
         <div class="pz-map-markers" id="pz-map-markers"></div>
       </div>

@@ -3705,6 +3705,16 @@ class PzMapTests(TestCase):
         self.assertEqual(data.json()['player_count'], 0)
         self.assertEqual(image.status_code, 404)
 
+    def test_map_image_is_emitted_before_ajax_data(self):
+        user = get_user_model().objects.create_user(username='mapimg', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
+            response = self.client.get(reverse('server:pz-map'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'src="/pz-map/image/?v=0"')
+
     def test_map_requires_live_map_permission(self):
         user = get_user_model().objects.create_user(username='map2', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
