@@ -581,6 +581,70 @@ def list_tickets(servername: str | None = None) -> dict:
     }
 
 
+AUTH_TYPES = {
+    1: 'Username & password',
+    2: 'Google Auth',
+    3: 'Two-factor',
+}
+
+
+def user_profile(username: str, servername: str | None = None) -> dict | None:
+    """Everything read-only we know about one PZ whitelist user."""
+    wanted = (username or '').strip().casefold()
+    if not wanted:
+        return None
+    users = list_users(servername=servername)
+    user = next(
+        (u for u in users if (u.get('username') or '').strip().casefold() == wanted),
+        None,
+    )
+    if user is None:
+        return None
+
+    summary = moderation_summary(servername=servername)
+    mod_row = next(
+        (r for r in summary['users'] if r['username'].casefold() == wanted),
+        None,
+    )
+    events = [
+        e for e in summary['events']
+        if e['username'].casefold() == wanted
+    ]
+    bans = [
+        e for e in list_bans(servername=servername).get('entries', [])
+        if (e.get('username') or '').casefold() == wanted
+        or (
+            user.get('steamid')
+            and (e.get('steamid') or '') == user.get('steamid')
+        )
+    ]
+    tickets = [
+        t for t in list_tickets(servername=servername).get('all', [])
+        if (t.get('author') or '').casefold() == wanted
+    ]
+
+    auth_type = int(user.get('authType') or 1)
+    return {
+        'user': user,
+        'auth_type': auth_type,
+        'auth_type_name': AUTH_TYPES.get(auth_type, str(auth_type)),
+        'has_2fa': bool((user.get('googleKey') or '').strip()),
+        'warning_points': mod_row['warning_points'] if mod_row else 0,
+        'suspicion_points': mod_row['suspicion_points'] if mod_row else 0,
+        'kicks': mod_row['kicks'] if mod_row else 0,
+        'bans_count': mod_row['bans'] if mod_row else 0,
+        'notes': mod_row['notes'] if mod_row else 0,
+        'suspicious_events': mod_row['suspicious_events'] if mod_row else 0,
+        'dupe_items': mod_row['dupe_items'] if mod_row else 0,
+        'lua_checksum': mod_row['lua_checksum'] if mod_row else 0,
+        'unauthorized_packets': mod_row['unauthorized_packets'] if mod_row else 0,
+        'last_update': mod_row['last_update'] if mod_row else '',
+        'events': events,
+        'bans': bans,
+        'tickets': tickets,
+    }
+
+
 def execute_command(command: str, *, servername: str | None = None) -> dict:
     """Deliver one user-management command via RCON or the console FIFO.
 

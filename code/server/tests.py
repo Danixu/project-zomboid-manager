@@ -2630,3 +2630,145 @@ class BackupsViewTests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'backup_1.zip')
         self.assertEqual(download.status_code, 200)
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: live map, player profile, mod health
+# ---------------------------------------------------------------------------
+
+from . import pz_map, pz_mods  # noqa: E402
+
+
+class PzMapTests(TestCase):
+    def _mk_world(self, cache):
+        import sqlite3
+        world = cache / 'Saves' / 'Multiplayer' / 'servertest'
+        world.mkdir(parents=True)
+        conn = sqlite3.connect(world / 'players.db')
+        conn.executescript("""
+        CREATE TABLE networkPlayers(id INTEGER, world TEXT, username TEXT, playerIndex INTEGER,
+          name TEXT, steamid TEXT, x FLOAT, y FLOAT, z FLOAT, worldversion INTEGER,
+          data BLOB, isDead BOOLEAN, splitUsername TEXT);
+        INSERT INTO networkPlayers VALUES(1,'w','alice',0,'Alice','7656',300,300,0,1,NULL,0,'');
+        """)
+        conn.commit(); conn.close()
+        conn = sqlite3.connect(world / 'vehicles.db')
+        conn.executescript("""
+        CREATE TABLE vehicles(id INTEGER, wx INTEGER, wy INTEGER, x FLOAT, y FLOAT,
+          inMeta BOOLEAN, worldversion INTEGER, data BLOB);
+        INSERT INTO vehicles VALUES(1,0,0,600,600,0,1,NULL);
+        """)
+        conn.commit(); conn.close()
+
+    def test_snapshot_reads_players_and_vehicles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._mk_world(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_map.server_name', return_value='servertest'), \
+                 mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+                 mock.patch('server.pz_map.map_bounds', return_value={
+                     'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52,
+                 }), \
+                 mock.patch('server.pz_map.map_image_path', return_value=None):
+                data = pz_map.snapshot()
+        self.assertEqual(data['player_count'], 1)
+        self.assertEqual(data['players'][0]['username'], 'alice')
+        self.assertEqual(data['players'][0]['position']['left'], 1.776)
+        self.assertEqual(data['vehicle_count'], 1)
+
+    def test_percent_outside_bounds(self):
+        bounds = {'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52}
+        pos = pz_map._percent(-300, 300 * 100, bounds)
+        self.assertFalse(pos['inside'])
+        self.assertEqual(pos['left'], 0.0)
+        self.assertEqual(pos['top'], 100.0)
+
+    def test_map_views(self):
+        user = get_user_model().objects.create_user(username='map1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_map.snapshot', return_value={
+                'map_name': 'Muldraugh, KY', 'map_available': True,
+                'image_size': [100, 80], 'bounds': {'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52},
+                'players': [], 'player_count': 0, 'vehicles': [], 'vehicle_count': 0,
+                'vehicles_truncated': False, 'running': True, 'servername': 'servertest',
+             }), \
+             mock.patch('server.pz_map.map_image_path', return_value=None), \
+             mock.patch('server.pz_map.preview_path', return_value=None):
+            page = self.client.get(reverse('server:pz-map'))
+            data = self.client.get(reverse('server:pz-map-data'))
+            image = self.client.get(reverse('server:pz-map-image'))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(data.status_code, 200)
+        self.assertEqual(data.json()['player_count'], 0)
+        self.assertEqual(image.status_code, 404)
+
+
+class PzPlayerProfileTests(TestCase):
+    def test_page_renders(self):
+        user = get_user_model().objects.create_user(username='profilepz', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        profile = {
+            'user': {'username': 'alice', 'role_name': 'user', 'steamid': '7656',
+                     'lastConnection': '2026-01-01', 'displayName': 'Alice',
+                     'has_password': True, 'ownerid': '', 'googleKey': ''},
+            'auth_type': 1, 'auth_type_name': 'Username & password', 'has_2fa': False,
+            'warning_points': 2, 'suspicion_points': 0, 'kicks': 1, 'bans_count': 0,
+            'notes': 0, 'suspicious_events': 0, 'dupe_items': 0, 'lua_checksum': 0,
+            'unauthorized_packets': 0, 'last_update': '2026-01-01',
+            'events': [], 'bans': [], 'tickets': [],
+        }
+        lock = {'locked': False, 'selected': 'servertest', 'active': 'servertest', 'running': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.user_profile', return_value=profile), \
+             mock.patch('server.pz_map.players', return_value=[]), \
+             mock.patch('server.pz_logs.read_tail', side_effect=__import__('server.pz_logs', fromlist=['LogSourceError']).LogSourceError('none')):
+            response = self.client.get(reverse('server:pz-player', args=['alice']))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'alice')
+
+    def test_missing_user_404(self):
+        user = get_user_model().objects.create_user(username='profilepz2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        lock = {'locked': False, 'selected': 'servertest', 'active': 'servertest', 'running': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.user_profile', return_value=None):
+            response = self.client.get(reverse('server:pz-player', args=['nobody']))
+        self.assertEqual(response.status_code, 404)
+
+
+class PzModsTests(TestCase):
+    def test_health_reads_installed_and_world_items(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            content = base / 'content'
+            item = content / '111' / 'mods' / 'Alpha'
+            item.mkdir(parents=True)
+            (item / 'mod.info').write_text('name=Alpha\nid=AlphaMod\nversion=1.0\n')
+            world = base / 'world'
+            world.mkdir()
+            (world / 'WorldDictionaryReadable.lua').write_text(
+                '\t{ fulltype = "Alpha.Item", modID = "AlphaMod", '
+                'obsolete = false, removed = false }\n'
+            )
+            with mock.patch('server.pz_config._cache_dir', return_value=base), \
+                 mock.patch('server.pz_config.workshop_content_dir', return_value=content), \
+                 mock.patch('server.pz_mods.pz_config.load', return_value={
+                     'WORKSHOP_IDS': '111', 'MOD_IDS': 'AlphaMod',
+                 }), \
+                 mock.patch('server.pz_mods.pz_config.profile', return_value={}), \
+                 mock.patch('server.pz_map.world_dir', return_value=world), \
+                 mock.patch('server.pz_mods.log_health', return_value={
+                     'available': True, 'path': '', 'errors': 2, 'warnings': 1,
+                     'workshop_updates': 0, 'lua_errors': 0, 'recent_errors': [],
+                 }), \
+                 mock.patch('server.pz_server.is_running', return_value=False):
+                data = pz_mods.health()
+        self.assertEqual(data['totals']['installed_items'], 1)
+        self.assertEqual(data['totals']['installed_mods'], 1)
+        self.assertEqual(data['totals']['world_items'], 1)
+        self.assertEqual(data['totals']['missing'], 0)
+        self.assertEqual(data['installed'][0]['item_count'], 1)

@@ -327,9 +327,11 @@ También se puede cruzar `stats version` con la build de SteamCMD para avisar de
 
 ### Fase 2 — más trabajo
 
-- [ ] **Mapa en vivo** con `players.db`, `vehicles.db` y `worldmap.png`.
-- [ ] **Perfil de jugador PZ**: última conexión, auth/2FA, warning points, historial de kicks/bans, perks.
-- [ ] **Salud de mods**: objetos del `WorldDictionary`, eliminados/obsoletos, errores de carga, mods desactualizados.
+- [x] **Mapa en vivo** con `players.db`, `vehicles.db` y `worldmap.png`.
+- [x] **Perfil de jugador PZ**: última conexión, auth/2FA, warning points, historial de kicks/bans, perks.
+- [x] **Salud de mods**: objetos del `WorldDictionary`, eliminados/obsoletos, errores de carga, mods desactualizados.
+
+> Fase 2 implementada: mapa en vivo con jugadores/vehículos y preview cacheado del `worldmap.png`, perfil individual de jugador PZ con acceso desde Usuarios PZ/Moderación, y página de salud de mods con registro de objetos, errores y comprobación de actualizaciones.
 
 ### Fase 3 — avanzado
 

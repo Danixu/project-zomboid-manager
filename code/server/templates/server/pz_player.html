@@ -1,0 +1,161 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load pz_icons %}
+
+{% block title %}{{ user.username }} · {% trans "PZ player" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "PZ player" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-player">
+    <header class="pz-player-head">
+      <div class="pz-player-identity">
+        <span class="pzu-avatar pz-player-avatar">{{ user.username|first|upper }}</span>
+        <div>
+          <h1 class="card-title">{{ user.username }}</h1>
+          <p class="muted small">
+            {% if user.displayName %}{{ user.displayName }} · {% endif %}
+            {{ user.role_name|default:"—" }}
+            {% if player %}
+              <span class="badge {% if player.is_dead %}danger{% else %}ok{% endif %}">
+                {% if player.is_dead %}{% trans "Dead" %}{% else %}{% trans "In world" %}{% endif %}
+              </span>
+            {% else %}
+              <span class="badge">{% trans "Not in world" %}</span>
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      <div class="pz-player-actions">
+        <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-users' %}">{% trans "Back to users" %}</a>
+        <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-moderation' %}">{% trans "Moderation" %}</a>
+      </div>
+    </header>
+
+    {% if lock.locked and lock.running %}
+      <ul class="messages">
+        <li class="warning">
+          {% blocktrans with selected=lock.selected active=lock.active %}The selected profile is “{{ selected }}” but the running server uses “{{ active }}”. This profile may belong to a different server.{% endblocktrans %}
+        </li>
+      </ul>
+    {% endif %}
+
+    <div class="pzu-stats">
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ profile.warning_points }}</span><span class="pzu-stat-label">{% trans "Warning points" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ profile.suspicion_points }}</span><span class="pzu-stat-label">{% trans "Suspicion points" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ profile.kicks }}</span><span class="pzu-stat-label">{% trans "Kicks" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ profile.bans_count }}</span><span class="pzu-stat-label">{% trans "Bans" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ profile.tickets|length }}</span><span class="pzu-stat-label">{% trans "Help tickets" %}</span></div>
+    </div>
+
+    <div class="pz-player-grid">
+      <div class="pz-detail-card">
+        <h3>{% trans "Account" %}</h3>
+        <dl class="pz-details">
+          <dt>{% trans "SteamID" %}</dt><dd>{{ user.steamid|default:"—" }}</dd>
+          <dt>{% trans "Display name" %}</dt><dd>{{ user.displayName|default:"—" }}</dd>
+          <dt>{% trans "Role" %}</dt><dd>{{ user.role_name|default:"—" }}</dd>
+          <dt>{% trans "Last connection" %}</dt><dd>{{ user.lastConnection|default:"—" }}</dd>
+          <dt>{% trans "Auth type" %}</dt><dd>{{ auth_label }}</dd>
+          <dt>{% trans "Two-factor" %}</dt><dd>{% if profile.has_2fa %}{% trans "Active" %}{% else %}{% trans "Inactive" %}{% endif %}</dd>
+          <dt>{% trans "Password" %}</dt><dd>{% if user.has_password %}{% trans "Set" %}{% else %}{% trans "Not set" %}{% endif %}</dd>
+          <dt>{% trans "Owner ID" %}</dt><dd>{{ user.ownerid|default:"—" }}</dd>
+        </dl>
+      </div>
+
+      <div class="pz-detail-card">
+        <h3>{% trans "Position" %}</h3>
+        {% if player and player.position %}
+          <dl class="pz-details">
+            <dt>{% trans "Coordinates" %}</dt><dd>{{ player.x|floatformat:0 }}, {{ player.y|floatformat:0 }}, {{ player.z|floatformat:0 }}</dd>
+            <dt>{% trans "Cell" %}</dt><dd>{{ player.position.cell_x }}, {{ player.position.cell_y }}</dd>
+            <dt>{% trans "Status" %}</dt><dd>{% if player.is_dead %}{% trans "Dead" %}{% else %}{% trans "In world" %}{% endif %}</dd>
+          </dl>
+          <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-map' %}">{% trans "Open live map" %}</a>
+        {% else %}
+          <p class="muted small">{% trans "This player is not currently in the world database." %}</p>
+        {% endif %}
+      </div>
+
+      <div class="pz-detail-card">
+        <h3>{% trans "Moderation summary" %}</h3>
+        <dl class="pz-details">
+          <dt>{% trans "Admin notes" %}</dt><dd>{{ profile.notes }}</dd>
+          <dt>{% trans "Suspicious events" %}</dt><dd>{{ profile.suspicious_events }}</dd>
+          <dt>{% trans "Duplicated items" %}</dt><dd>{{ profile.dupe_items }}</dd>
+          <dt>{% trans "Lua checksum" %}</dt><dd>{{ profile.lua_checksum }}</dd>
+          <dt>{% trans "Unauthorized packets" %}</dt><dd>{{ profile.unauthorized_packets }}</dd>
+          <dt>{% trans "Last event" %}</dt><dd>{{ profile.last_update|default:"—" }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "Moderation history" %}</h2>
+      <div class="table-wrap mod-history-wrap">
+        <table class="table mod-table">
+          <thead><tr>
+            <th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Reason / detail" %}</th><th>{% trans "By" %}</th><th>{% trans "Amount" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for event in profile.events %}
+              <tr>
+                <td class="muted small">{{ event.last_update|default:"—" }}</td>
+                <td><span class="mod-type mod-type-{{ event.type|lower }}">{{ event.type_label }}</span></td>
+                <td class="mod-reason">{{ event.text|default:"—" }}</td>
+                <td class="muted small">{{ event.issued_by|default:"—" }}</td>
+                <td>{{ event.amount }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="muted">{% trans "No moderation events." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pz-player-columns">
+      <div class="mod-section">
+        <h2>{% trans "Bans" %}</h2>
+        {% if profile.bans %}
+          <table class="table mod-table">
+            <thead><tr><th>{% trans "Type" %}</th><th>{% trans "Reason" %}</th></tr></thead>
+            <tbody>
+              {% for ban in profile.bans %}
+                <tr><td><span class="mod-type">{{ ban.kind_label }}</span></td><td class="mod-reason">{{ ban.reason|default:"—" }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted small">{% trans "No bans." %}</p>
+        {% endif %}
+      </div>
+
+      <div class="mod-section">
+        <h2>{% trans "Help tickets" %}</h2>
+        {% if profile.tickets %}
+          <div class="mod-ticket-list">
+            {% for ticket in profile.tickets %}
+              <article class="mod-ticket">
+                <header><strong>#{{ ticket.id }}</strong><span class="muted small">{% if ticket.viewed %}{% trans "Viewed" %}{% else %}{% trans "Unread" %}{% endif %}</span></header>
+                <p>{{ ticket.message }}</p>
+                {% if ticket.answer %}<p class="mod-answer"><strong>{% trans "Answer" %}:</strong> {{ ticket.answer.message }}</p>{% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted small">{% trans "No tickets." %}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "Perks log" %}</h2>
+      {% if perk_lines %}
+        <pre class="pz-perk-log">{% for line in perk_lines %}{{ line }}
+{% endfor %}</pre>
+      {% else %}
+        <p class="muted small">{% trans "No perk log entries for this player." %}</p>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

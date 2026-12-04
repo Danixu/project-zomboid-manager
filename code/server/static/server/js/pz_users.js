@@ -201,7 +201,15 @@
       var userWrap = document.createElement('div'); userWrap.className = 'pzu-user';
       var avatar = document.createElement('span'); avatar.className = 'pzu-avatar';
       avatar.textContent = (u.username || '?').charAt(0).toUpperCase();
-      var nameSpan = document.createElement('span'); nameSpan.className = 'pzu-username';
+      var nameSpan;
+      if (u.username && ds.profileUrl) {
+        nameSpan = document.createElement('a');
+        nameSpan.href = ds.profileUrl.replace('__USER__', encodeURIComponent(u.username));
+        nameSpan.className = 'pzu-username pzu-profile-link';
+      } else {
+        nameSpan = document.createElement('span');
+        nameSpan.className = 'pzu-username';
+      }
       nameSpan.textContent = u.username || '—';
       userWrap.appendChild(avatar); userWrap.appendChild(nameSpan);
       nameTd.appendChild(userWrap); tr.appendChild(nameTd);

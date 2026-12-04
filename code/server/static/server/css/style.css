@@ -1043,3 +1043,55 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .backups-table td, .backups-table th { vertical-align: middle; }
 .backup-contents { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
 .backup-contents .badge { font-size: .65rem; }
+
+/* ------------------------------ Live map ------------------------------- */
+.pz-map-toolbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
+.pz-map-count { font-size: .8rem; color: var(--text-muted); }
+.pz-map-count strong { color: var(--text); font-size: 1rem; }
+.pz-map-sep { width: 1px; height: 1.2rem; background: var(--border); margin: 0 .2rem; }
+.pz-map-zoom { min-width: 3rem; text-align: center; font-size: .78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pz-map-viewport { position: relative; overflow: auto; max-height: 70vh; min-height: 20rem; border: 1px solid var(--border); border-radius: var(--radius); background: #0c100e; }
+.pz-map-canvas { position: relative; width: 100%; min-width: 100%; line-height: 0; }
+.pz-map-canvas img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+.pz-map-grid { position: absolute; inset: 0; background-color: #101713; background-image: linear-gradient(rgba(143,181,55,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(143,181,55,.13) 1px, transparent 1px); background-size: 5% 5%; }
+.pz-map-markers { position: absolute; inset: 0; pointer-events: none; }
+.pz-marker { position: absolute; transform: translate(-50%, -50%); z-index: 2; pointer-events: auto; }
+.pz-marker-dot { display: block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(0,0,0,.55); background: var(--ok); box-shadow: 0 0 0 2px rgba(143,181,55,.25); }
+.pz-marker-player .pz-marker-dot { background: #8fb537; }
+.pz-marker-player.is-dead .pz-marker-dot { background: #8a8f88; box-shadow: 0 0 0 2px rgba(138,143,136,.25); }
+.pz-marker-vehicle .pz-marker-dot { width: 8px; height: 8px; border-radius: 2px; background: #c79a3a; box-shadow: 0 0 0 1px rgba(199,154,58,.25); }
+.pz-marker.is-outside .pz-marker-dot { opacity: .45; }
+.pz-marker-label { display: none; position: absolute; left: 9px; top: -3px; padding: .15rem .35rem; border-radius: 4px; background: rgba(12,16,14,.88); color: #f2f4ef; font-size: .68rem; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+.pz-marker:hover .pz-marker-label { display: block; }
+.pz-map-legend { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: .55rem 0; color: var(--text-muted); font-size: .78rem; }
+.pz-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: .3rem; background: var(--ok); }
+.pz-dot-dead { background: #8a8f88; }
+.pz-dot-vehicle { background: var(--warn); border-radius: 2px; }
+.pz-map-empty { margin: .4rem 0; }
+.pz-map-table-wrap { margin-top: .7rem; }
+.pz-map-table-wrap h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.pz-map-table td, .pz-map-table th { vertical-align: middle; }
+
+/* --------------------------- PZ player profile ------------------------- */
+.pz-player-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: .9rem; }
+.pz-player-identity { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.pz-player-identity h1 { margin: 0 0 .15rem; overflow-wrap: anywhere; }
+.pz-player-identity p { margin: 0; }
+.pz-player-avatar { width: 46px; height: 46px; flex: 0 0 46px; font-size: 1.1rem; }
+.pz-player-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.pz-player-actions form { margin: 0; }
+.pz-player-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .65rem; margin: .2rem 0 1rem; }
+.pz-detail-card { padding: .7rem .8rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.pz-detail-card h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.pz-details { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: .3rem .7rem; margin: 0 0 .5rem; font-size: .84rem; }
+.pz-details dt { color: var(--text-muted); }
+.pz-details dd { margin: 0; overflow-wrap: anywhere; }
+.pz-player-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.pz-perk-log { max-height: 24rem; overflow: auto; margin: .3rem 0 0; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); font-size: .76rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pzu-profile-link { color: var(--accent-2); }
+.pzu-profile-link:hover { text-decoration: underline; }
+
+/* ----------------------------- Mod health ------------------------------ */
+.pz-issue-list { list-style: none; padding: 0; margin: .3rem 0; display: flex; flex-direction: column; gap: .3rem; }
+.pz-issue-list li { display: flex; align-items: center; gap: .45rem; overflow-wrap: anywhere; }
+.pz-issue-list code { overflow-wrap: anywhere; }

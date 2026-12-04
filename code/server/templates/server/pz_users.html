@@ -10,6 +10,7 @@
   <div class="card pz-users" id="pz-users"
     data-data-url="{% url 'server:pz-users-data' %}"
     data-action-url="{% url 'server:pz-user-action' %}"
+    data-profile-url="{% url 'server:pz-player' '__USER__' %}"
     data-i18n-stopped="{% trans 'Stopped' %}"
     data-i18n-locked="{% trans 'Locked' %}"
     data-i18n-rcon-ready="{% trans 'RCON ready' %}"

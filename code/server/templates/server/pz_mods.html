@@ -1,0 +1,141 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Mod health" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Mod health" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-mods">
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'layers' %}</span> {% trans "Mod health" %}</h1>
+        <p class="muted small">
+          {% trans "Configured Workshop items, installed mod.info files, world item registry and recent script/Lua errors." %}
+          <span class="home-server-chip">{{ mods.servername }}</span>
+        </p>
+      </div>
+      <div class="pz-player-actions">
+        <a class="btn btn-ghost btn-sm" href="{% url 'server:workshop' %}">{% trans "Workshop" %}</a>
+        <form method="post" action="{% url 'server:pz-mods-check' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm">{% trans "Check mod updates" %}</button>
+        </form>
+      </div>
+    </header>
+
+    {% if mods.self_managed %}
+      <ul class="messages"><li class="warning">{% trans "Self-managed mods is enabled. The configured lists may be managed outside the app." %}</li></ul>
+    {% endif %}
+
+    <div class="pzu-stats">
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.configured_workshop }}</span><span class="pzu-stat-label">{% trans "Workshop IDs" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.configured_mods }}</span><span class="pzu-stat-label">{% trans "Mod IDs" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.installed_items }}</span><span class="pzu-stat-label">{% trans "Installed items" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.installed_mods }}</span><span class="pzu-stat-label">{% trans "Installed mods" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.world_items }}</span><span class="pzu-stat-label">{% trans "World items" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.removed }}</span><span class="pzu-stat-label">{% trans "Removed items" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.obsolete }}</span><span class="pzu-stat-label">{% trans "Obsolete items" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ mods.totals.errors }}</span><span class="pzu-stat-label">{% trans "Log errors" %}</span></div>
+    </div>
+
+    {% if mods.missing_workshop or mods.missing_mods %}
+      <div class="mod-section">
+        <h2>{% trans "Missing configured mods" %}</h2>
+        <ul class="pz-issue-list">
+          {% for wid in mods.missing_workshop %}<li><span class="badge danger">Workshop</span> <code>{{ wid }}</code></li>{% endfor %}
+          {% for mid in mods.missing_mods %}<li><span class="badge danger">Mod ID</span> <code>{{ mid }}</code></li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if mods.unconfigured_mods %}
+      <div class="mod-section">
+        <h2>{% trans "Installed but not configured" %}</h2>
+        <p class="muted small">{% trans "These mod IDs are installed but not in the configured Mods list." %}</p>
+        <ul class="pz-issue-list">
+          {% for mid in mods.unconfigured_mods %}<li><span class="badge warn">Mod ID</span> <code>{{ mid }}</code></li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="mod-section">
+      <h2>{% trans "Workshop items" %}</h2>
+      <div class="table-wrap">
+        <table class="table mod-table">
+          <thead><tr>
+            <th>{% trans "Workshop ID" %}</th>
+            <th>{% trans "Mods" %}</th>
+            <th>{% trans "World items" %}</th>
+            <th>{% trans "Removed" %}</th>
+            <th>{% trans "Obsolete" %}</th>
+            <th>{% trans "Status" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for item in mods.installed %}
+              <tr>
+                <td><code>{{ item.workshop_id }}</code></td>
+                <td>
+                  {% for mod in item.mods %}
+                    <div><strong>{{ mod.name|default:mod.id }}</strong> <span class="muted small">{{ mod.id }}{% if mod.version %} · v{{ mod.version }}{% endif %}</span></div>
+                  {% empty %}
+                    <span class="muted small">—</span>
+                  {% endfor %}
+                </td>
+                <td>{{ item.item_count }}</td>
+                <td>{% if item.removed %}<span class="badge danger">{{ item.removed }}</span>{% else %}0{% endif %}</td>
+                <td>{% if item.obsolete %}<span class="badge warn">{{ item.obsolete }}</span>{% else %}0{% endif %}</td>
+                <td>
+                  {% if item.configured %}<span class="badge ok">{% trans "Configured item" %}</span>{% else %}<span class="badge">{% trans "Not configured" %}</span>{% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="muted">{% trans "No Workshop items found." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "World item registry" %}</h2>
+      <div class="table-wrap">
+        <table class="table mod-table">
+          <thead><tr><th>{% trans "Mod ID" %}</th><th>{% trans "Items" %}</th><th>{% trans "Removed" %}</th><th>{% trans "Obsolete" %}</th></tr></thead>
+          <tbody>
+            {% for row in mods.items.by_mod %}
+              <tr>
+                <td><code>{{ row.mod_id }}</code></td>
+                <td>{{ row.items }}</td>
+                <td>{% if row.removed %}<span class="badge danger">{{ row.removed }}</span>{% else %}0{% endif %}</td>
+                <td>{% if row.obsolete %}<span class="badge warn">{{ row.obsolete }}</span>{% else %}0{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="muted">{% trans "No world item registry found." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mod-section">
+      <h2>{% trans "Diagnostics" %}</h2>
+      <p class="muted small">
+        {% if mods.log.available %}
+          {{ mods.log.errors }} {% trans "errors" %} · {{ mods.log.warnings }} {% trans "warnings" %} · {{ mods.log.lua_errors }} {% trans "Lua errors" %} · {{ mods.log.workshop_updates }} {% trans "Workshop update hints" %}
+        {% else %}
+          {% trans "No diagnostics log found." %}
+        {% endif %}
+      </p>
+      {% if mods.log.update_ids %}
+        <p class="muted small"><strong>{% trans "Workshop IDs with pending updates" %}:</strong>
+          {% for wid in mods.log.update_ids %}<code>{{ wid }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}
+        </p>
+      {% endif %}
+      {% if mods.log.recent_errors %}
+        <pre class="pz-perk-log">{% for line in mods.log.recent_errors %}{{ line }}
+{% endfor %}</pre>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

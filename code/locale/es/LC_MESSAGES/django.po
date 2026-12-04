@@ -2187,3 +2187,216 @@ msgstr "El ZIP de la copia no es válido."
 
 msgid "Could not restore the backup."
 msgstr "No se pudo restaurar la copia de seguridad."
+
+msgid "Admin notes"
+msgstr "Notas de administrador"
+
+msgid "Auth type"
+msgstr "Tipo de autenticación"
+
+msgid "Back to users"
+msgstr "Volver a usuarios"
+
+msgid "Cell"
+msgstr "Celda"
+
+msgid "Configured Workshop items, installed mod.info files, world item registry and recent script/Lua errors."
+msgstr "Elementos del Workshop configurados, archivos mod.info instalados, registro de objetos del mundo y errores recientes de scripts/Lua."
+
+msgid "Coordinates"
+msgstr "Coordenadas"
+
+msgid "Dead"
+msgstr "Muerto"
+
+msgid "Display name"
+msgstr "Nombre mostrado"
+
+msgid "Duplicated items"
+msgstr "Objetos duplicados"
+
+msgid "Fit"
+msgstr "Ajustar"
+
+msgid "Google Auth"
+msgstr "Google Auth"
+
+msgid "In world"
+msgstr "En el mundo"
+
+msgid "Installed but not configured"
+msgstr "Instalados pero no configurados"
+
+msgid "Installed items"
+msgstr "Elementos instalados"
+
+msgid "Installed mods"
+msgstr "Mods instalados"
+
+msgid "Items"
+msgstr "Objetos"
+
+msgid "Live map"
+msgstr "Mapa en vivo"
+
+msgid "Live world map"
+msgstr "Mapa del mundo en vivo"
+
+msgid "Log errors"
+msgstr "Errores del registro"
+
+msgid "Lua errors"
+msgstr "Errores de Lua"
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "Map preview not available."
+msgstr "No hay vista previa del mapa."
+
+msgid "Missing configured mods"
+msgstr "Mods configurados que faltan"
+
+msgid "Mod ID"
+msgstr "ID del mod"
+
+msgid "Mod health"
+msgstr "Salud de mods"
+
+msgid "Moderation summary"
+msgstr "Resumen de moderación"
+
+msgid "No diagnostics log found."
+msgstr "No se encontró el registro de diagnóstico."
+
+msgid "No perk log entries for this player."
+msgstr "No hay entradas de habilidades para este jugador."
+
+msgid "No players in the world."
+msgstr "No hay jugadores en el mundo."
+
+msgid "No vehicles found."
+msgstr "No se encontraron vehículos."
+
+msgid "No world item registry found."
+msgstr "No se encontró el registro de objetos del mundo."
+
+msgid "Not configured"
+msgstr "No configurado"
+
+msgid "Not in world"
+msgstr "Fuera del mundo"
+
+msgid "Not set"
+msgstr "No establecida"
+
+msgid "Obsolete"
+msgstr "Obsoleto"
+
+msgid "Obsolete items"
+msgstr "Objetos obsoletos"
+
+msgid "Online"
+msgstr "En línea"
+
+msgid "Open live map"
+msgstr "Abrir mapa en vivo"
+
+msgid "Owner ID"
+msgstr "ID del propietario"
+
+msgid "PZ player"
+msgstr "Jugador de PZ"
+
+msgid "Perks log"
+msgstr "Registro de habilidades"
+
+msgid "Player"
+msgstr "Jugador"
+
+msgid "Player and vehicle positions read from the Project Zomboid world databases."
+msgstr "Posiciones de jugadores y vehículos leídas de las bases de datos del mundo de Project Zomboid."
+
+msgid "Players in world"
+msgstr "Jugadores en el mundo"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Project Zomboid user not found."
+msgstr "No se encontró el usuario de Project Zomboid."
+
+msgid "Removed"
+msgstr "Eliminado"
+
+msgid "Removed items"
+msgstr "Objetos eliminados"
+
+msgid "Self-managed mods is enabled. The configured lists may be managed outside the app."
+msgstr "Los mods autogestionados están activados. Las listas configuradas pueden gestionarse fuera de la aplicación."
+
+msgid "Set"
+msgstr "Establecida"
+
+msgid "Stop the Project Zomboid server before restoring a backup."
+msgstr "Detén el servidor de Project Zomboid antes de restaurar una copia."
+
+msgid "Suspicious events"
+msgstr "Eventos sospechosos"
+
+msgid "The selected profile is “%(selected)s” but the running server uses “%(active)s”. This profile may belong to a different server."
+msgstr "El perfil seleccionado es «%(selected)s», pero el servidor en marcha usa «%(active)s». Este perfil puede pertenecer a otro servidor."
+
+msgid "These mod IDs are installed but not in the configured Mods list."
+msgstr "Estos IDs de mod están instalados pero no en la lista de mods configurados."
+
+msgid "This player is not currently in the world database."
+msgstr "Este jugador no está actualmente en la base de datos del mundo."
+
+msgid "Two-factor"
+msgstr "Doble factor"
+
+msgid "Unauthorized packets"
+msgstr "Paquetes no autorizados"
+
+msgid "Username & password"
+msgstr "Usuario y contraseña"
+
+msgid "Vehicle"
+msgstr "Vehículo"
+
+msgid "Vehicles"
+msgstr "Vehículos"
+
+msgid "Workshop ID"
+msgstr "ID del Workshop"
+
+msgid "Workshop update hints"
+msgstr "Indicadores de actualización del Workshop"
+
+msgid "World item registry"
+msgstr "Registro de objetos del mundo"
+
+msgid "World items"
+msgstr "Objetos del mundo"
+
+msgid "Zoom in"
+msgstr "Acercar"
+
+msgid "Zoom out"
+msgstr "Alejar"
+
+msgid "errors"
+msgstr "errores"
+
+msgid "warnings"
+msgstr "advertencias"
+
+msgid "Showing up to %(count)s vehicles"
+msgstr "Mostrando hasta %(count)s vehículos"
+
+msgid "Configured item"
+msgstr "Configurado"
+
+msgid "Workshop IDs with pending updates"
+msgstr "IDs del Workshop con actualizaciones pendientes"

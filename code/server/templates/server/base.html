@@ -32,10 +32,17 @@
          href="{% url 'server:pz-status' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'chart' %}</span> {% trans "PZ Status" %}
       </a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-map' %}is-active{% endif %}"
+         href="{% url 'server:pz-map' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'map' %}</span> {% trans "Live map" %}
+      </a>
       {% endif %}
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'workshop' %}is-active{% endif %}" href="{% url 'server:workshop' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'workshop' %}</span> {% trans "Workshop" %}
+      </a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'pz-mods' %}is-active{% endif %}" href="{% url 'server:pz-mods' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'layers' %}</span> {% trans "Mod health" %}
       </a>
       {% endif %}
       {% if perms.server.use_rcon %}

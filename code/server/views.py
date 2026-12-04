@@ -950,6 +950,55 @@ def pz_status_check_mods(request):
     })
 
 
+# --- Live world map -----------------------------------------------------
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_map(request):
+    """Live player/vehicle map."""
+    from . import pz_map as pz_map_module
+
+    return render(request, 'server/pz_map.html', {
+        'map_name': pz_map_module.map_name(),
+        'can_manage_users': request.user.has_perm(PZU_PERM),
+    })
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_map_data(request):
+    """JSON snapshot of player/vehicle positions and map metadata."""
+    from . import pz_map as pz_map_module
+
+    data = pz_map_module.snapshot()
+    source = pz_map_module.map_image_path(data['map_name'])
+    try:
+        mtime = int(source.stat().st_mtime) if source else 0
+    except OSError:
+        mtime = 0
+    data['image_url'] = reverse('server:pz-map-image')
+    data['image_mtime'] = mtime
+    return JsonResponse(data)
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_map_image(request):
+    """Cached JPEG preview of the configured map (generated on first use)."""
+    from . import pz_map as pz_map_module
+
+    path = pz_map_module.preview_path()
+    if path is None:
+        raise Http404(_('Map preview not available.'))
+    try:
+        handle = open(path, 'rb')
+    except OSError:
+        raise Http404(_('Map preview not available.'))
+    response = FileResponse(handle, content_type='image/jpeg')
+    response['Cache-Control'] = 'public, max-age=3600'
+    return response
+
+
 # --- PZ moderation / anti-cheat ----------------------------------------
 
 @login_required
@@ -989,6 +1038,74 @@ def pz_moderation(request):
         'tickets': tickets,
         'bans': bans,
         'error': error,
+    })
+
+
+# --- Single PZ player profile ------------------------------------------
+
+@login_required
+@permission_required(PZU_PERM, raise_exception=True)
+def pz_player(request, username: str):
+    """Read-only profile for one PZ whitelist user."""
+    from . import pz_logs, pz_map, pz_users
+
+    lock = pz_users.profile_lock()
+    servername = lock['active'] or lock['selected']
+    try:
+        profile = pz_users.user_profile(username, servername=servername)
+    except pz_users.PzDbError:
+        raise Http404(_('Project Zomboid user not found.'))
+    if profile is None:
+        raise Http404(_('Project Zomboid user not found.'))
+
+    player = next(
+        (
+            p for p in pz_map.players(servername)
+            if (p.get('username') or '').casefold() == username.casefold()
+            or (p.get('name') or '').casefold() == username.casefold()
+        ),
+        None,
+    )
+    perk_lines = []
+    try:
+        _total, lines = pz_logs.read_tail('perk', 5000)
+        wanted = f'[{username}]'.casefold()
+        perk_lines = [
+            line for line in lines
+            if wanted in line.casefold()
+        ][-100:]
+    except pz_logs.LogSourceError:
+        pass
+
+    auth_labels = {
+        1: _('Username & password'),
+        2: _('Google Auth'),
+        3: _('Two-factor'),
+    }
+    type_labels = {
+        'AdminLog': _('Admin note'),
+        'Kicked': _('Kicked'),
+        'Banned': _('Banned'),
+        'DupeItem': _('Duplicated item'),
+        'LuaChecksum': _('Lua checksum'),
+        'WarningPoint': _('Warning point'),
+        'UnauthorizedPacket': _('Unauthorized packet'),
+        'SuspiciousActivity': _('Suspicious activity'),
+    }
+    for event in profile['events']:
+        event['type_label'] = type_labels.get(event['type'], event['type'] or '—')
+    for ban in profile['bans']:
+        ban['kind_label'] = {
+            'user': _('User'), 'steamid': 'SteamID', 'ip': 'IP',
+        }.get(ban.get('kind'), ban.get('kind') or '—')
+    return render(request, 'server/pz_player.html', {
+        'profile': profile,
+        'user': profile['user'],
+        'auth_label': auth_labels.get(profile['auth_type'], profile['auth_type_name']),
+        'player': player,
+        'perk_lines': perk_lines,
+        'lock': lock,
+        'servername': servername,
     })
 
 
@@ -1052,6 +1169,42 @@ def backups_restore(request, kind: str, name: str):
             % {'count': result['restored']},
         )
     return redirect(reverse('server:backups'))
+
+
+# --- Mod health ---------------------------------------------------------
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def pz_mods(request):
+    """Configured vs installed mods, world item registry and log health."""
+    from . import pz_mods as pz_mods_module
+
+    data = pz_mods_module.health()
+    return render(request, 'server/pz_mods.html', {'mods': data})
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def pz_mods_check(request):
+    from . import pz_stats
+
+    try:
+        pz_stats.check_mods_update()
+    except pz_stats.PzStatsError as exc:
+        message = {
+            'offline': _('Project Zomboid server is not running.'),
+            'disabled': _('RCON is disabled.'),
+            'auth': _('RCON authentication failed.'),
+            'rcon': _('RCON error.'),
+        }.get(exc.kind, _('RCON error.'))
+        messages.error(request, message)
+    else:
+        messages.success(
+            request,
+            _('Mod update check started. The result is written to the Chat/Diagnostics logs.'),
+        )
+    return redirect(reverse('server:pz-mods'))
 
 
 # --- Steam Workshop search ------------------------------------------------

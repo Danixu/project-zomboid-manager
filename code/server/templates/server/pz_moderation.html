@@ -53,7 +53,7 @@
             {% for user in summary.users %}
               {% if user.warning_points or user.suspicion_points or user.kicks or user.bans or user.notes or user.suspicious_events or user.dupe_items or user.lua_checksum or user.unauthorized_packets %}
                 <tr>
-                  <td><span class="pzu-username">{{ user.username }}</span>{% if user.steamid %}<span class="muted small"> · {{ user.steamid }}</span>{% endif %}</td>
+                  <td><a class="pzu-username" href="{% url 'server:pz-player' user.username %}">{{ user.username }}</a>{% if user.steamid %}<span class="muted small"> · {{ user.steamid }}</span>{% endif %}</td>
                   <td>{{ user.role_name|default:"—" }}</td>
                   <td>{% if user.warning_points %}<span class="badge danger">{{ user.warning_points }}</span>{% else %}0{% endif %}</td>
                   <td>{% if user.suspicion_points %}<span class="badge warn">{{ user.suspicion_points }}</span>{% else %}0{% endif %}</td>
@@ -86,7 +86,7 @@
             {% for event in summary.events %}
               <tr>
                 <td class="muted small">{{ event.last_update|default:"—" }}</td>
-                <td>{{ event.username|default:"—" }}</td>
+                <td>{% if event.username %}<a href="{% url 'server:pz-player' event.username %}">{{ event.username }}</a>{% else %}—{% endif %}</td>
                 <td><span class="mod-type mod-type-{{ event.type|lower }}">{{ event.type_label }}</span></td>
                 <td class="mod-reason">{{ event.text|default:"—" }}</td>
                 <td class="muted small">{{ event.issued_by|default:"—" }}</td>

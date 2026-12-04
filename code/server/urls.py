@@ -40,6 +40,9 @@ urlpatterns = [
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
+    # Mod health (configured vs installed, world registry, log errors).
+    path('pz-mods/', views.pz_mods, name='pz-mods'),
+    path('pz-mods/check/', views.pz_mods_check, name='pz-mods-check'),
     # Steam Workshop search + Mod ID detection.
     path('workshop/', views.workshop_page, name='workshop'),
     path('workshop/search/', views.workshop_search, name='workshop-search'),
@@ -56,8 +59,13 @@ urlpatterns = [
     path('pz-status/history/', views.pz_status_history, name='pz-status-history'),
     path('pz-status/options/', views.pz_status_options, name='pz-status-options'),
     path('pz-status/check-mods/', views.pz_status_check_mods, name='pz-status-check-mods'),
+    # Live player/vehicle map.
+    path('pz-map/', views.pz_map, name='pz-map'),
+    path('pz-map/data/', views.pz_map_data, name='pz-map-data'),
+    path('pz-map/image/', views.pz_map_image, name='pz-map-image'),
     # PZ moderation / anti-cheat / tickets.
     path('pz-moderation/', views.pz_moderation, name='pz-moderation'),
+    path('pz-players/<str:username>/', views.pz_player, name='pz-player'),
     # PZ automatic backups.
     path('backups/', views.backups_page, name='backups'),
     path('backups/download/<str:kind>/<str:name>/', views.backups_download, name='backups-download'),

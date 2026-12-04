@@ -1,0 +1,95 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Live map" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Live map" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-map" id="pz-map"
+    data-data-url="{% url 'server:pz-map-data' %}"
+    data-image-url="{% url 'server:pz-map-image' %}"
+    data-profile-url="{% url 'server:pz-player' '__USER__' %}"
+    data-can-manage-users="{% if can_manage_users %}1{% else %}0{% endif %}"
+    data-i18n-offline="{% trans 'Server stopped.' %}"
+    data-i18n-live="{% trans 'Live' %}"
+    data-i18n-updated="{% trans 'updated' %}"
+    data-i18n-no-players="{% trans 'No players in the world.' %}"
+    data-i18n-no-vehicles="{% trans 'No vehicles found.' %}"
+    data-i18n-vehicles-limited="{% trans 'Showing up to %(count)s vehicles' %}"
+    data-i18n-no-map="{% trans 'Map preview not available.' %}"
+    data-i18n-zoom-in="{% trans 'Zoom in' %}"
+    data-i18n-zoom-out="{% trans 'Zoom out' %}"
+    data-i18n-fit="{% trans 'Fit' %}"
+    data-i18n-players="{% trans 'Players' %}"
+    data-i18n-vehicles="{% trans 'Vehicles' %}"
+    data-i18n-online="{% trans 'Online' %}"
+    data-i18n-dead="{% trans 'Dead' %}"
+    data-i18n-cell="{% trans 'Cell' %}"
+    data-i18n-coordinates="{% trans 'Coordinates' %}">
+
+    <header class="card-head metrics-head">
+      <div>
+        <h2 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'map' %}</span> {% trans "Live world map" %}</h2>
+        <p class="muted small">
+          {% trans "Player and vehicle positions read from the Project Zomboid world databases." %}
+          <span class="home-server-chip" id="pz-map-name">{{ map_name }}</span>
+        </p>
+      </div>
+      <div class="metrics-head-meta">
+        <span class="badge" id="pz-map-badge"><span class="dot" aria-hidden="true"></span><span id="pz-map-badge-label">…</span></span>
+        <span class="muted small" id="pz-map-updated"></span>
+      </div>
+    </header>
+
+    <div class="pz-map-toolbar">
+      <span class="pz-map-count"><strong id="pz-map-player-count">—</strong> {% trans "Players" %}</span>
+      <span class="pz-map-count"><strong id="pz-map-vehicle-count">—</strong> {% trans "Vehicles" %}</span>
+      <span class="pz-map-sep"></span>
+      <label class="logs-check"><input type="checkbox" id="pz-map-show-players" checked> {% trans "Players" %}</label>
+      <label class="logs-check"><input type="checkbox" id="pz-map-show-vehicles" checked> {% trans "Vehicles" %}</label>
+      <span class="pz-map-sep"></span>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-zoom-out" aria-label="{% trans 'Zoom out' %}">−</button>
+      <span class="pz-map-zoom" id="pz-map-zoom-label">100%</span>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-zoom-in" aria-label="{% trans 'Zoom in' %}">+</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-fit">{% trans "Fit" %}</button>
+      <span class="muted small" id="pz-map-note"></span>
+    </div>
+
+    <div class="pz-map-viewport" id="pz-map-viewport">
+      <div class="pz-map-canvas" id="pz-map-canvas">
+        <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false">
+        <div class="pz-map-grid" id="pz-map-grid" hidden></div>
+        <div class="pz-map-markers" id="pz-map-markers"></div>
+      </div>
+    </div>
+    <p class="muted small pz-map-empty" id="pz-map-empty" hidden>{% trans "No players in the world." %}</p>
+
+    <div class="pz-map-legend">
+      <span><i class="pz-dot pz-dot-player"></i> {% trans "Player" %}</span>
+      <span><i class="pz-dot pz-dot-dead"></i> {% trans "Dead" %}</span>
+      <span><i class="pz-dot pz-dot-vehicle"></i> {% trans "Vehicle" %}</span>
+    </div>
+
+    <div class="pz-map-table-wrap">
+      <h3>{% trans "Players in world" %}</h3>
+      <div class="table-wrap">
+        <table class="table pz-map-table">
+          <thead><tr>
+            <th>{% trans "Player" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Coordinates" %}</th>
+            <th>{% trans "Cell" %}</th>
+            <th>{% trans "SteamID" %}</th>
+          </tr></thead>
+          <tbody id="pz-map-players-body"><tr><td colspan="5" class="muted">…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'server/js/pz_map.js' %}"></script>
+{% endblock %}
