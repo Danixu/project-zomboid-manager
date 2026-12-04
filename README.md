@@ -120,7 +120,7 @@ going through Django admin. Optional PZ admin via the base image, multi-language
 
 ## Stack
 
-- **Python 3.13+**, **Django 6.1.3**, **SQLite** (`code/db.sqlite3`).
+- **Python 3.13+**, **Django 6.1.3**, **SQLite** (`code/data/db.sqlite3`).
 - **Pillow** (avatars), `django-crontab`, `asgiref`, `sqlparse`.
 - Base app `server`, project `ProjectZomboidManager`. Custom app
   `server.middleware.UserLocaleMiddleware`. `UserProfile`.
@@ -137,7 +137,7 @@ going through Django admin. Optional PZ admin via the base image, multi-language
   Linux / `ProjectZomboidServer` from the Steam *Dedicated Server* tool /
   `ProjectZomboidServer.bat` on Windows). **Java** is bundled by PZ.
 - `gettext` (`msgfmt`,`xgettext`) only to **regenerate translations**.
-- A persistent place for `code/db.sqlite3` + `code/run/` + `code/media/`.
+- A persistent place for `code/data/db.sqlite3` + `code/run/` + `code/media/`.
 
 ---
 
@@ -146,13 +146,23 @@ going through Django admin. Optional PZ admin via the base image, multi-language
 ```bash
 docker compose up -d --build
 # first time:
-docker compose exec web python manage.py migrate
 docker compose exec web python manage.py createsuperuser
 # open http://localhost:8000
 ```
 
-`docker-compose.yaml`: `web` → `python manage.py runserver 0.0.0.0:8000`,
-`0.0.0.0:8000:8000`, `./code:/app`, env below.
+`docker-compose.yaml` builds the production `Dockerfile`, publishes
+`0.0.0.0:8000:8000` and mounts these persistent folders:
+
+| Host | Container | Contents |
+|------|-----------|----------|
+| `./data` | `/home/steam/Zomboid` | PZ world saves, INIs, PZ DB, logs |
+| `./workshop-mods` | `/home/steam/pz-dedicated/steamapps/workshop` | Steam Workshop mods |
+| `./app-data` | `/app/data` | SQLite database (`db.sqlite3`) |
+| `./app-media` | `/app/media` | Profile avatars / uploaded media |
+
+Migrations run automatically when the container starts. `./app-data` is only
+used when `DB_ENGINE=sqlite` (the default); `./app-media` is always needed for
+uploaded avatars. `Dockerfile.dev` remains available for local development.
 
 ### Production image
 
@@ -168,7 +178,6 @@ It installs Gunicorn + WhiteNoise, runs `collectstatic` at build time and
 `migrate` on every start. Django listens on `8000` (`APP_PORT`). Configure it
 with `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`
 and, behind an HTTPS proxy, `DJANGO_USE_X_FORWARDED_PROTO=1`.
-`Dockerfile.dev` remains the development image used by `docker compose`.
 When running this image with Compose, keep `stop_grace_period: 120s` so PZ
 can save the world before the container is stopped.
 
@@ -231,10 +240,42 @@ App-level `PZ_*` (app `_setting`, **app-level `AppSetting` DB → `os.environ` �
 | `PZ_VERSION` | — | version override (`unknown` otherwise); `_setting`; app-DB; `.env` no; not popped |
 | `DJANGO_SETTINGS_MODULE` | `ProjectZomboidManager.settings` | |
 
-Django **settings** `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASES`,
-`MEDIA_ROOT`, `LOCALE_PATHS`, `LANGUAGE_CODE`, `LANGUAGES`, … are **hardcoded
-in `settings.py`, not read from env**; `.env` cannot override them. Only
-`DJANGO_SETTINGS_MODULE` + `RUN_MAIN`.
+Most Django settings remain in `settings.py`. The production image uses
+`ProjectZomboidManager.production_settings`, which also reads
+`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` and
+`DJANGO_USE_X_FORWARDED_PROTO`. `DATABASES` is built from the `DB_*` variables
+below in both settings modules.
+
+### Database
+
+SQLite is used when `DB_ENGINE` is not set. It lives in
+`<BASE_DIR>/data/db.sqlite3` (i.e. `code/data/db.sqlite3` in development) so
+the whole `data/` directory can be mounted as a persistent volume. The
+PostgreSQL and MariaDB drivers ship in the image.
+
+| Var | Default | Notes |
+|-----|---------|-------|
+| `DB_ENGINE` | `sqlite` | `sqlite`, `postgresql`/`postgres`, `mariadb`/`mysql` |
+| `DB_NAME` | — | Required for PostgreSQL and MariaDB |
+| `DB_USER` | `''` | Database user |
+| `DB_PASSWORD` | `''` | Database password |
+| `DB_HOST` | `127.0.0.1` | Database host |
+| `DB_PORT` | `5432` / `3306` | PostgreSQL / MariaDB default |
+| `DB_CONN_MAX_AGE` | `0` | Persistent connections, in seconds |
+| `DB_CHARSET` | `utf8mb4` | MariaDB/MySQL charset |
+| `SQLITE_PATH` | `<BASE_DIR>/data/db.sqlite3` | Absolute, or relative to `BASE_DIR` |
+| `SQLITE_TIMEOUT` | `20` | SQLite busy timeout, in seconds |
+
+```bash
+# PostgreSQL
+DB_ENGINE=postgresql DB_NAME=pzmanager DB_USER=pz DB_PASSWORD=secret DB_HOST=db
+
+# MariaDB
+DB_ENGINE=mariadb DB_NAME=pzmanager DB_USER=pz DB_PASSWORD=secret DB_HOST=db
+```
+
+When upgrading an existing SQLite install, move `code/db.sqlite3` to
+`code/data/db.sqlite3` (or point `SQLITE_PATH` at the old file).
 
 ---
 
@@ -308,7 +349,7 @@ CPU%/network rates need two samples; first sample after start is 0.
 
 **State (read-only).** PZ users live in PZ's **own** SQLite
 `<CACHEDIR>/db/<SERVERNAME>.db` (`CACHEDIR`→app `CACHEDIR`/`$HOME/Zomboid`;
-**not** the app's `code/db.sqlite3`). Opened `mode=ro&immutable=1`; **never
+**not** the app's `code/data/db.sqlite3`). Opened `mode=ro&immutable=1`; **never
 writes**; **`password` (bcrypt `$2a$12$…`) is never read/exposed** (only
 `has_password`). Tables read: `whitelist`, `role`, `capabilities`,
 `bannedid`, `bannedip`, `allowedsteamid`. `list_users/roles/bans`.
@@ -454,7 +495,7 @@ python manage.py migrate
 python manage.py createsuperuser
 PZ_SERVER_BINARY=/path/to/start-server.sh python manage.py runserver 0.0.0.0:8000
 ```
-`code/db.sqlite3`, `code/run/`, `code/media/`. 
+`code/data/db.sqlite3`, `code/run/`, `code/media/`.
 
 ---
 

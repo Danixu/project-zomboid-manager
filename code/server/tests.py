@@ -13,12 +13,95 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from ProjectZomboidManager.database import build_databases
+
 from . import metrics, metrics_sampler, pz_profiles, pz_server
 from .models import SystemMetricSample
+
+# ---------------------------------------------------------------------------
+# Database configuration
+# ---------------------------------------------------------------------------
+
+
+class DatabaseSettingsTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+
+    def test_default_is_sqlite_in_data_subdirectory(self):
+        config = build_databases(self.base, {})['default']
+        self.assertEqual(config['ENGINE'], 'django.db.backends.sqlite3')
+        self.assertEqual(config['NAME'], self.base / 'data' / 'db.sqlite3')
+        self.assertEqual(config['OPTIONS']['timeout'], 20)
+        self.assertTrue((self.base / 'data').is_dir())
+
+    def test_sqlite_path_can_be_overridden(self):
+        config = build_databases(self.base, {
+            'SQLITE_PATH': 'storage/app.sqlite3',
+            'SQLITE_TIMEOUT': '5',
+        })['default']
+        self.assertEqual(config['NAME'], self.base / 'storage' / 'app.sqlite3')
+        self.assertEqual(config['OPTIONS']['timeout'], 5)
+        self.assertTrue((self.base / 'storage').is_dir())
+
+    def test_sqlite_memory_path_is_kept(self):
+        config = build_databases(self.base, {'SQLITE_PATH': ':memory:'})['default']
+        self.assertEqual(config['NAME'], ':memory:')
+
+    def test_postgresql_from_env(self):
+        config = build_databases(self.base, {
+            'DB_ENGINE': 'postgresql',
+            'DB_NAME': 'pzmanager',
+            'DB_USER': 'pz',
+            'DB_PASSWORD': 'secret',
+            'DB_HOST': 'db',
+            'DB_PORT': '5433',
+            'DB_CONN_MAX_AGE': '60',
+        })['default']
+        self.assertEqual(config['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(config['NAME'], 'pzmanager')
+        self.assertEqual(config['USER'], 'pz')
+        self.assertEqual(config['PASSWORD'], 'secret')
+        self.assertEqual(config['HOST'], 'db')
+        self.assertEqual(config['PORT'], '5433')
+        self.assertEqual(config['CONN_MAX_AGE'], 60)
+
+    def test_mariadb_from_env(self):
+        config = build_databases(self.base, {
+            'DB_ENGINE': 'mariadb',
+            'DB_NAME': 'pzmanager',
+            'DB_USER': 'pz',
+            'DB_PASSWORD': 'secret',
+            'DB_HOST': 'db',
+        })['default']
+        self.assertEqual(config['ENGINE'], 'django.db.backends.mysql')
+        self.assertEqual(config['PORT'], '3306')
+        self.assertEqual(config['OPTIONS']['charset'], 'utf8mb4')
+
+    def test_network_engine_requires_name(self):
+        with self.assertRaises(ImproperlyConfigured):
+            build_databases(self.base, {'DB_ENGINE': 'postgresql'})
+
+    def test_unknown_engine_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            build_databases(self.base, {'DB_ENGINE': 'oracle'})
+
+    def test_invalid_numeric_values_are_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            build_databases(self.base, {
+                'DB_ENGINE': 'postgresql',
+                'DB_NAME': 'pzmanager',
+                'DB_CONN_MAX_AGE': 'forever',
+            })
+        with self.assertRaises(ImproperlyConfigured):
+            build_databases(self.base, {'SQLITE_TIMEOUT': 'nope'})
+
 
 # ---------------------------------------------------------------------------
 # Pure metric helpers

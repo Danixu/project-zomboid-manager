@@ -31,6 +31,9 @@ __pycache__/
 
 # Local database (do not bake into the image; the volume provides it)
 code/db.sqlite3
+code/data/
+data/
+app-data/
 *.sqlite3
 
 # Runtime state produced by the manager
@@ -54,3 +57,4 @@ docker-compose.yaml
 # User-uploaded media
 code/media/
 media/
+app-media/

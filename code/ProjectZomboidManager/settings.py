@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
+from .database import build_databases
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -74,13 +76,12 @@ WSGI_APPLICATION = 'ProjectZomboidManager.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+#
+# SQLite by default, stored in <BASE_DIR>/data/db.sqlite3 so it can be
+# persisted by mounting that directory. PostgreSQL and MariaDB/MySQL are
+# selected with environment variables; see ProjectZomboidManager/database.py.
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+DATABASES = build_databases(BASE_DIR)
 
 
 # Password validation

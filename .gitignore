@@ -62,6 +62,10 @@ pzserver/
 ProjectZomboidServer
 ProjectZomboidServer64
 
+# Docker Compose persistent app data (SQLite DB, uploaded media)
+/app-data/
+/app-media/
+
 # --- Logs ---------------------------------------------------------------
 *.log
 logs/

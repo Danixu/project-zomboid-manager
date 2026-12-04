@@ -22,6 +22,8 @@ RUN set -eux; \
         python3-venv \
         python3-dev \
         build-essential \
+        pkg-config \
+        default-libmysqlclient-dev \
         libjpeg-dev \
         zlib1g-dev \
         ca-certificates; \
