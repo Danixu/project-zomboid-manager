@@ -1,0 +1,73 @@
+name: Feature request
+description: Suggest an idea or improvement for Project Zomboid Manager.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Project Zomboid Manager. Please search the
+        [existing issues](https://github.com/Danixu/project-zomboid-manager/issues)
+        first to check whether your idea has already been suggested.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: A clear description of the problem or limitation you are facing.
+      placeholder: I'm always frustrated when...
+    validations:
+      required: false
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Describe the solution you would like
+      description: What would you like the manager to do? Be as specific as possible.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+      description: Other solutions, workarounds or features you have tried.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of the application
+      description: Which part of the manager does this relate to?
+      options:
+        - Server control
+        - Configuration (INI / SandboxVars)
+        - Players and moderation
+        - World and content (map, items, mods)
+        - Logs, backups and metrics
+        - User interface and experience
+        - Authentication and permissions
+        - Docker and deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Add any mockups, screenshots, examples or links that help explain the request.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have searched the existing issues and this feature has not been requested yet.
+          required: true
+        - label: I am willing to help implement this feature.
+          required: false

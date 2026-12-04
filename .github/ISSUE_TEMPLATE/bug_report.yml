@@ -1,0 +1,137 @@
+name: Bug report
+description: Report a problem with Project Zomboid Manager.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search the
+        [existing issues](https://github.com/Danixu/project-zomboid-manager/issues)
+        first to avoid duplicates.
+
+        > **Security warning:** this is a public issue tracker. Remove passwords,
+        > RCON passwords, API tokens, private IP addresses, SteamIDs and any other
+        > sensitive information from logs and screenshots before submitting.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear and concise description of the bug.
+      placeholder: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce the problem?
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. Scroll down to '...'
+        4. See the error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Actual behavior
+      description: What actually happened instead? Include any error messages you saw.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How are you running the manager?
+      options:
+        - Docker Compose
+        - Docker (standalone)
+        - Local development (without Docker)
+        - Other (explain in additional context)
+    validations:
+      required: true
+
+  - type: input
+    id: manager-version
+    attributes:
+      label: Project Zomboid Manager version
+      description: Release version, Docker image tag or commit hash.
+      placeholder: e.g. 1.4.0, latest, 3f2a9c1
+    validations:
+      required: true
+
+  - type: input
+    id: pz-version
+    attributes:
+      label: Project Zomboid server version
+      description: The version shown in the dashboard or in the server logs.
+      placeholder: e.g. 41.78.16
+    validations:
+      required: true
+
+  - type: input
+    id: host-os
+    attributes:
+      label: Host operating system
+      placeholder: e.g. Ubuntu 24.04, Windows 11 with WSL2, Synology DSM 7.2
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: If the bug happens in the web interface.
+      placeholder: e.g. Firefox 133, Chrome 131, Safari 18
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: |
+        Paste the relevant manager, browser console or PZ server logs.
+        They will be automatically formatted as code, so no backticks are needed.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or recordings
+      description: Drag and drop any images or videos that help explain the problem.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Anything else that might be relevant (mods installed, profiles, recent changes, etc.).
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have searched the existing issues and this bug has not been reported yet.
+          required: true
+        - label: I am running the latest version of Project Zomboid Manager.
+          required: false
+        - label: I have removed passwords, tokens, IP addresses, SteamIDs and other sensitive data from this report.
+          required: true
