@@ -2787,3 +2787,54 @@ msgstr "Usa un valor como 2048m o 2g."
 
 msgid "Max memory must be greater than or equal to min memory."
 msgstr "La memoria máxima debe ser mayor o igual que la memoria mínima."
+
+msgid "Allowed SteamIDs"
+msgstr "SteamIDs permitidos"
+
+msgid "Add SteamID"
+msgstr "Añadir SteamID"
+
+msgid "Add allowed SteamID"
+msgstr "Añadir SteamID permitido"
+
+msgid "Allow this SteamID even if the user is not in the whitelist."
+msgstr "Permite este SteamID aunque el usuario no esté en la whitelist."
+
+msgid "SteamID64 (17 digits)"
+msgstr "SteamID64 (17 dígitos)"
+
+msgid "Remove this SteamID from the allowed list?"
+msgstr "¿Quitar este SteamID de la lista de permitidos?"
+
+msgid "No allowed SteamIDs."
+msgstr "No hay SteamIDs permitidos."
+
+msgid "Ban SteamID"
+msgstr "Banear SteamID"
+
+msgid "Ban IP"
+msgstr "Banear IP"
+
+msgid "Ban by SteamID"
+msgstr "Banear por SteamID"
+
+msgid "Ban this SteamID64. The reason is optional."
+msgstr "Banea este SteamID64. El motivo es opcional."
+
+msgid "Ban by IP"
+msgstr "Banear por IP"
+
+msgid "Ban this IP address. The reason is optional."
+msgstr "Banea esta dirección IP. El motivo es opcional."
+
+msgid "IP address"
+msgstr "Dirección IP"
+
+msgid "Remove this ban?"
+msgstr "¿Quitar este ban?"
+
+msgid "Ban this SteamID64 on the server."
+msgstr "Banea este SteamID64 en el servidor."
+
+msgid "Ban this IP address on the server."
+msgstr "Banea esta dirección IP en el servidor."

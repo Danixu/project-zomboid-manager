@@ -60,7 +60,24 @@
     data-i18n-ban-title="{% trans 'Ban user' %}"
     data-i18n-ban-message="{% trans 'Ban this user? The reason is optional.' %}"
     data-i18n-remove-title="{% trans 'Remove user' %}"
-    data-i18n-remove-message="{% trans 'Remove this user from the whitelist? This cannot be undone.' %}">
+    data-i18n-remove-message="{% trans 'Remove this user from the whitelist? This cannot be undone.' %}"
+    data-i18n-allowed-steamids="{% trans 'Allowed SteamIDs' %}"
+    data-i18n-add-steamid="{% trans 'Add SteamID' %}"
+    data-i18n-steamid-title="{% trans 'Add allowed SteamID' %}"
+    data-i18n-steamid-message="{% trans 'Allow this SteamID even if the user is not in the whitelist.' %}"
+    data-i18n-steamid-placeholder="{% trans 'SteamID64 (17 digits)' %}"
+    data-i18n-remove-steamid-confirm="{% trans 'Remove this SteamID from the allowed list?' %}"
+    data-i18n-no-allowed-steamids="{% trans 'No allowed SteamIDs.' %}"
+    data-i18n-ban-steamid="{% trans 'Ban SteamID' %}"
+    data-i18n-ban-ip="{% trans 'Ban IP' %}"
+    data-i18n-ban-steamid-title="{% trans 'Ban by SteamID' %}"
+    data-i18n-ban-steamid-message="{% trans 'Ban this SteamID64 on the server.' %}"
+    data-i18n-ban-ip-title="{% trans 'Ban by IP' %}"
+    data-i18n-ban-ip-message="{% trans 'Ban this IP address on the server.' %}"
+    data-i18n-ip-placeholder="{% trans 'IP address' %}"
+    data-i18n-unban-title="{% trans 'Unban' %}"
+    data-i18n-unban-message="{% trans 'Remove this ban?' %}"
+    data-i18n-actions="{% trans 'Actions' %}">
 
     <header class="card-head pzu-head">
       <div>
@@ -109,8 +126,29 @@
 
     {# bans #}
     <section class="pzu-bans">
-      <h2>{% trans "Bans" %} <span class="badge" id="pzu-bans-count">—</span></h2>
+      <div class="pzu-section-head">
+        <h2>{% trans "Bans" %} <span class="badge" id="pzu-bans-count">—</span></h2>
+        <div class="pzu-section-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="pzu-ban-steamid">
+            <span class="btn-ico">{% icon 'ban' %}</span> {% trans "Ban SteamID" %}
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="pzu-ban-ip">
+            <span class="btn-ico">{% icon 'ban' %}</span> {% trans "Ban IP" %}
+          </button>
+        </div>
+      </div>
       <div id="pzu-bans" class="muted small">…</div>
+    </section>
+
+    {# allowed SteamIDs (even if not in the whitelist) #}
+    <section class="pzu-allowed">
+      <div class="pzu-section-head">
+        <h2>{% trans "Allowed SteamIDs" %} <span class="badge" id="pzu-allowed-count">—</span></h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="pzu-add-steamid">
+          <span class="btn-ico">{% icon 'plus' %}</span> {% trans "Add SteamID" %}
+        </button>
+      </div>
+      <div id="pzu-allowed" class="muted small">…</div>
     </section>
   </div>
 

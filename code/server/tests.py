@@ -1540,12 +1540,23 @@ class BuildRconCommandTests(TestCase):
         self.assertEqual(pz_users.build_rcon_command('unbanuser', username='x'), 'unbanuser "x"')
 
     def test_steamid_ip(self):
-        self.assertEqual(pz_users.build_rcon_command('addsteamid', steamid='7656'), 'addsteamid 7656')
-        self.assertEqual(pz_users.build_rcon_command('removesteamid', steamid='7656'), 'removesteamid 7656')
-        self.assertEqual(pz_users.build_rcon_command('banid', steamid='7656'), 'banid 7656')
-        self.assertEqual(pz_users.build_rcon_command('unbanid', steamid='7656'), 'unbanid 7656')
+        sid = '76561198000000000'
+        self.assertEqual(pz_users.build_rcon_command('addsteamid', steamid=sid), f'addsteamid {sid}')
+        self.assertEqual(pz_users.build_rcon_command('removesteamid', steamid=sid), f'removesteamid {sid}')
+        self.assertEqual(pz_users.build_rcon_command('banid', steamid=sid), f'banid {sid}')
+        self.assertEqual(pz_users.build_rcon_command('unbanid', steamid=sid), f'unbanid {sid}')
         self.assertEqual(pz_users.build_rcon_command('banip', ip='1.2.3.4'), 'banip 1.2.3.4')
         self.assertEqual(pz_users.build_rcon_command('unbanip', ip='1.2.3.4'), 'unbanip 1.2.3.4')
+
+    def test_invalid_steamid_and_ip_are_rejected(self):
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('addsteamid', steamid='7656')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('banid', steamid='not-a-steamid')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('banip', ip='not-an-ip')
+        with self.assertRaises(ValueError):
+            pz_users.build_rcon_command('unbanip', ip='999.1.1.1')
 
     def test_unknown_action_rejected(self):
         with self.assertRaises(ValueError):
@@ -1567,10 +1578,12 @@ class ListBansTests(TestCase):
         CREATE TABLE whitelist(id INTEGER PRIMARY KEY,world TEXT,username TEXT,password TEXT,lastConnection TEXT,role INTEGER,authType INTEGER,googleKey TEXT,steamid TEXT,ownerid TEXT,displayName TEXT);
         CREATE TABLE bannedid(steamid TEXT NOT NULL,reason TEXT);
         CREATE TABLE bannedip(ip TEXT NOT NULL,username TEXT,reason TEXT);
+        CREATE TABLE allowedsteamid(steamid TEXT NOT NULL);
         INSERT INTO role VALUES(1,'banned','',0,0,0,1,1000),(2,'user','',0,0,0,1,2000);
-        INSERT INTO whitelist(id,world,username,role) VALUES(1,'w','alice',1),(2,'w','carol',2);
+        INSERT INTO whitelist(id,world,username,role,steamid) VALUES(1,'w','alice',1,'76561198000000001'),(2,'w','carol',2,'76561198000000002');
         INSERT INTO bannedid VALUES('76561198000000000','cheating');
         INSERT INTO bannedip VALUES('1.2.3.4','eve','spam');
+        INSERT INTO allowedsteamid VALUES('76561198000000002'),('76561198000000003');
         """)
         c.commit(); c.close(); return db
 
@@ -1584,6 +1597,19 @@ class ListBansTests(TestCase):
         self.assertEqual(b['banned_users'], 1)
         self.assertEqual(b['bannedid'], [{'steamid': '76561198000000000', 'reason': 'cheating'}])
         self.assertEqual(b['bannedip'], [{'ip': '1.2.3.4', 'username': 'eve', 'reason': 'spam'}])
+
+    def test_list_allowed_steamids(self):
+        from pathlib import Path
+        db = self._mk_db()
+        with mock.patch('server.pz_users.pz_db_path', return_value=Path(db)):
+            allowed = pz_users.list_allowed_steamids()
+        self.assertEqual(
+            allowed,
+            [
+                {'steamid': '76561198000000002', 'username': 'carol'},
+                {'steamid': '76561198000000003', 'username': ''},
+            ],
+        )
 
     def test_action_returns_bans(self):
         self.client.force_login(get_user_model().objects.create_user(username='pzuB', password='x'))
@@ -1623,6 +1649,10 @@ class PzUsersViewTests(TestCase):
         self.assertContains(res, 'pzu-count')
         self.assertContains(res, 'pzu-banned-count')
         self.assertContains(res, 'pzu-bans-count')
+        self.assertContains(res, 'pzu-allowed-count')
+        self.assertContains(res, 'id="pzu-add-steamid"')
+        self.assertContains(res, 'id="pzu-ban-steamid"')
+        self.assertContains(res, 'id="pzu-ban-ip"')
         self.assertContains(res, 'id="pzu-dialog"')
         self.assertContains(res, 'pzu-dialog-fields')
         self.assertContains(res, 'pzu-dialog-confirm')
@@ -1634,6 +1664,17 @@ class PzUsersViewTests(TestCase):
         with mock.patch('server.pz_users.profile_lock', return_value=lock):
             d = self.client.get(reverse('server:pz-users-data')).json()
         self.assertTrue(d['lock']['locked']); self.assertEqual(d['users'], []); self.assertEqual(d['lock']['reason'], 'profile-not-in-use')
+
+    def test_data_includes_allowed_steamids(self):
+        self.client.force_login(self._perm_user('pzu2b'))
+        lock = {'locked': False, 'reason': '', 'selected': 'servertest', 'active': 'servertest', 'running': True, 'db': 'x', 'db_available': True}
+        with mock.patch('server.pz_users.profile_lock', return_value=lock), \
+             mock.patch('server.pz_users.list_users', return_value=[]), \
+             mock.patch('server.pz_users.list_roles', return_value=[]), \
+             mock.patch('server.pz_users.list_bans', return_value={'entries': []}), \
+             mock.patch('server.pz_users.list_allowed_steamids', return_value=[{'steamid': '76561198000000000', 'username': 'alice'}]):
+            d = self.client.get(reverse('server:pz-users-data')).json()
+        self.assertEqual(d['allowed_steamids'], [{'steamid': '76561198000000000', 'username': 'alice'}])
 
     def test_action_blocked_when_locked(self):
         self.client.force_login(self._perm_user('pzu3'))

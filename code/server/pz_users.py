@@ -27,6 +27,8 @@ PZ DB: `<CACHEDIR>/db/<SERVERNAME>.db`; INI `<CACHEDIR>/Server/<SERVERNAME>.ini`
 
 from __future__ import annotations
 
+import ipaddress
+import re
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -185,6 +187,35 @@ def list_roles(servername: str | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def list_allowed_steamids(servername: str | None = None) -> list[dict]:
+    """SteamIDs explicitly allowed by PZ (`allowedsteamid` table)."""
+    conn = _readonly_conn(pz_db_path(servername))
+    try:
+        rows = conn.execute(
+            'SELECT steamid FROM allowedsteamid ORDER BY steamid'
+        ).fetchall()
+        steam_to_user = {}
+        try:
+            for r in conn.execute('SELECT username, steamid FROM whitelist'):
+                sid = (r['steamid'] or '').strip()
+                if sid:
+                    steam_to_user[sid] = r['username']
+        except sqlite3.Error:
+            pass
+    except sqlite3.Error as exc:
+        raise PzDbError(f'cannot read allowed SteamIDs: {exc}') from exc
+    finally:
+        conn.close()
+    return [
+        {
+            'steamid': (r['steamid'] or '').strip(),
+            'username': steam_to_user.get((r['steamid'] or '').strip(), ''),
+        }
+        for r in rows
+        if (r['steamid'] or '').strip()
+    ]
+
+
 def list_bans(servername: str | None = None) -> dict:
     """Banned users + SteamIDs + IPs + reasons.
 
@@ -304,6 +335,21 @@ def _req(value, name):
     return text
 
 
+def _steamid(value) -> str:
+    text = _req(value, 'steamid')
+    if not re.fullmatch(r'[0-9]{17}', text):
+        raise ValueError('invalid SteamID64')
+    return text
+
+
+def _ip(value) -> str:
+    text = _req(value, 'ip')
+    try:
+        return str(ipaddress.ip_address(text))
+    except ValueError as exc:
+        raise ValueError('invalid IP address') from exc
+
+
 # Supported management actions -> native PZ RCON command.
 USER_ACTIONS = (
     'adduser', 'removeuserfromwhitelist', 'setaccesslevel',
@@ -366,17 +412,17 @@ def build_rcon_command(
     if action == 'unbanuser':
         return f'unbanuser {pz_quote(_req(username, "username"))}'
     if action == 'addsteamid':
-        return f'addsteamid {_req(steamid, "steamid")}'
+        return f'addsteamid {_steamid(steamid)}'
     if action == 'removesteamid':
-        return f'removesteamid {_req(steamid, "steamid")}'
+        return f'removesteamid {_steamid(steamid)}'
     if action == 'banid':
-        return f'banid {_req(steamid, "steamid")}'
+        return f'banid {_steamid(steamid)}'
     if action == 'unbanid':
-        return f'unbanid {_req(steamid, "steamid")}'
+        return f'unbanid {_steamid(steamid)}'
     if action == 'banip':
-        return f'banip {_req(ip, "ip")}'
+        return f'banip {_ip(ip)}'
     if action == 'unbanip':
-        return f'unbanip {_req(ip, "ip")}'
+        return f'unbanip {_ip(ip)}'
     raise ValueError(f'unknown action: {action!r}')  # pragma: no cover
 
 

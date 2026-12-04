@@ -875,6 +875,7 @@ def pz_users_data(request):
     servername = lock['active'] or lock['selected']
     data = {
         'lock': lock, 'users': [], 'roles': [], 'bans': None,
+        'allowed_steamids': [],
         'access_levels': list(pz_users.ACCESS_LEVELS), 'error': None,
         'transport': pz_users.available_transport(servername),
     }
@@ -884,6 +885,7 @@ def pz_users_data(request):
         data['users'] = pz_users.list_users(servername=servername)
         data['roles'] = pz_users.list_roles(servername=servername)
         data['bans'] = pz_users.list_bans(servername=servername)
+        data['allowed_steamids'] = pz_users.list_allowed_steamids(servername=servername)
     except pz_users.PzDbError as exc:
         data['error'] = str(exc)
     return JsonResponse(data)
@@ -955,11 +957,16 @@ def pz_user_action(request):
         bans = pz_users.list_bans(servername=servername)
     except pz_users.PzDbError:
         bans = None
+    try:
+        allowed_steamids = pz_users.list_allowed_steamids(servername=servername)
+    except pz_users.PzDbError:
+        allowed_steamids = None
     # NOTE: `command` is intentionally NOT returned (adduser/setpassword carry secrets).
     return JsonResponse({
         'ok': True, 'action': action, 'output': result['output'],
         'transport': result['transport'], 'confirmed': result['confirmed'],
-        'users': users, 'bans': bans, 'lock': lock,
+        'users': users, 'bans': bans, 'allowed_steamids': allowed_steamids,
+        'lock': lock,
     })
 
 

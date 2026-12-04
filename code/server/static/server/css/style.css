@@ -930,6 +930,12 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .pzu-username { font-weight: 600; }
 .pzu-bans { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .pzu-bans h2 { display: flex; align-items: center; gap: .4rem; }
+.pzu-allowed { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.pzu-section-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.pzu-section-head h2 { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.pzu-section-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.pzu-allowed-table { width: 100%; margin-top: .4rem; }
+.pzu-allowed-table td, .pzu-allowed-table th { white-space: normal; word-break: break-word; }
 .btn-ico { display: inline-flex; width: 1rem; height: 1rem; flex: 0 0 1rem; }
 .btn-ico svg { width: 1rem; height: 1rem; display: block; }
 

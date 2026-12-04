@@ -13,7 +13,11 @@
   var errorEl = document.getElementById('pzu-error');
   var metaEl = document.getElementById('pzu-meta');
   var bansEl = document.getElementById('pzu-bans');
+  var allowedEl = document.getElementById('pzu-allowed');
   var addBtn = document.getElementById('pzu-add');
+  var addSteamBtn = document.getElementById('pzu-add-steamid');
+  var banSteamBtn = document.getElementById('pzu-ban-steamid');
+  var banIpBtn = document.getElementById('pzu-ban-ip');
   var refreshBtn = document.getElementById('pzu-refresh');
   var filterInput = document.getElementById('pzu-filter');
   var noMatchesEl = document.getElementById('pzu-no-matches');
@@ -55,7 +59,17 @@
     removeTitle: ds.i18nRemoveTitle || 'Remove user', removeMessage: ds.i18nRemoveMessage || 'Remove this user from the whitelist? This cannot be undone.',
     bannedUsers: ds.i18nBannedUsers || 'Banned users', steamBans: ds.i18nSteamBans || 'Banned SteamIDs', ipBans: ds.i18nIpBans || 'Banned IPs',
     reason: ds.i18nReason || 'Reason', type: ds.i18nType || 'Type',
-    usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP'
+    usernameLbl: ds.i18nUsername || 'Username', steamLbl: ds.i18nSteamid || 'SteamID', ipLbl: ds.i18nIp || 'IP',
+    allowedSteamids: ds.i18nAllowedSteamids || 'Allowed SteamIDs', addSteamid: ds.i18nAddSteamid || 'Add SteamID',
+    steamidTitle: ds.i18nSteamidTitle || 'Add allowed SteamID', steamidMessage: ds.i18nSteamidMessage || 'Allow this SteamID even if the user is not in the whitelist.',
+    steamidPlaceholder: ds.i18nSteamidPlaceholder || 'SteamID64 (17 digits)',
+    removeSteamidConfirm: ds.i18nRemoveSteamidConfirm || 'Remove this SteamID from the allowed list?',
+    noAllowedSteamids: ds.i18nNoAllowedSteamids || 'No allowed SteamIDs.',
+    banSteamid: ds.i18nBanSteamid || 'Ban SteamID', banIp: ds.i18nBanIp || 'Ban IP',
+    banSteamidTitle: ds.i18nBanSteamidTitle || 'Ban by SteamID', banSteamidMessage: ds.i18nBanSteamidMessage || 'Ban this SteamID64 on the server.',
+    banIpTitle: ds.i18nBanIpTitle || 'Ban by IP', banIpMessage: ds.i18nBanIpMessage || 'Ban this IP address on the server.',
+    ipPlaceholder: ds.i18nIpPlaceholder || 'IP address', unbanTitle: ds.i18nUnbanTitle || 'Unban',
+    unbanMessage: ds.i18nUnbanMessage || 'Remove this ban?', actions: ds.i18nActions || 'Actions'
   };
 
   function csrfToken() {
@@ -146,6 +160,7 @@
   function renderLock(lock, transport) {
     locked = !!(lock && lock.locked);
     addBtn.disabled = locked;
+    [addSteamBtn, banSteamBtn, banIpBtn].forEach(function (btn) { if (btn) btn.disabled = locked; });
     if (locked) {
       lockEl.hidden = false;
       var reason = lock.reason || '';
@@ -379,7 +394,7 @@
     var kindLabel = { user: T.usernameLbl, steamid: T.steamLbl, ip: T.ipLbl };
     var table = document.createElement('table'); table.className = 'table pzu-bans-table';
     var thead = document.createElement('thead'); var htr = document.createElement('tr');
-    [T.usernameLbl, T.reason, T.type, T.steamLbl, T.ipLbl].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; htr.appendChild(th); });
+    [T.usernameLbl, T.reason, T.type, T.steamLbl, T.ipLbl, T.actions].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; htr.appendChild(th); });
     thead.appendChild(htr); table.appendChild(thead);
     var tbody = document.createElement('tbody');
     entries.forEach(function (e) {
@@ -389,9 +404,62 @@
       tr.appendChild(cell(kindLabel[e.kind] || e.kind));
       tr.appendChild(cell(e.steamid));
       tr.appendChild(cell(e.ip));
+      var actions = document.createElement('td'); actions.className = 'row-actions';
+      var subject = e.username || e.steamid || e.ip || '';
+      var unban = mkIcon(T.unban, 'unban', function () {
+        openDialog({
+          title: T.unbanTitle + (subject ? ' — ' + subject : ''),
+          message: T.unbanMessage,
+          fields: [],
+          confirmLabel: T.unban,
+          onConfirm: function () {
+            if (e.kind === 'user') doAction('unbanuser', { username: e.username });
+            else if (e.kind === 'steamid') doAction('unbanid', { steamid: e.steamid });
+            else if (e.kind === 'ip') doAction('unbanip', { ip: e.ip });
+          }
+        });
+      });
+      unban.disabled = locked || !subject;
+      actions.appendChild(unban);
+      tr.appendChild(actions);
       tbody.appendChild(tr);
     });
     table.appendChild(tbody); bansEl.appendChild(table);
+  }
+
+  function renderAllowed(list) {
+    if (!allowedEl) return;
+    clear(allowedEl);
+    list = list || [];
+    setText('pzu-allowed-count', list.length);
+    if (!list.length) { allowedEl.textContent = T.noAllowedSteamids; return; }
+    var table = document.createElement('table'); table.className = 'table pzu-allowed-table';
+    var thead = document.createElement('thead'); var htr = document.createElement('tr');
+    [T.steamLbl, T.usernameLbl, T.actions].forEach(function (h) { var th = document.createElement('th'); th.textContent = h; htr.appendChild(th); });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    list.forEach(function (entry) {
+      var sid = (entry.steamid || '').trim();
+      var tr = document.createElement('tr');
+      tr.appendChild(cell(sid));
+      tr.appendChild(cell(entry.username));
+      var actions = document.createElement('td'); actions.className = 'row-actions';
+      var remove = mkIcon(T.del || 'Remove', 'trash', function () {
+        openDialog({
+          title: T.removeTitle,
+          message: T.removeSteamidConfirm,
+          fields: [],
+          confirmLabel: T.del,
+          danger: true,
+          onConfirm: function () { doAction('removesteamid', { steamid: sid }); }
+        });
+      }, 'btn-danger');
+      remove.disabled = locked;
+      actions.appendChild(remove);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); allowedEl.appendChild(table);
   }
 
   // ---------- actions ----------
@@ -408,7 +476,9 @@
         else {
           setMsg('pzu-error', '', 'error');
           setMsg('pzu-notice', d.transport === 'console' ? T.sentConsole : '', 'success');
-          if (d.bans) renderBans(d.bans); if (d.users) renderUsers(d.users); else refresh();
+          if (d.bans) renderBans(d.bans);
+          if (d.allowed_steamids) renderAllowed(d.allowed_steamids);
+          if (d.users) renderUsers(d.users); else refresh();
         }
       })
       .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
@@ -423,6 +493,7 @@
         roles = d.roles || []; accessLevels = d.access_levels || [];
         setMsg('pzu-error', d.error || '', 'error');
         renderBans(d.bans);     // compute banned sets first
+        renderAllowed(d.allowed_steamids || []);
         renderUsers(d.users || []);
       })
       .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
@@ -443,6 +514,39 @@
     });
     if (refreshBtn) refreshBtn.addEventListener('click', refresh);
     if (filterInput) filterInput.addEventListener('input', applyFilter);
+    if (addSteamBtn) addSteamBtn.addEventListener('click', function () {
+      openDialog({
+        title: T.steamidTitle,
+        message: T.steamidMessage,
+        fields: [{ name: 'steamid', label: T.steamLbl, kind: 'text', required: true, placeholder: T.steamidPlaceholder, autocomplete: 'off' }],
+        confirmLabel: T.addSteamid,
+        onConfirm: function (values) { doAction('addsteamid', { steamid: values.steamid.trim() }); }
+      });
+    });
+    if (banSteamBtn) banSteamBtn.addEventListener('click', function () {
+      openDialog({
+        title: T.banSteamidTitle,
+        message: T.banSteamidMessage,
+        fields: [
+          { name: 'steamid', label: T.steamLbl, kind: 'text', required: true, placeholder: T.steamidPlaceholder, autocomplete: 'off' }
+        ],
+        confirmLabel: T.ban,
+        danger: true,
+        onConfirm: function (values) { doAction('banid', { steamid: values.steamid.trim() }); }
+      });
+    });
+    if (banIpBtn) banIpBtn.addEventListener('click', function () {
+      openDialog({
+        title: T.banIpTitle,
+        message: T.banIpMessage,
+        fields: [
+          { name: 'ip', label: T.ipLbl, kind: 'text', required: true, placeholder: T.ipPlaceholder, autocomplete: 'off' }
+        ],
+        confirmLabel: T.ban,
+        danger: true,
+        onConfirm: function (values) { doAction('banip', { ip: values.ip.trim() }); }
+      });
+    });
     refresh();
   }
 
