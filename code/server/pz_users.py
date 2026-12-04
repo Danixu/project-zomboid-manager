@@ -624,11 +624,14 @@ def user_profile(username: str, servername: str | None = None) -> dict | None:
     ]
 
     auth_type = int(user.get('authType') or 1)
+    # PZ only uses googleKey as a second factor for authType 2/3. A stale
+    # key on a password-only account must not be reported as enabled 2FA.
+    has_2fa = auth_type in (2, 3) and bool((user.get('googleKey') or '').strip())
     return {
         'user': user,
         'auth_type': auth_type,
         'auth_type_name': AUTH_TYPES.get(auth_type, str(auth_type)),
-        'has_2fa': bool((user.get('googleKey') or '').strip()),
+        'has_2fa': has_2fa,
         'warning_points': mod_row['warning_points'] if mod_row else 0,
         'suspicion_points': mod_row['suspicion_points'] if mod_row else 0,
         'kicks': mod_row['kicks'] if mod_row else 0,
