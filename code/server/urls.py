@@ -76,8 +76,11 @@ urlpatterns = [
     # PZ moderation / anti-cheat / tickets.
     path('pz-moderation/', views.pz_moderation, name='pz-moderation'),
     path('pz-players/<str:username>/', views.pz_player, name='pz-player'),
-    # PZ automatic backups.
+    # PZ backups (automatic, manual and uploaded).
     path('backups/', views.backups_page, name='backups'),
+    path('backups/create/', views.backups_create, name='backups-create'),
+    path('backups/upload/', views.backups_upload, name='backups-upload'),
+    path('backups/delete/<str:kind>/<str:name>/', views.backups_delete, name='backups-delete'),
     path('backups/download/<str:kind>/<str:name>/', views.backups_download, name='backups-download'),
     path('backups/restore/<str:kind>/<str:name>/', views.backups_restore, name='backups-restore'),
     path('server-status/', views.pz_server_status, name='pz-server-status'),

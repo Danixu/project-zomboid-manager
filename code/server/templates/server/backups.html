@@ -7,19 +7,44 @@
 
 {% block content %}
   <section class="card backups-page">
-    <header class="card-head pzu-head">
+    <header class="card-head pzu-head backups-head">
       <div>
         <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'disk' %}</span> {% trans "Project Zomboid backups" %}</h1>
-        <p class="muted small">
-          {% blocktrans %}Automatic ZIP backups created by Project Zomboid. Restoring replaces the current <code>options.ini</code>, database, server config and saves.{% endblocktrans %}
-          <code class="log-path">{{ backups_root }}</code>
-        </p>
+        <p class="muted small">{% trans "ZIP backups of the world, database and server configuration." %}</p>
+        <code class="log-path">{{ backups_root }}</code>
       </div>
       <a class="btn btn-ghost btn-sm" href="{% url 'server:backups' %}"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
     </header>
 
+    <div class="backups-actions">
+      <section class="backups-action">
+        <div class="backups-action-copy">
+          <h2>{% trans "Create manual backup" %}</h2>
+          <p class="muted small">{% trans "Save the current profile's world, database and server configuration. The server must be stopped." %}</p>
+        </div>
+        <form method="post" action="{% url 'server:backups-create' %}" class="inline"
+              data-confirm="{% trans 'Create a manual backup now? The server must be stopped.' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm" {% if server_busy %}disabled{% endif %}>{% trans "Create backup" %}</button>
+        </form>
+      </section>
+
+      <section class="backups-action">
+        <div class="backups-action-copy">
+          <h2>{% trans "Upload backup" %}</h2>
+          <p class="muted small">{% trans "Import a ZIP from another installation and restore it later into the selected profile." %}</p>
+        </div>
+        <form method="post" action="{% url 'server:backups-upload' %}" enctype="multipart/form-data" class="backups-upload">
+          {% csrf_token %}
+          <input type="file" name="backup" accept=".zip,application/zip" required
+                 aria-label="{% trans 'Backup ZIP file' %}">
+          <button type="submit" class="btn btn-ghost btn-sm">{% trans "Upload" %}</button>
+        </form>
+      </section>
+    </div>
+
     {% if server_busy %}
-      <ul class="messages"><li class="warning">{% trans "Stop the Project Zomboid server before restoring a backup. You can still download backups while it is running." %}</li></ul>
+      <ul class="messages"><li class="warning">{% trans "Stop the Project Zomboid server before creating or restoring a backup. You can still download, upload and delete backups while it is running." %}</li></ul>
     {% endif %}
     {% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
 
@@ -27,33 +52,48 @@
       <div class="table-wrap">
         <table class="table backups-table">
           <thead><tr>
-            <th>{% trans "Type" %}</th>
             <th>{% trans "Backup" %}</th>
-            <th>{% trans "Created" %}</th>
-            <th>{% trans "Size" %}</th>
+            <th>{% trans "Details" %}</th>
             <th>{% trans "Contents" %}</th>
             <th class="row-actions-td">{% trans "Actions" %}</th>
           </tr></thead>
           <tbody>
             {% for item in backups %}
               <tr>
-                <td><span class="mod-type">{% if item.kind == 'startup' %}{% trans "Startup" %}{% else %}{% trans "Version" %}{% endif %}</span></td>
-                <td><code>{{ item.name }}</code></td>
-                <td class="muted small">{{ item.updated }}</td>
-                <td>{{ item.size|filesizeformat }}</td>
-                <td class="backup-contents">
-                  {% if item.has_db %}<span class="badge">{% trans "Database" %}</span>{% endif %}
-                  {% if item.has_server %}<span class="badge">{% trans "Server" %}</span>{% endif %}
-                  {% if item.has_saves %}<span class="badge">{% trans "Saves" %}</span>{% endif %}
-                  <span class="muted small">{{ item.files }} {% trans "files" %}</span>
+                <td>
+                  <div class="backup-name-cell">
+                    <span class="mod-type">{{ item.kind_label }}</span>
+                    <code class="backup-filename">{{ item.name }}</code>
+                  </div>
+                </td>
+                <td>
+                  <div class="backup-meta">
+                    <span>{{ item.updated }}</span>
+                    <span>{{ item.size|filesizeformat }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="backup-contents">
+                    {% if item.has_db %}<span class="badge">{% trans "Database" %}</span>{% endif %}
+                    {% if item.has_server %}<span class="badge">{% trans "Server" %}</span>{% endif %}
+                    {% if item.has_saves %}<span class="badge">{% trans "Saves" %}</span>{% endif %}
+                    <span class="muted small">{{ item.files }} {% trans "files" %}</span>
+                  </div>
                 </td>
                 <td class="row-actions-td">
                   <div class="row-actions">
-                    <a class="btn btn-ghost btn-sm" href="{% url 'server:backups-download' item.kind item.name %}">{% trans "Download" %}</a>
-                    <form method="post" action="{% url 'server:backups-restore' item.kind item.name %}"
-                          data-confirm="{% trans 'Restore this backup? The current world, database and server config will be replaced.' %}">
+                    <a class="btn btn-ghost btn-sm" href="{% url 'server:backups-download' item.kind item.name %}" title="{% trans 'Download backup' %}">{% trans "Download" %}</a>
+                    <form method="post" action="{% url 'server:backups-restore' item.kind item.name %}" class="inline"
+                          data-confirm="{% blocktrans with name=selected_name %}Restore this backup into profile “{{ name }}”? The current world, database and server config will be replaced.{% endblocktrans %}">
                       {% csrf_token %}
+                      <input type="hidden" name="target" value="{{ selected_name }}">
                       <button type="submit" class="btn btn-danger btn-sm" {% if server_busy %}disabled{% endif %}>{% trans "Restore" %}</button>
+                    </form>
+                    <form method="post" action="{% url 'server:backups-delete' item.kind item.name %}" class="inline"
+                          data-confirm="{% trans 'Delete this backup? This cannot be undone.' %}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-ghost btn-sm btn-icon btn-danger-ghost"
+                              title="{% trans 'Delete backup' %}" aria-label="{% trans 'Delete backup' %}">{% icon 'trash' %}</button>
                     </form>
                   </div>
                 </td>
@@ -63,7 +103,10 @@
         </table>
       </div>
     {% else %}
-      <p class="muted">{% trans "No backups found. Project Zomboid creates them on server start/version changes according to its backup settings." %}</p>
+      <div class="backups-empty">
+        <span class="backups-empty-ico" aria-hidden="true">{% icon 'disk' %}</span>
+        <p>{% trans "No backups yet. Create a manual backup or upload a ZIP from another installation." %}</p>
+      </div>
     {% endif %}
   </section>
 {% endblock %}

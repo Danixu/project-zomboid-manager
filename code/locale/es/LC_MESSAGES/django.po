@@ -2649,3 +2649,120 @@ msgstr "El servidor está en marcha y no se pudo determinar su perfil. Deténlo 
 
 msgid "The server is running. Stop it before deleting the current profile."
 msgstr "El servidor está en marcha. Deténlo antes de borrar el perfil actual."
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Uploaded"
+msgstr "Subida"
+
+msgid "Stop the Project Zomboid server before creating a backup."
+msgstr "Detén el servidor de Project Zomboid antes de crear una copia de seguridad."
+
+msgid "No server files were found for profile “%(name)s”."
+msgstr "No se encontraron ficheros del servidor para el perfil «%(name)s»."
+
+msgid "Could not create the backup."
+msgstr "No se pudo crear la copia de seguridad."
+
+msgid "The backup contains too many files."
+msgstr "La copia de seguridad contiene demasiados ficheros."
+
+msgid "Encrypted backups are not supported."
+msgstr "Las copias de seguridad cifradas no son compatibles."
+
+msgid "The backup is too large to restore safely."
+msgstr "La copia de seguridad es demasiado grande para restaurarla de forma segura."
+
+msgid "The ZIP does not contain a Project Zomboid backup."
+msgstr "El ZIP no contiene una copia de seguridad de Project Zomboid."
+
+msgid "Upload a .zip backup file."
+msgstr "Sube un fichero de copia de seguridad .zip."
+
+msgid "The uploaded file is empty."
+msgstr "El fichero subido está vacío."
+
+msgid "The uploaded backup is too large."
+msgstr "La copia de seguridad subida es demasiado grande."
+
+msgid "The uploaded file is not a valid backup ZIP."
+msgstr "El fichero subido no es un ZIP de copia de seguridad válido."
+
+msgid "Could not delete the backup."
+msgstr "No se pudo borrar la copia de seguridad."
+
+msgid "Backup created: %(name)s (%(files)s files)."
+msgstr "Copia de seguridad creada: %(name)s (%(files)s ficheros)."
+
+msgid "Choose a .zip backup file to upload."
+msgstr "Elige un fichero .zip de copia de seguridad para subir."
+
+msgid "Backup uploaded: %(name)s (%(files)s files)."
+msgstr "Copia de seguridad subida: %(name)s (%(files)s ficheros)."
+
+msgid "Backup deleted: %(name)s."
+msgstr "Copia de seguridad borrada: %(name)s."
+
+msgid "Backup restored (%(count)s files) into profile “%(profile)s”. Restart the server to load it."
+msgstr "Copia de seguridad restaurada (%(count)s ficheros) en el perfil «%(profile)s». Reinicia el servidor para cargarla."
+
+msgid "ZIP backups of the world, database and server configuration. Restoring into the selected profile replaces its current files."
+msgstr "Copias ZIP del mundo, la base de datos y la configuración del servidor. Restaurar en el perfil seleccionado reemplaza sus ficheros actuales."
+
+msgid "Create a manual backup now? The server must be stopped."
+msgstr "¿Crear una copia de seguridad manual ahora? El servidor debe estar detenido."
+
+msgid "Create backup"
+msgstr "Crear copia de seguridad"
+
+msgid "Backup ZIP file"
+msgstr "Fichero ZIP de copia de seguridad"
+
+msgid "Upload backup"
+msgstr "Subir copia de seguridad"
+
+msgid "Uploaded backups from another installation can be restored into the currently selected server profile; their database, world and server files are renamed to that profile."
+msgstr "Las copias subidas desde otra instalación se pueden restaurar en el perfil de servidor seleccionado; su base de datos, mundo y ficheros de servidor se renombran a ese perfil."
+
+msgid "Stop the Project Zomboid server before creating or restoring a backup. You can still download, upload and delete backups while it is running."
+msgstr "Detén el servidor de Project Zomboid antes de crear o restaurar una copia de seguridad. Aún puedes descargar, subir y borrar copias mientras está en marcha."
+
+msgid "Restore this backup into profile “%(name)s”? The current world, database and server config will be replaced."
+msgstr "¿Restaurar esta copia en el perfil «%(name)s»? Se reemplazarán el mundo, la base de datos y la configuración del servidor actuales."
+
+msgid "Delete this backup? This cannot be undone."
+msgstr "¿Borrar esta copia de seguridad? No se puede deshacer."
+
+msgid "No backups found. Create a manual backup or upload a ZIP from another installation."
+msgstr "No se encontraron copias de seguridad. Crea una copia manual o sube un ZIP de otra instalación."
+
+msgid "Could not upload the backup."
+msgstr "No se pudo subir la copia de seguridad."
+
+msgid "ZIP backups of the world, database and server configuration."
+msgstr "Copias ZIP del mundo, la base de datos y la configuración del servidor."
+
+msgid "Create manual backup"
+msgstr "Crear copia manual"
+
+msgid "Save the current profile's world, database and server configuration. The server must be stopped."
+msgstr "Guarda el mundo, la base de datos y la configuración del perfil actual. El servidor debe estar detenido."
+
+msgid "Import a ZIP from another installation and restore it later into the selected profile."
+msgstr "Importa un ZIP de otra instalación y restáuralo después en el perfil seleccionado."
+
+msgid "Upload"
+msgstr "Subir"
+
+msgid "Details"
+msgstr "Detalles"
+
+msgid "Download backup"
+msgstr "Descargar copia de seguridad"
+
+msgid "Delete backup"
+msgstr "Borrar copia de seguridad"
+
+msgid "No backups yet. Create a manual backup or upload a ZIP from another installation."
+msgstr "Todavía no hay copias de seguridad. Crea una copia manual o sube un ZIP de otra instalación."

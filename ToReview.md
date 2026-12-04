@@ -241,13 +241,16 @@ Server/*SandboxVars.lua
 Saves/Multiplayer/<server>/...
 ```
 
-No hay página de backups en el gestor. Sería muy útil:
+Página de backups implementada en el gestor:
 
-- listar backups con fecha/tamaño
-- ver contenido
+- listar backups automáticos con fecha/tamaño/contenido
 - descargar
 - restaurar con el servidor parado
-- crear backup manual
+- crear backups manuales
+- subir backups ZIP de otra instalación
+- borrar backups
+- restaurar un backup subido en el perfil actual, renombrando sus ficheros
+  de mundo, base de datos y servidor al perfil seleccionado
 
 Es probablemente una de las features con mejor relación esfuerzo/valor.
 
@@ -359,4 +362,9 @@ También se puede cruzar `stats version` con la build de SteamCMD para avisar de
 
 <!-- Añadir aquí nuevas ideas, hallazgos y decisiones. -->
 
-- [ ] 
+- [x] Backups manuales, subida de ZIP, borrado y restauración en un perfil nuevo.
+- [ ] Matriz de capacidades/permisos de PZ y colores de rol.
+- [ ] Gestión o visualización de `allowedsteamid`.
+- [ ] Histórico/diff de `WorldDictionaryLog.lua` entre ejecuciones.
+- [ ] Comparar el `.ini` con las opciones efectivas de `showoptions`.
+- [ ] Datos públicos de Steam: avatar, estado del perfil y VAC.

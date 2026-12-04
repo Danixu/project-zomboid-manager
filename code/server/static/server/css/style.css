@@ -1037,10 +1037,65 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .mod-answered summary { cursor: pointer; color: var(--text-muted); font-weight: 600; }
 
 /* ----------------------------- Backups page ---------------------------- */
-.backups-page .card-head { margin-bottom: .8rem; }
-.backups-table td, .backups-table th { vertical-align: middle; }
+.backups-page .card-head { margin-bottom: 1rem; }
+.backups-head p { margin: .15rem 0 .35rem; }
+.backups-head .log-path { display: inline-block; }
+
+.backups-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  margin: 0 0 1rem;
+}
+.backups-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: .65rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.backups-action-copy { min-width: 0; }
+.backups-action-copy h2 { margin: 0 0 .2rem; font-size: .92rem; }
+.backups-action-copy p { margin: 0; max-width: 58ch; }
+.backups-action > form { width: 100%; }
+.backups-upload { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: 0; width: 100%; }
+.backups-upload input[type="file"] { flex: 1 1 12rem; max-width: none; font: inherit; font-size: .8rem; color: var(--text-muted); }
+.backups-upload input[type="file"]::file-selector-button {
+  margin-right: .5rem; padding: .3rem .6rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: transparent; color: var(--text);
+  font: inherit; cursor: pointer;
+}
+.backups-upload input[type="file"]::file-selector-button:hover { background: var(--panel); }
+
+.backups-table { table-layout: fixed; }
+.backups-table th:nth-child(1) { width: 32%; }
+.backups-table th:nth-child(2) { width: 15%; }
+.backups-table th:nth-child(3) { width: 25%; }
+.backups-table th:nth-child(4) { width: 28%; }
+.backups-table th, .backups-table td { padding: .7rem .75rem; vertical-align: middle; }
+.backup-name-cell { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; min-width: 0; }
+.backup-filename { max-width: 100%; font-size: .76rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.backup-meta { display: flex; flex-direction: column; gap: .15rem; font-size: .78rem; color: var(--text-muted); }
 .backup-contents { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
 .backup-contents .badge { font-size: .65rem; }
+.backups-table .row-actions { flex-wrap: nowrap; gap: .4rem; }
+
+.backups-empty {
+  display: flex; flex-direction: column; align-items: center; gap: .55rem;
+  padding: 2rem 1rem; text-align: center; color: var(--text-muted);
+  border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--panel);
+}
+.backups-empty-ico { color: var(--text-muted); opacity: .75; }
+.backups-empty-ico svg { width: 1.8rem; height: 1.8rem; }
+.backups-empty p { margin: 0; max-width: 46ch; }
+
+@media (max-width: 920px) {
+  .backups-actions { grid-template-columns: 1fr; }
+  .backups-table { table-layout: auto; min-width: 52rem; }
+}
 
 /* ------------------------------ Live map ------------------------------- */
 .pz-map-toolbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
@@ -1169,3 +1224,5 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-recipe-detail-row td { background: var(--panel); padding: .65rem .8rem; }
 .cfg-delete-profile { color: var(--danger-2); }
 .cfg-delete-profile:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+.btn-danger-ghost { background: transparent; border-color: transparent; color: var(--danger-2); }
+.btn-danger-ghost:hover { background: var(--danger-soft); border-color: var(--danger-line); }

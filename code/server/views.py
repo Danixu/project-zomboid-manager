@@ -1282,8 +1282,8 @@ def pz_player(request, username: str):
 @login_required
 @permission_required('server.change_server_config', raise_exception=True)
 def backups_page(request):
-    """List PZ's automatic startup/version backups."""
-    from . import backups
+    """List PZ's automatic, manual and uploaded backups."""
+    from . import backups, pz_config
 
     error = None
     try:
@@ -1296,11 +1296,72 @@ def backups_page(request):
         'backups': items,
         'error': error,
         'backups_root': str(backups.backups_root()),
+        'selected_name': pz_config.selected_profile_name() or 'servertest',
         'server_busy': (
             pz_server.is_running() or pz_server.is_starting()
             or pz_server.is_stopping()
         ),
     })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def backups_create(request):
+    """Create a manual snapshot of the selected server profile."""
+    from . import backups
+
+    try:
+        result = backups.create_backup()
+    except backups.BackupError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            _('Backup created: %(name)s (%(files)s files).')
+            % {'name': result['name'], 'files': result['files']},
+        )
+    return redirect(reverse('server:backups'))
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def backups_upload(request):
+    """Store a ZIP backup uploaded from another installation."""
+    from . import backups
+
+    upload = request.FILES.get('backup')
+    if upload is None:
+        messages.error(request, _('Choose a .zip backup file to upload.'))
+        return redirect(reverse('server:backups'))
+    try:
+        result = backups.save_uploaded_backup(upload)
+    except backups.BackupError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            _('Backup uploaded: %(name)s (%(files)s files).')
+            % {'name': result['name'], 'files': result['files']},
+        )
+    return redirect(reverse('server:backups'))
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def backups_delete(request, kind: str, name: str):
+    """Delete one stored backup (automatic, manual or uploaded)."""
+    from . import backups
+
+    try:
+        backups.delete_backup(kind, name)
+    except backups.BackupError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, _('Backup deleted: %(name)s.') % {'name': name})
+    return redirect(reverse('server:backups'))
 
 
 @login_required
@@ -1322,10 +1383,13 @@ def backups_download(request, kind: str, name: str):
 @permission_required('server.change_server_config', raise_exception=True)
 @require_POST
 def backups_restore(request, kind: str, name: str):
-    from . import backups
+    from . import backups, pz_config
 
+    target = (request.POST.get('target') or '').strip()
+    if not target:
+        target = pz_config.selected_profile_name() or 'servertest'
     try:
-        result = backups.restore_backup(kind, name)
+        result = backups.restore_backup(kind, name, target_servername=target)
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
@@ -1333,8 +1397,11 @@ def backups_restore(request, kind: str, name: str):
 
         messages.success(
             request,
-            gettext('Backup restored (%(count)s files). Restart the server to load it.')
-            % {'count': result['restored']},
+            gettext(
+                'Backup restored (%(count)s files) into profile “%(profile)s”. '
+                'Restart the server to load it.'
+            )
+            % {'count': result['restored'], 'profile': result['target_profile'] or target},
         )
     return redirect(reverse('server:backups'))
 

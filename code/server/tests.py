@@ -2775,6 +2775,147 @@ class BackupsTests(TestCase):
             archive.writestr('Server/test.ini', 'x=1')
             archive.writestr('Saves/Multiplayer/servertest/world.bin', content)
 
+    def _seed_profile(self, cache, name='servertest'):
+        (cache / 'Server').mkdir(parents=True, exist_ok=True)
+        (cache / 'db').mkdir(parents=True, exist_ok=True)
+        (cache / 'Saves' / 'Multiplayer' / name).mkdir(parents=True, exist_ok=True)
+        (cache / 'options.ini').write_text('Public=false\n', encoding='utf-8')
+        (cache / 'db' / f'{name}.db').write_text('db', encoding='utf-8')
+        (cache / 'Server' / f'{name}.ini').write_text('Public=false\n', encoding='utf-8')
+        (cache / 'Server' / f'{name}_SandboxVars.lua').write_text('return {}\n', encoding='utf-8')
+        (cache / 'Saves' / 'Multiplayer' / name / 'world.bin').write_text('world', encoding='utf-8')
+
+    def _busy(self, cache, running=False):
+        return mock.patch.multiple(
+            'server.pz_server',
+            is_running=mock.Mock(return_value=running),
+            is_starting=mock.Mock(return_value=False),
+            is_stopping=mock.Mock(return_value=False),
+            chown_cache_to_run_user=mock.Mock(),
+        )
+
+    def test_create_manual_backup(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache):
+                result = backups.create_backup('servertest')
+            self.assertEqual(result['kind'], 'manual')
+            path = cache / 'backups' / 'manual' / result['name']
+            self.assertTrue(path.is_file())
+            with zipfile.ZipFile(path) as archive:
+                names = set(archive.namelist())
+            self.assertIn('options.ini', names)
+            self.assertIn('db/servertest.db', names)
+            self.assertIn('Server/servertest.ini', names)
+            self.assertIn('Server/servertest_SandboxVars.lua', names)
+            self.assertIn('Saves/Multiplayer/servertest/world.bin', names)
+
+    def test_create_refused_while_running(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache, running=True):
+                with self.assertRaises(backups.BackupError):
+                    backups.create_backup('servertest')
+
+    def test_create_without_files_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache):
+                with self.assertRaises(backups.BackupError):
+                    backups.create_backup('servertest')
+
+    def test_delete_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            kind_dir = cache / 'backups' / 'manual'
+            kind_dir.mkdir(parents=True)
+            path = kind_dir / 'manual_20260101_000000.zip'
+            path.write_bytes(b'x')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                backups.delete_backup('manual', path.name)
+            self.assertFalse(path.exists())
+
+    def test_upload_valid_backup(self):
+        import io
+        import zipfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            archive.writestr('options.ini', 'Public=false\n')
+            archive.writestr('db/old.db', 'db')
+            archive.writestr('Server/old.ini', 'x=1')
+            archive.writestr('Saves/Multiplayer/old/world.bin', 'world')
+        upload = SimpleUploadedFile('my backup.zip', payload.getvalue(), content_type='application/zip')
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                result = backups.save_uploaded_backup(upload)
+            self.assertEqual(result['kind'], 'uploaded')
+            self.assertTrue((cache / 'backups' / 'uploaded' / result['name']).is_file())
+
+    def test_upload_rejects_unsafe_zip(self):
+        import io
+        import zipfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            archive.writestr('../evil.txt', 'x')
+        upload = SimpleUploadedFile('bad.zip', payload.getvalue(), content_type='application/zip')
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                with self.assertRaises(backups.BackupError):
+                    backups.save_uploaded_backup(upload)
+            self.assertFalse(list((cache / 'backups' / 'uploaded').glob('*.zip')))
+
+    def test_upload_rejects_non_zip(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        upload = SimpleUploadedFile('bad.txt', b'not a zip', content_type='text/plain')
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                with self.assertRaises(backups.BackupError):
+                    backups.save_uploaded_backup(upload)
+
+    def test_restore_uploaded_backup_into_new_profile(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            uploaded = cache / 'backups' / 'uploaded'
+            uploaded.mkdir(parents=True)
+            path = uploaded / 'upload_20260101_000000_old.zip'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('options.ini', 'Public=false\n')
+                archive.writestr('db/old.db', 'db')
+                archive.writestr('Server/old.ini', 'x=1')
+                archive.writestr('Server/old_SandboxVars.lua', 'return {}\n')
+                archive.writestr('Saves/Multiplayer/old/world.bin', 'world')
+            stale = cache / 'Saves' / 'Multiplayer' / 'new' / 'stale.bin'
+            stale.parent.mkdir(parents=True)
+            stale.write_text('old')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache):
+                result = backups.restore_backup(
+                    'uploaded', path.name, target_servername='new',
+                )
+            self.assertEqual(result['source_profile'], 'old')
+            self.assertEqual(result['target_profile'], 'new')
+            self.assertTrue((cache / 'db' / 'new.db').is_file())
+            self.assertTrue((cache / 'Server' / 'new.ini').is_file())
+            self.assertTrue((cache / 'Server' / 'new_SandboxVars.lua').is_file())
+            self.assertTrue((cache / 'Saves' / 'Multiplayer' / 'new' / 'world.bin').is_file())
+            self.assertFalse(stale.exists())
+            self.assertFalse((cache / 'db' / 'old.db').exists())
+
     def test_list_and_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
@@ -2818,10 +2959,22 @@ class BackupsTests(TestCase):
 
 
 class BackupsViewTests(TestCase):
-    def test_page_and_download(self):
-        user = get_user_model().objects.create_user(username='backup1', password='x')
+    def _user(self, name):
+        user = get_user_model().objects.create_user(username=name, password='x')
         user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
-        self.client.force_login(user)
+        return user
+
+    def _seed(self, cache, name='servertest'):
+        (cache / 'Server').mkdir(parents=True, exist_ok=True)
+        (cache / 'db').mkdir(parents=True, exist_ok=True)
+        (cache / 'Saves' / 'Multiplayer' / name).mkdir(parents=True, exist_ok=True)
+        (cache / 'options.ini').write_text('Public=false\n', encoding='utf-8')
+        (cache / 'db' / f'{name}.db').write_text('db', encoding='utf-8')
+        (cache / 'Server' / f'{name}.ini').write_text('x=1\n', encoding='utf-8')
+        (cache / 'Saves' / 'Multiplayer' / name / 'world.bin').write_text('world', encoding='utf-8')
+
+    def test_page_and_download(self):
+        self.client.force_login(self._user('backup1'))
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             startup = cache / 'backups' / 'startup'
@@ -2835,7 +2988,62 @@ class BackupsViewTests(TestCase):
                 download = self.client.get(reverse('server:backups-download', args=['startup', 'backup_1.zip']))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'backup_1.zip')
+        self.assertContains(page, reverse('server:backups-create'))
+        self.assertContains(page, reverse('server:backups-upload'))
         self.assertEqual(download.status_code, 200)
+
+    def test_create_view(self):
+        self.client.force_login(self._user('backup2'))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed(cache)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_config.selected_profile_name', return_value='servertest'), \
+                 mock.patch('server.pz_server.is_running', return_value=False), \
+                 mock.patch('server.pz_server.is_starting', return_value=False), \
+                 mock.patch('server.pz_server.is_stopping', return_value=False):
+                response = self.client.post(reverse('server:backups-create'))
+            self.assertRedirects(response, reverse('server:backups'))
+            self.assertTrue(list((cache / 'backups' / 'manual').glob('*.zip')))
+
+    def test_upload_view(self):
+        import io
+        import zipfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_login(self._user('backup3'))
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            archive.writestr('db/old.db', 'db')
+        upload = SimpleUploadedFile('server.zip', payload.getvalue(), content_type='application/zip')
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                response = self.client.post(
+                    reverse('server:backups-upload'), {'backup': upload},
+                )
+            self.assertRedirects(response, reverse('server:backups'))
+            self.assertTrue(list((cache / 'backups' / 'uploaded').glob('*.zip')))
+
+    def test_delete_view(self):
+        self.client.force_login(self._user('backup4'))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            kind_dir = cache / 'backups' / 'manual'
+            kind_dir.mkdir(parents=True)
+            path = kind_dir / 'manual_20260101_000000.zip'
+            path.write_bytes(b'x')
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                response = self.client.post(
+                    reverse('server:backups-delete', args=['manual', path.name]),
+                )
+            self.assertRedirects(response, reverse('server:backups'))
+            self.assertFalse(path.exists())
+
+    def test_create_view_requires_post(self):
+        self.client.force_login(self._user('backup5'))
+        response = self.client.get(reverse('server:backups-create'))
+        self.assertEqual(response.status_code, 405)
 
 
 # ---------------------------------------------------------------------------
