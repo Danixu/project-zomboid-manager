@@ -2995,6 +2995,98 @@ class PzStatusViewTests(TestCase):
         self.assertEqual(response.json()['error'], 'ini-empty')
 
 
+class OptionHelpTranslationTests(TestCase):
+    def setUp(self):
+        from . import pz_option_help
+        pz_option_help._CACHE.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name) / 'media' / 'lua' / 'shared' / 'Translate'
+        self.es = root / 'ES'
+        self.en = root / 'EN'
+        self.es.mkdir(parents=True)
+        self.en.mkdir(parents=True)
+        (self.es / 'UI.json').write_text(
+            '{"UI_ServerOption_PVP_tooltip": "Los jugadores pueden herir y matar a otros jugadores.",'
+            ' "UI_ServerOption_Map_tooltip": "Mapa.<br>1=Oculto 2=Todos"}',
+            encoding='utf-8',
+        )
+        (self.en / 'UI.json').write_text(
+            '{"UI_ServerOption_PVP_tooltip": "Players can hurt and kill other players.",'
+            ' "UI_ServerOption_Map_tooltip": "Map.<br>1=Hidden 2=Everyone"}',
+            encoding='utf-8',
+        )
+        (self.es / 'Sandbox.json').write_text(
+            '{"Sandbox_DayLength_tooltip": "Por defecto=1 Hora, 30 Minutos\\n1 = 15 Minutos",'
+            ' "Sandbox_Zombies_tooltip": "Número de zombis."}',
+            encoding='utf-8',
+        )
+        (self.en / 'Sandbox.json').write_text(
+            '{"Sandbox_DayLength_tooltip": "Default=1 Hour, 30 Minutes\\n1 = 15 Minutes",'
+            ' "Sandbox_Zombies_tooltip": "Number of zombies."}',
+            encoding='utf-8',
+        )
+        self.install = Path(self.tmp.name)
+        self.help = pz_option_help
+
+    def _translator(self, lang='en'):
+        return (
+            mock.patch('server.pz_option_help.pz_config.server_install_dir', return_value=self.install),
+            mock.patch('server.pz_option_help.pz_config.load', return_value={'LANG': 'es_ES.UTF-8'}),
+            mock.patch('server.pz_option_help.get_language', return_value=lang),
+        )
+
+    def test_translates_ini_and_sandbox_comments(self):
+        p1, p2, p3 = self._translator()
+        with p1, p2, p3:
+            self.assertEqual(
+                self.help.translate_help('Los jugadores pueden herir y matar a otros jugadores.'),
+                'Players can hurt and kill other players.',
+            )
+            self.assertEqual(
+                self.help.translate_help('Mapa.\n1=Oculto 2=Todos'),
+                'Map.\n1=Hidden 2=Everyone',
+            )
+            self.assertEqual(
+                self.help.translate_help('Por defecto=1 Hora, 30 Minutos\n1 = 15 Minutos'),
+                'Default=1 Hour, 30 Minutes\n1 = 15 Minutes',
+            )
+            self.assertEqual(
+                self.help.translate_help('Mínimo=0 Máximo=10 Por defecto=2'),
+                'Min=0 Max=10 Default=2',
+            )
+
+    def test_localize_options_keeps_unknown_text(self):
+        p1, p2, p3 = self._translator()
+        with p1, p2, p3:
+            options = self.help.localize_options([
+                {'key': 'PVP', 'help': 'Los jugadores pueden herir y matar a otros jugadores.'},
+                {'key': 'Other', 'help': 'Texto desconocido'},
+                {'key': 'NoHelp'},
+            ])
+        self.assertEqual(options[0]['help'], 'Players can hurt and kill other players.')
+        self.assertEqual(options[1]['help'], 'Texto desconocido')
+        self.assertNotIn('help', options[2])
+
+    def test_same_language_is_noop(self):
+        p1, p2, p3 = self._translator(lang='es')
+        with p1, p2, p3:
+            text = 'Los jugadores pueden herir y matar a otros jugadores.'
+            self.assertEqual(self.help.translate_help(text), text)
+
+    def test_backslash_quotes_are_cleaned_without_translation(self):
+        p1, p2, p3 = self._translator(lang='es')
+        with p1, p2, p3:
+            result = self.help.translate_help(
+                r'Cambiando esto se establece la opción avanzada \Multiplicador de Población\.'
+            )
+        self.assertEqual(
+            result,
+            'Cambiando esto se establece la opción avanzada Multiplicador de Población.',
+        )
+        self.assertNotIn('\\', result)
+
+
 class OptionsCompareTests(TestCase):
     def test_compare_differences_missing_runtime_only_and_masking(self):
         from . import pz_options_compare

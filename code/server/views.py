@@ -409,11 +409,11 @@ def server_config_update(request):
 @permission_required('server.change_server_config', raise_exception=True)
 def advanced_options(request):
     """Edit the complete PZ server INI, preserving comments and order."""
-    from . import pz_config, pz_ini_editor, pz_users
+    from . import pz_config, pz_ini_editor, pz_option_help, pz_users
 
     cfg = pz_config.load()
     self_managed = str(cfg.get('SELF_MANAGED_MODS') or '').lower() in ('1', 'true')
-    options = pz_ini_editor.options()
+    options = pz_option_help.localize_options(pz_ini_editor.options())
     if self_managed:
         for option in options:
             if option['key'] in ('Mods', 'WorkshopItems'):
@@ -464,10 +464,10 @@ def advanced_options_update(request):
 @permission_required('server.change_server_config', raise_exception=True)
 def sandbox_editor(request):
     """Edit ``<server>_SandboxVars.lua`` without touching comments/structure."""
-    from . import pz_config, pz_sandbox, pz_users
+    from . import pz_config, pz_option_help, pz_sandbox, pz_users
 
     return render(request, 'server/sandbox_editor.html', {
-        'options': pz_sandbox.options(),
+        'options': pz_option_help.localize_options(pz_sandbox.options()),
         'servername': pz_config.selected_profile_name() or pz_users.DEFAULT_SERVERNAME,
         'sandbox_path': str(pz_sandbox.sandbox_path()),
     })
