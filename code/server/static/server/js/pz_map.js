@@ -18,7 +18,7 @@
     updated: ds.i18nUpdated || 'updated',
     noPlayers: ds.i18nNoPlayers || 'No players in the world.',
     noVehicles: ds.i18nNoVehicles || 'No vehicles found.',
-    vehiclesLimited: ds.i18nVehiclesLimited || 'Showing up to %(count)s vehicles',
+    vehiclesLimited: ds.i18nVehiclesLimited || 'Showing up to {count} vehicles',
     noMap: ds.i18nNoMap || 'Map preview not available.',
     online: ds.i18nOnline || 'Online',
     dead: ds.i18nDead || 'Dead',
@@ -216,7 +216,7 @@
     }
     if (noteEl) {
       if (!data.map_available) noteEl.textContent = T.noMap;
-      else if (data.vehicles_truncated) noteEl.textContent = T.vehiclesLimited.replace('%(count)s', MAX_VEHICLE_MARKERS);
+      else if (data.vehicles_truncated) noteEl.textContent = T.vehiclesLimited.replace('{count}', MAX_VEHICLE_MARKERS);
       else noteEl.textContent = '';
     }
     renderMarkers(data);

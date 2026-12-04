@@ -141,6 +141,53 @@
     {% endif %}
   </section>
 
+  <section class="card pz-prometheus" id="pz-prometheus"
+    data-url="{% url 'server:pz-prometheus' %}"
+    data-settings-url="{% url 'server:app-settings' %}"
+    data-can-config="{% if can_config %}1{% else %}0{% endif %}"
+    data-i18n-disabled="{% trans 'Prometheus is disabled. Enable it in Application settings and restart PZ.' %}"
+    data-i18n-unreachable="{% trans 'Prometheus endpoint is not reachable. Enable it and restart Project Zomboid.' %}"
+    data-i18n-empty="{% trans 'The Prometheus endpoint returned no metrics.' %}"
+    data-i18n-heap="{% trans 'Heap' %}"
+    data-i18n-max="{% trans 'max' %}"
+    data-i18n-gc="{% trans 'GC collections' %}"
+    data-i18n-gc-time="{% trans 'GC time' %}"
+    data-i18n-threads="{% trans 'Threads' %}"
+    data-i18n-classes="{% trans 'Classes' %}"
+    data-i18n-cpu="{% trans 'Process CPU' %}"
+    data-i18n-rss="{% trans 'RSS memory' %}"
+    data-i18n-samples="{% trans 'samples' %}"
+    data-i18n-settings="{% trans 'Application settings' %}"
+    data-i18n-zombies="{% trans 'zombies' %}"
+    data-i18n-daemon="{% trans 'daemon' %}"
+    data-i18n-disabled-badge="{% trans 'Disabled' %}"
+    data-i18n-empty-badge="{% trans 'Empty' %}"
+    data-i18n-offline-badge="{% trans 'Offline' %}"
+    data-i18n-prometheus="{% trans 'Prometheus' %}">
+    <header class="card-head metrics-head">
+      <div>
+        <h2 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'cpu' %}</span> {% trans "JVM / Prometheus metrics" %}</h2>
+        <p class="muted small">{% trans "Deep JVM metrics exposed by Project Zomboid's local Prometheus endpoint." %}</p>
+      </div>
+      <div class="metrics-head-meta">
+        <span class="badge" id="prom-badge"><span class="dot" aria-hidden="true"></span><span id="prom-badge-label">…</span></span>
+        <span class="muted small" id="prom-updated"></span>
+      </div>
+    </header>
+    <p class="muted small" id="prom-note" hidden></p>
+    <div class="metrics-grid" id="prom-grid" hidden>
+      <article class="metric-tile"><div class="metric-name">{% trans "Heap" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-heap">—</span><span class="metric-unit">MB</span></div><div class="metric-sub" id="prom-heap-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "GC collections" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-gc">—</span></div><div class="metric-sub" id="prom-gc-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "GC time" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-gc-time">—</span><span class="metric-unit">s</span></div><div class="metric-sub" id="prom-gc-time-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "Threads" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-threads">—</span></div><div class="metric-sub" id="prom-threads-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "Classes" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-classes">—</span></div><div class="metric-sub" id="prom-classes-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "Process CPU" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-cpu">—</span><span class="metric-unit">s</span></div><div class="metric-sub" id="prom-cpu-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "RSS memory" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-rss">—</span><span class="metric-unit">MB</span></div><div class="metric-sub" id="prom-rss-sub"></div></article>
+      <article class="metric-tile"><div class="metric-name">{% trans "Open files" %}</div><div class="metric-value-row"><span class="metric-value" id="prom-fds">—</span></div><div class="metric-sub" id="prom-fds-sub"></div></article>
+    </div>
+    <p class="muted small" id="prom-samples"></p>
+  </section>
+
   <form id="pz-csrf" style="display:none">{% csrf_token %}</form>
 
   <dialog id="pz-options-dialog" class="modal pz-options-dialog">
@@ -165,4 +212,5 @@
 
 {% block extra_js %}
   <script src="{% static 'server/js/pz_status.js' %}"></script>
+  <script src="{% static 'server/js/pz_prometheus.js' %}"></script>
 {% endblock %}

@@ -1,0 +1,80 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Sandbox" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Sandbox settings" %}{% endblock %}
+
+{% block content %}
+  <form method="post" action="{% url 'server:sandbox-update' %}" class="card adv-options sandbox-editor" id="sandbox-editor">
+    {% csrf_token %}
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'layers' %}</span> {% trans "Sandbox settings" %}</h1>
+        <p class="muted small">
+          {% trans "Edit the complete SandboxVars table. Comments and nested tables are preserved." %}
+          <span class="home-server-chip">{{ servername }}</span>
+          <code class="log-path">{{ sandbox_path }}</code>
+        </p>
+      </div>
+      <span class="badge">{{ options|length }} {% trans "options" %}</span>
+    </header>
+
+    <div class="adv-toolbar">
+      <input type="search" id="sbx-filter" placeholder="{% trans 'Filter options…' %}" aria-label="{% trans 'Filter options' %}" autocomplete="off">
+      <span class="muted small" id="sbx-count">{{ options|length }} {% trans "options" %}</span>
+    </div>
+
+    <div class="adv-list">
+      {% for option in options %}
+        <div class="adv-row sbx-row" data-search="{{ option.key|lower }} {{ option.help|lower }}" style="margin-left: {{ option.indent }}px">
+          <div class="adv-meta">
+            <label class="adv-key" for="sbx-{{ option.row }}">{{ option.key }}</label>
+            {% if option.help %}<p class="adv-help">{{ option.help }}</p>{% endif %}
+          </div>
+          <div class="adv-input">
+            {% if option.kind == 'bool' %}
+              <select name="sbx_{{ option.row }}" id="sbx-{{ option.row }}">
+                <option value="true" {% if option.value|lower == 'true' %}selected{% endif %}>true</option>
+                <option value="false" {% if option.value|lower == 'false' %}selected{% endif %}>false</option>
+              </select>
+            {% else %}
+              <input type="text" name="sbx_{{ option.row }}" id="sbx-{{ option.row }}" value="{{ option.value }}">
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted">{% trans "No SandboxVars file found for this profile." %}</p>
+      {% endfor %}
+    </div>
+
+    <div class="adv-savebar">
+      <span class="muted small">{% trans "Sandbox changes are applied when the server/world loads." %}</span>
+      <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+    </div>
+  </form>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    (function () {
+      var input = document.getElementById('sbx-filter');
+      var count = document.getElementById('sbx-count');
+      var rows = Array.prototype.slice.call(document.querySelectorAll('.sbx-row'));
+      if (!input) return;
+      function apply() {
+        var q = (input.value || '').trim().toLowerCase();
+        var visible = 0;
+        rows.forEach(function (row) {
+          var show = !q || (row.dataset.search || '').indexOf(q) !== -1;
+          row.hidden = !show;
+          if (show) visible++;
+        });
+        if (count) count.textContent = visible + ' / ' + rows.length;
+      }
+      input.addEventListener('input', apply);
+      apply();
+    })();
+  </script>
+{% endblock %}

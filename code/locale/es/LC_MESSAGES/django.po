@@ -2392,11 +2392,191 @@ msgstr "errores"
 msgid "warnings"
 msgstr "advertencias"
 
-msgid "Showing up to %(count)s vehicles"
-msgstr "Mostrando hasta %(count)s vehículos"
-
 msgid "Configured item"
 msgstr "Configurado"
 
 msgid "Workshop IDs with pending updates"
 msgstr "IDs del Workshop con actualizaciones pendientes"
+
+msgid "Advanced options"
+msgstr "Opciones avanzadas"
+
+msgid "Advanced server options"
+msgstr "Opciones avanzadas del servidor"
+
+msgid "Advanced server options saved. Some changes require a restart."
+msgstr "Opciones avanzadas del servidor guardadas. Algunos cambios requieren reiniciar."
+
+msgid "Classes"
+msgstr "Clases"
+
+msgid "Content browser"
+msgstr "Navegador de contenido"
+
+msgid "Crafting tags"
+msgstr "Etiquetas de crafteo"
+
+msgid "Deep JVM metrics exposed by Project Zomboid's local Prometheus endpoint."
+msgstr "Métricas JVM detalladas expuestas por el endpoint Prometheus local de Project Zomboid."
+
+msgid "Disabled"
+msgstr "Desactivado"
+
+msgid "Edit the complete Project Zomboid server INI. Comments, order and keys not shown here are preserved."
+msgstr "Edita el INI completo del servidor de Project Zomboid. Se conservan los comentarios, el orden y las claves no mostradas aquí."
+
+msgid "Edit the complete SandboxVars table. Comments and nested tables are preserved."
+msgstr "Edita la tabla SandboxVars completa. Se conservan los comentarios y las tablas anidadas."
+
+msgid "Empty"
+msgstr "Vacío"
+
+msgid "Filter options"
+msgstr "Filtrar opciones"
+
+msgid "GC collections"
+msgstr "Recolecciones GC"
+
+msgid "GC time"
+msgstr "Tiempo GC"
+
+msgid "Heap"
+msgstr "Heap"
+
+msgid "Item"
+msgstr "Objeto"
+
+msgid "Items and recipes"
+msgstr "Objetos y recetas"
+
+msgid "JVM / Prometheus metrics"
+msgstr "Métricas JVM / Prometheus"
+
+msgid "Managed outside the app."
+msgstr "Gestionado fuera de la aplicación."
+
+msgid "No SandboxVars file found for this profile."
+msgstr "No se encontró el archivo SandboxVars para este perfil."
+
+msgid "No items found."
+msgstr "No se encontraron objetos."
+
+msgid "No recipes found."
+msgstr "No se encontraron recetas."
+
+msgid "No server INI found for this profile."
+msgstr "No se encontró el INI del servidor para este perfil."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Options were saved, but PZ could not reload them."
+msgstr "Las opciones se guardaron, pero PZ no pudo recargarlas."
+
+msgid "PZ reloaded the options it supports without restart."
+msgstr "PZ recargó las opciones que admite sin reiniciar."
+
+msgid "PZ stats"
+msgstr "Estadísticas de PZ"
+
+msgid "Process CPU"
+msgstr "CPU del proceso"
+
+msgid "Prometheus"
+msgstr "Prometheus"
+
+msgid "Prometheus endpoint is not reachable. Enable it and restart Project Zomboid."
+msgstr "No se puede acceder al endpoint Prometheus. Actívalo y reinicia Project Zomboid."
+
+msgid "Prometheus is disabled. Enable it in Application settings and restart PZ."
+msgstr "Prometheus está desactivado. Actívalo en Ajustes de aplicación y reinicia PZ."
+
+msgid "RCON is disabled; options were saved but not reloaded."
+msgstr "RCON está desactivado; las opciones se guardaron pero no se recargaron."
+
+msgid "RSS memory"
+msgstr "Memoria RSS"
+
+msgid "Recipe"
+msgstr "Receta"
+
+msgid "Recipes"
+msgstr "Recetas"
+
+msgid "Registry ID"
+msgstr "ID de registro"
+
+msgid "Sandbox"
+msgstr "Sandbox"
+
+msgid "Sandbox changes are applied when the server/world loads."
+msgstr "Los cambios de sandbox se aplican al cargar el servidor/mundo."
+
+msgid "Sandbox settings"
+msgstr "Ajustes de sandbox"
+
+msgid "Sandbox settings saved. Restart the server to apply them."
+msgstr "Ajustes de sandbox guardados. Reinicia el servidor para aplicarlos."
+
+msgid "Save and reload"
+msgstr "Guardar y recargar"
+
+msgid "Search items or recipes"
+msgstr "Buscar objetos o recetas"
+
+msgid "Search items or recipes…"
+msgstr "Buscar objetos o recetas…"
+
+msgid "Search the world item registry and Project Zomboid's generated recipe list."
+msgstr "Busca en el registro de objetos del mundo y en la lista de recetas generada por Project Zomboid."
+
+msgid "Self-managed mods is enabled: Mods and WorkshopItems are read-only here."
+msgstr "Los mods autogestionados están activados: Mods y WorkshopItems son de solo lectura aquí."
+
+msgid "Showing up to {count} vehicles"
+msgstr "Mostrando hasta {count} vehículos"
+
+msgid "Some options require restarting Project Zomboid."
+msgstr "Algunas opciones requieren reiniciar Project Zomboid."
+
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgid "The Prometheus endpoint returned no metrics."
+msgstr "El endpoint Prometheus no devolvió métricas."
+
+msgid "Threads"
+msgstr "Hilos"
+
+msgid "daemon"
+msgstr "daemon"
+
+msgid "options"
+msgstr "opciones"
+
+msgid "zombies"
+msgstr "zombis"
+
+msgid "Metrics"
+msgstr "Métricas"
+
+msgid "Enable Prometheus/JVM metrics"
+msgstr "Activar métricas Prometheus/JVM"
+
+msgid "Expose PZ JVM/game metrics on the local Prometheus endpoint. Requires restarting Project Zomboid."
+msgstr "Expone las métricas JVM/juego de PZ en el endpoint Prometheus local. Requiere reiniciar Project Zomboid."
+
+msgid "Prometheus port"
+msgstr "Puerto de Prometheus"
+
+msgid "Local port used by PZ for /metrics. Default: 9000."
+msgstr "Puerto local usado por PZ para /metrics. Por defecto: 9000."
+
+msgid "Prometheus bind host"
+msgstr "Host de escucha de Prometheus"
+
+msgid "Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only)."
+msgstr "Host al que PZ vincula el endpoint Prometheus. Por defecto: 127.0.0.1 (solo local)."
+
+msgid "Open files"
+msgstr "Archivos abiertos"

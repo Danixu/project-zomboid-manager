@@ -40,6 +40,15 @@ urlpatterns = [
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
+    # Full INI editor + SandboxVars editor.
+    path('advanced-options/', views.advanced_options, name='advanced-options'),
+    path('advanced-options/update/', views.advanced_options_update, name='advanced-options-update'),
+    path('sandbox/', views.sandbox_editor, name='sandbox'),
+    path('sandbox/update/', views.sandbox_update, name='sandbox-update'),
+    # Content browser (world item registry + recipes).
+    path('pz-content/', views.pz_content, name='pz-content'),
+    path('pz-content/data/', views.pz_content_data, name='pz-content-data'),
+    path('pz-status/prometheus/', views.pz_prometheus, name='pz-prometheus'),
     # Mod health (configured vs installed, world registry, log errors).
     path('pz-mods/', views.pz_mods, name='pz-mods'),
     path('pz-mods/check/', views.pz_mods_check, name='pz-mods-check'),

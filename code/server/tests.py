@@ -2772,3 +2772,156 @@ class PzModsTests(TestCase):
         self.assertEqual(data['totals']['world_items'], 1)
         self.assertEqual(data['totals']['missing'], 0)
         self.assertEqual(data['installed'][0]['item_count'], 1)
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: full INI editor, Sandbox editor, content browser, Prometheus
+# ---------------------------------------------------------------------------
+
+from . import pz_config, pz_ini_editor, pz_sandbox, pz_content, pz_prometheus  # noqa: E402
+
+
+class IniEditorTests(TestCase):
+    def test_read_and_write_preserves_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'servertest.ini'
+            path.write_text(
+                '# comment for PVP\nPVP=true\n\n'
+                '# public name\nPublicName=Old\n',
+                encoding='utf-8',
+            )
+            with mock.patch('server.pz_config.server_ini_path', return_value=path):
+                options = pz_ini_editor.options()
+                pz_ini_editor.write_values({'PVP': 'false', 'PublicName': 'New'})
+            text = path.read_text(encoding='utf-8')
+        self.assertEqual(len(options), 2)
+        self.assertEqual(options[0]['help'], 'comment for PVP')
+        self.assertIn('# comment for PVP', text)
+        self.assertIn('PVP=false', text)
+        self.assertIn('PublicName=New', text)
+
+    def test_self_managed_mods_are_not_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'servertest.ini'
+            path.write_text('Mods=A;\nWorkshopItems=1;\n', encoding='utf-8')
+            with mock.patch('server.pz_config.server_ini_path', return_value=path):
+                pz_ini_editor.write_values(
+                    {'Mods': 'B;', 'WorkshopItems': '2;'}, self_managed=True
+                )
+            text = path.read_text(encoding='utf-8')
+        self.assertIn('Mods=A;', text)
+        self.assertIn('WorkshopItems=1;', text)
+
+
+class SandboxEditorTests(TestCase):
+    def test_read_and_write_nested_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'servertest_SandboxVars.lua'
+            path.write_text(
+                'SandboxVars = {\n'
+                '    VERSION = 6,\n'
+                '    -- population\n'
+                '    Zombies = 4,\n'
+                '    Skills = {\n'
+                '        -- axe skill\n'
+                '        Axe = 1.0,\n'
+                '    },\n'
+                '}\n',
+                encoding='utf-8',
+            )
+            with mock.patch('server.pz_sandbox.sandbox_path', return_value=path):
+                options = pz_sandbox.options()
+                by_key = {item['key']: item for item in options}
+                pz_sandbox.write_values({
+                    by_key['Zombies']['row']: '6',
+                    by_key['Axe']['row']: '2.0',
+                })
+            text = path.read_text(encoding='utf-8')
+        self.assertNotIn('VERSION', [item['key'] for item in options])
+        self.assertIn('-- population', text)
+        self.assertIn('Zombies = 6,', text)
+        self.assertIn('Axe = 2.0,', text)
+        self.assertIn('Skills = {', text)
+
+
+class ContentBrowserTests(TestCase):
+    def test_items_and_recipes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            world = base / 'world'
+            world.mkdir()
+            (world / 'WorldDictionaryReadable.lua').write_text(
+                '{\n fulltype = "Base.Axe",\n registryID = 1,\n '
+                'modID = "pz-vanilla",\n obsolete = false,\n removed = false,\n}\n'
+                '{\n fulltype = "Mod.Thing",\n registryID = 2,\n '
+                'modID = "MyMod",\n obsolete = true,\n removed = false,\n}\n',
+                encoding='utf-8',
+            )
+            crafting = base / 'Crafting'
+            crafting.mkdir()
+            (crafting / 'AllRecipes.txt').write_text(
+                'Recipe and Tag reference\n\nAvailable Tags:\n0: tagone\n1: tagtwo\n\n'
+                'All Recipes:\n0: MakeAxe\n1: MakeThing\n',
+                encoding='utf-8',
+            )
+            with mock.patch('server.pz_map.world_dir', return_value=world), \
+                 mock.patch('server.pz_content._recipes_path', return_value=crafting / 'AllRecipes.txt'):
+                items = pz_content.search_items()
+                recipes = pz_content.search_recipes()
+                filtered = pz_content.search_items('mymod')
+        self.assertEqual(items['total'], 2)
+        self.assertEqual(recipes['total'], 2)
+        self.assertEqual(recipes['tags'], ['tagone', 'tagtwo'])
+        self.assertEqual(filtered['total'], 1)
+
+
+class PrometheusTests(TestCase):
+    SAMPLE = '''
+# HELP jvm_memory_used_bytes Used bytes
+jvm_memory_used_bytes{area="heap",id="eden"} 1048576
+jvm_memory_used_bytes{area="heap",id="old"} 2097152
+jvm_memory_max_bytes{area="heap"} 8388608
+jvm_gc_collection_seconds_count{gc="g1"} 3
+jvm_gc_collection_seconds_sum{gc="g1"} 0.5
+jvm_threads_live_threads 42
+jvm_classes_loaded_classes 1234
+process_cpu_seconds_total 5.5
+process_resident_memory_bytes 104857600
+players 2
+zombies_total 10
+fps 100
+pz_info{version="42.22.2",checksum="abc"} 1
+'''
+
+    def test_parse_and_summary(self):
+        with mock.patch('server.pz_prometheus.enabled', return_value=True), \
+             mock.patch('server.pz_prometheus.fetch', return_value=self.SAMPLE):
+            data = pz_prometheus.summary()
+        self.assertTrue(data['ok'])
+        self.assertEqual(data['metrics']['heap_used_bytes'], 3145728)
+        self.assertEqual(data['metrics']['heap_max_bytes'], 8388608)
+        self.assertEqual(data['metrics']['gc_count'], 3)
+        self.assertEqual(data['metrics']['threads'], 42)
+        self.assertEqual(data['metrics']['players'], 2)
+        self.assertEqual(data['pz_info']['version'], '42.22.2')
+
+    def test_disabled(self):
+        with mock.patch('server.pz_prometheus.enabled', return_value=False):
+            data = pz_prometheus.summary()
+        self.assertFalse(data['ok'])
+        self.assertEqual(data['error'], 'disabled')
+
+
+class PrometheusJvmArgsTests(TestCase):
+    def test_jvm_args_when_enabled(self):
+        values = {'PZ_PROMETHEUS_PORT': '9100', 'PZ_PROMETHEUS_HOST': '0.0.0.0'}
+
+        def fake_setting(key, default=None):
+            return values.get(key, default)
+
+        with mock.patch('server.pz_config.load', return_value={}), \
+             mock.patch('server.pz_config.app_flag', return_value=True), \
+             mock.patch('server.pz_config.app_setting', side_effect=fake_setting):
+            args = pz_config.jvm_args()
+        self.assertIn('-DprometheusPort=9100', args)
+        self.assertIn('-DprometheusHost=0.0.0.0', args)

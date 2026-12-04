@@ -353,6 +353,94 @@ def server_config_update(request):
 
 @login_required
 @permission_required('server.change_server_config', raise_exception=True)
+def advanced_options(request):
+    """Edit the complete PZ server INI, preserving comments and order."""
+    from . import pz_config, pz_ini_editor, pz_users
+
+    cfg = pz_config.load()
+    self_managed = str(cfg.get('SELF_MANAGED_MODS') or '').lower() in ('1', 'true')
+    options = pz_ini_editor.options()
+    if self_managed:
+        for option in options:
+            if option['key'] in ('Mods', 'WorkshopItems'):
+                option['disabled'] = True
+    return render(request, 'server/advanced_options.html', {
+        'options': options,
+        'self_managed': self_managed,
+        'servername': pz_config.selected_profile_name() or pz_users.DEFAULT_SERVERNAME,
+        'ini_path': str(pz_config.server_ini_path()),
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def advanced_options_update(request):
+    from . import pz_config, pz_ini_editor, pz_server, rcon, rcon_config
+
+    options = pz_ini_editor.options()
+    cfg = pz_config.load()
+    self_managed = str(cfg.get('SELF_MANAGED_MODS') or '').lower() in ('1', 'true')
+    updates = {}
+    for option in options:
+        value = request.POST.get(f"ini_{option['key']}")
+        if value is not None:
+            updates[option['key']] = value
+    pz_ini_editor.write_values(updates, self_managed=self_managed)
+    messages.success(request, _('Advanced server options saved. Some changes require a restart.'))
+
+    if request.POST.get('save_reload') and pz_server.is_running():
+        try:
+            cfg_rcon = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name())
+            if cfg_rcon.rcon_enabled:
+                rcon.rcon_execute(
+                    cfg_rcon.host, cfg_rcon.port, cfg_rcon.password,
+                    'reloadoptions', timeout=cfg_rcon.timeout,
+                )
+                messages.success(request, _('PZ reloaded the options it supports without restart.'))
+            else:
+                messages.warning(request, _('RCON is disabled; options were saved but not reloaded.'))
+        except Exception:  # noqa: BLE001 - save already succeeded
+            logger.warning('Could not reload PZ options', exc_info=True)
+            messages.warning(request, _('Options were saved, but PZ could not reload them.'))
+    return redirect(reverse('server:advanced-options'))
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def sandbox_editor(request):
+    """Edit ``<server>_SandboxVars.lua`` without touching comments/structure."""
+    from . import pz_config, pz_sandbox, pz_users
+
+    return render(request, 'server/sandbox_editor.html', {
+        'options': pz_sandbox.options(),
+        'servername': pz_config.selected_profile_name() or pz_users.DEFAULT_SERVERNAME,
+        'sandbox_path': str(pz_sandbox.sandbox_path()),
+    })
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def sandbox_update(request):
+    from . import pz_sandbox
+
+    updates = {}
+    for key, value in request.POST.items():
+        if not key.startswith('sbx_'):
+            continue
+        try:
+            row = int(key[4:])
+        except ValueError:
+            continue
+        updates[row] = value
+    pz_sandbox.write_values(updates)
+    messages.success(request, _('Sandbox settings saved. Restart the server to apply them.'))
+    return redirect(reverse('server:sandbox'))
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
 @require_POST
 def server_config_ini_create(request):
     """Create a new (empty/defaults) PZ server INI for `name`, then preview it."""
@@ -948,6 +1036,51 @@ def pz_status_check_mods(request):
         'ok': True,
         'message': _('Mod update check started. The result is written to the Chat/Diagnostics logs.'),
     })
+
+
+# --- Prometheus / JVM metrics -----------------------------------------
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_prometheus(request):
+    """Compact Prometheus/JVM summary for the PZ Status page."""
+    from . import pz_prometheus as pz_prometheus_module
+
+    return JsonResponse(pz_prometheus_module.summary())
+
+
+# --- Content browser: items and recipes --------------------------------
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_content(request):
+    from . import pz_content as pz_content_module
+
+    return render(request, 'server/pz_content.html', {
+        'stats': pz_content_module.stats(),
+    })
+
+
+@login_required
+@permission_required(PZ_STATUS_PERM, raise_exception=True)
+def pz_content_data(request):
+    from . import pz_content as pz_content_module
+
+    kind = (request.GET.get('kind') or 'items').strip().lower()
+    query = (request.GET.get('q') or '').strip()
+    try:
+        limit = int(request.GET.get('limit', 100))
+    except (TypeError, ValueError):
+        limit = 100
+    try:
+        offset = int(request.GET.get('offset', 0))
+    except (TypeError, ValueError):
+        offset = 0
+    if kind == 'recipes':
+        payload = pz_content_module.search_recipes(query, limit=limit, offset=offset)
+    else:
+        payload = pz_content_module.search_items(query, limit=limit, offset=offset)
+    return JsonResponse({'ok': True, **payload})
 
 
 # --- Live world map -----------------------------------------------------

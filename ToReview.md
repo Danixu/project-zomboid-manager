@@ -335,9 +335,11 @@ También se puede cruzar `stats version` con la build de SteamCMD para avisar de
 
 ### Fase 3 — avanzado
 
-- [ ] Editor de sandbox y de todas las opciones del servidor.
-- [ ] Navegador de objetos/recetas.
-- [ ] Prometheus y métricas JVM profundas.
+- [x] Editor de sandbox y de todas las opciones del servidor.
+- [x] Navegador de objetos/recetas.
+- [x] Prometheus y métricas JVM profundas.
+
+> Fase 3 implementada: editor completo del INI y de `SandboxVars.lua` conservando comentarios/estructura, navegador paginado de objetos y recetas, y tarjeta JVM/Prometheus con endpoint local opcional.
 
 ---
 

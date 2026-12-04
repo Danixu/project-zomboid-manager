@@ -1,0 +1,71 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Advanced options" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Advanced server options" %}{% endblock %}
+
+{% block content %}
+  <form method="post" action="{% url 'server:advanced-options-update' %}" class="card adv-options" id="adv-options">
+    {% csrf_token %}
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'key' %}</span> {% trans "Advanced server options" %}</h1>
+        <p class="muted small">
+          {% trans "Edit the complete Project Zomboid server INI. Comments, order and keys not shown here are preserved." %}
+          <span class="home-server-chip">{{ servername }}</span>
+          <code class="log-path">{{ ini_path }}</code>
+        </p>
+      </div>
+      <span class="badge">{{ options|length }} {% trans "options" %}</span>
+    </header>
+
+    {% if self_managed %}
+      <ul class="messages"><li class="warning">{% trans "Self-managed mods is enabled: Mods and WorkshopItems are read-only here." %}</li></ul>
+    {% endif %}
+
+    <div class="adv-toolbar">
+      <input type="search" id="adv-filter" placeholder="{% trans 'Filter options…' %}" aria-label="{% trans 'Filter options' %}" autocomplete="off">
+      <span class="muted small" id="adv-count">{{ options|length }} {% trans "options" %}</span>
+    </div>
+
+    <div class="adv-list">
+      {% for option in options %}
+        <div class="adv-row" data-search="{{ option.key|lower }} {{ option.help|lower }}">
+          <div class="adv-meta">
+            <label class="adv-key" for="ini-{{ option.key }}">{{ option.key }}</label>
+            {% if option.help %}<p class="adv-help">{{ option.help }}</p>{% endif %}
+          </div>
+          <div class="adv-input">
+            {% if option.kind == 'bool' %}
+              <select name="ini_{{ option.key }}" id="ini-{{ option.key }}" {% if option.disabled %}disabled{% endif %}>
+                <option value="true" {% if option.value|lower == 'true' %}selected{% endif %}>true</option>
+                <option value="false" {% if option.value|lower == 'false' %}selected{% endif %}>false</option>
+              </select>
+            {% elif option.kind == 'textarea' %}
+              <textarea name="ini_{{ option.key }}" id="ini-{{ option.key }}" rows="3" {% if option.disabled %}disabled{% endif %}>{{ option.value }}</textarea>
+            {% elif option.kind == 'password' %}
+              <input type="password" name="ini_{{ option.key }}" id="ini-{{ option.key }}" value="{{ option.value }}" autocomplete="new-password" {% if option.disabled %}disabled{% endif %}>
+            {% else %}
+              <input type="text" name="ini_{{ option.key }}" id="ini-{{ option.key }}" value="{{ option.value }}" {% if option.disabled %}disabled{% endif %}>
+            {% endif %}
+            {% if self_managed and option.key == 'Mods' or self_managed and option.key == 'WorkshopItems' %}
+              <span class="muted small">{% trans "Managed outside the app." %}</span>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted">{% trans "No server INI found for this profile." %}</p>
+      {% endfor %}
+    </div>
+
+    <div class="adv-savebar">
+      <span class="muted small">{% trans "Some options require restarting Project Zomboid." %}</span>
+      <button type="submit" name="save" class="btn btn-primary">{% trans "Save" %}</button>
+      <button type="submit" name="save_reload" class="btn btn-ghost">{% trans "Save and reload" %}</button>
+    </div>
+  </form>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/advanced_options.js' %}"></script>{% endblock %}

@@ -304,6 +304,20 @@ def jvm_args(servername: str | None = None) -> list[str]:
         args.append(f'-Xms{xms}')
     if data.get('SOFTRESET', '').lower() in ('1', 'true'):
         args.append('-Dsoftreset')
+    try:
+        if app_flag('PZ_PROMETHEUS_ENABLED', default=False):
+            port = str(app_setting('PZ_PROMETHEUS_PORT', '9000') or '9000').strip()
+            host = str(app_setting('PZ_PROMETHEUS_HOST', '127.0.0.1') or '127.0.0.1').strip()
+            if not port.isdigit() or not (0 < int(port) < 65536):
+                port = '9000'
+            if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,64}', host or ''):
+                host = '127.0.0.1'
+            args.extend([
+                f'-DprometheusPort={port}',
+                f'-DprometheusHost={host}',
+            ])
+    except Exception:  # noqa: BLE001 - JVM args must never block startup
+        pass
     return args
 
 
@@ -1231,6 +1245,9 @@ APP_DEFAULTS: dict[str, str] = {
     'PZ_START_RETRIES': '5',
     'PZ_RETRY_DELAY': '5',
     'PZ_AUTOSTART': '0',
+    'PZ_PROMETHEUS_ENABLED': '0',
+    'PZ_PROMETHEUS_PORT': '9000',
+    'PZ_PROMETHEUS_HOST': '127.0.0.1',
 }
 
 
@@ -1267,7 +1284,20 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
    {'name': 'PZ_RUN_DIR',
     'label': 'Run directory',
     'kind': 'text',
-    'help': 'Directory for the pid file and captured server log. Default: <project>/run.'}])]
+    'help': 'Directory for the pid file and captured server log. Default: <project>/run.'}]),
+ ('Metrics',
+  [{'name': 'PZ_PROMETHEUS_ENABLED',
+    'label': 'Enable Prometheus/JVM metrics',
+    'kind': 'bool',
+    'help': 'Expose PZ JVM/game metrics on the local Prometheus endpoint. Requires restarting Project Zomboid.'},
+   {'name': 'PZ_PROMETHEUS_PORT',
+    'label': 'Prometheus port',
+    'kind': 'text',
+    'help': 'Local port used by PZ for /metrics. Default: 9000.'},
+   {'name': 'PZ_PROMETHEUS_HOST',
+    'label': 'Prometheus bind host',
+    'kind': 'text',
+    'help': 'Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only).'}])]
 
 
 def app_keys() -> set[str]:

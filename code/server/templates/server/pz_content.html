@@ -1,0 +1,70 @@
+{% extends "server/base.html" %}
+{% load i18n %}
+{% load static %}
+{% load pz_icons %}
+
+{% block title %}{% trans "Content browser" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Content browser" %}{% endblock %}
+
+{% block content %}
+  <section class="card pz-content" id="pz-content"
+    data-data-url="{% url 'server:pz-content-data' %}"
+    data-i18n-items="{% trans 'Items' %}"
+    data-i18n-recipes="{% trans 'Recipes' %}"
+    data-i18n-tags="{% trans 'Tags' %}"
+    data-i18n-no-items="{% trans 'No items found.' %}"
+    data-i18n-no-recipes="{% trans 'No recipes found.' %}"
+    data-i18n-load-more="{% trans 'Load more' %}"
+    data-i18n-of="{% trans 'of' %}"
+    data-i18n-removed="{% trans 'Removed' %}"
+    data-i18n-obsolete="{% trans 'Obsolete' %}"
+    data-i18n-ok="{% trans 'OK' %}">
+
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title"><span class="card-title-ico" aria-hidden="true">{% icon 'layers' %}</span> {% trans "Items and recipes" %}</h1>
+        <p class="muted small">{% trans "Search the world item registry and Project Zomboid's generated recipe list." %}</p>
+      </div>
+    </header>
+
+    <div class="pzu-stats">
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.items }}</span><span class="pzu-stat-label">{% trans "Items" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.mods }}</span><span class="pzu-stat-label">{% trans "Mods" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.recipes }}</span><span class="pzu-stat-label">{% trans "Recipes" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.tags }}</span><span class="pzu-stat-label">{% trans "Tags" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.removed }}</span><span class="pzu-stat-label">{% trans "Removed" %}</span></div>
+      <div class="pzu-stat"><span class="pzu-stat-val">{{ stats.obsolete }}</span><span class="pzu-stat-label">{% trans "Obsolete" %}</span></div>
+    </div>
+
+    <div class="pz-content-toolbar">
+      <div class="pz-content-tabs" role="tablist">
+        <button type="button" class="btn btn-ghost is-active" id="content-tab-items" data-kind="items">{% trans "Items" %}</button>
+        <button type="button" class="btn btn-ghost" id="content-tab-recipes" data-kind="recipes">{% trans "Recipes" %}</button>
+      </div>
+      <input type="search" id="content-search" placeholder="{% trans 'Search items or recipes…' %}" aria-label="{% trans 'Search items or recipes' %}" autocomplete="off">
+      <span class="muted small" id="content-count"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table pz-content-table" id="content-items-table">
+        <thead><tr><th>{% trans "Item" %}</th><th>{% trans "Mod ID" %}</th><th>{% trans "Registry ID" %}</th><th>{% trans "Status" %}</th></tr></thead>
+        <tbody id="content-items-body"><tr><td colspan="4" class="muted">…</td></tr></tbody>
+      </table>
+      <table class="table pz-content-table" id="content-recipes-table" hidden>
+        <thead><tr><th>{% trans "Recipe" %}</th></tr></thead>
+        <tbody id="content-recipes-body"><tr><td class="muted">…</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="pz-content-foot">
+      <button type="button" class="btn btn-ghost" id="content-more" hidden>{% trans "Load more" %}</button>
+    </div>
+
+    <details class="pz-content-tags" id="content-tags" hidden>
+      <summary>{% trans "Crafting tags" %}</summary>
+      <div class="pz-tag-list" id="content-tag-list"></div>
+    </details>
+  </section>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'server/js/pz_content.js' %}"></script>{% endblock %}
