@@ -3500,7 +3500,7 @@ class PzMapTests(TestCase):
         CREATE TABLE networkPlayers(id INTEGER, world TEXT, username TEXT, playerIndex INTEGER,
           name TEXT, steamid TEXT, x FLOAT, y FLOAT, z FLOAT, worldversion INTEGER,
           data BLOB, isDead BOOLEAN, splitUsername TEXT);
-        INSERT INTO networkPlayers VALUES(1,'w','alice',0,'Alice','7656',300,300,0,1,NULL,0,'');
+        INSERT INTO networkPlayers VALUES(1,'w','alice',0,'Alice',76561198174368415,300,300,0,1,NULL,0,'');
         """)
         conn.commit(); conn.close()
         conn = sqlite3.connect(world / 'vehicles.db')
@@ -3525,6 +3525,7 @@ class PzMapTests(TestCase):
                 data = pz_map.snapshot()
         self.assertEqual(data['player_count'], 1)
         self.assertEqual(data['players'][0]['username'], 'alice')
+        self.assertEqual(data['players'][0]['steamid'], '76561198174368415')
         self.assertEqual(data['players'][0]['position']['left'], 1.776)
         self.assertEqual(data['vehicle_count'], 1)
 

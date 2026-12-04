@@ -67,6 +67,11 @@ def _read_db(path: Path, query: str, params: tuple = ()) -> list[sqlite3.Row]:
         return []
 
 
+def _text(value) -> str:
+    """SQLite columns declared TEXT may still contain ints (e.g. steamid)."""
+    return '' if value is None else str(value).strip()
+
+
 def players(servername: str | None = None) -> list[dict]:
     path = world_dir(servername) / 'players.db'
     rows = _read_db(
@@ -78,9 +83,9 @@ def players(servername: str | None = None) -> list[dict]:
     for row in rows:
         out.append({
             'id': row['id'],
-            'username': (row['username'] or row['name'] or '').strip(),
-            'name': (row['name'] or '').strip(),
-            'steamid': (row['steamid'] or '').strip(),
+            'username': _text(row['username']) or _text(row['name']),
+            'name': _text(row['name']),
+            'steamid': _text(row['steamid']),
             'x': float(row['x']) if row['x'] is not None else None,
             'y': float(row['y']) if row['y'] is not None else None,
             'z': float(row['z']) if row['z'] is not None else 0.0,
