@@ -2168,6 +2168,9 @@ msgstr "Solo en meta"
 msgid "Labels"
 msgstr "Etiquetas"
 
+msgid "Vehicle labels"
+msgstr "Etiquetas de vehículos"
+
 msgid "Search player or SteamID…"
 msgstr "Buscar jugador o SteamID…"
 

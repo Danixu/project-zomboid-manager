@@ -76,6 +76,7 @@
   var hideDead = el('pz-map-hide-dead');
   var inMetaOnly = el('pz-map-in-meta-only');
   var showLabels = el('pz-map-show-labels');
+  var vehicleLabels = el('pz-map-vehicle-labels');
   var searchInput = el('pz-map-search');
   var zoomLabel = el('pz-map-zoom-label');
   var noteEl = el('pz-map-note');
@@ -96,6 +97,7 @@
     hideDead: false,
     inMetaOnly: false,
     labels: false,
+    vehicleLabels: false,
     search: '',
     follow: '',
     measure: false,
@@ -137,7 +139,10 @@
     if (!canvas) return;
     canvas.style.width = (state.zoom * 100) + '%';
     if (zoomLabel) zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
-    if (canvas) canvas.classList.toggle('show-labels', state.labels || state.zoom >= LABEL_ZOOM);
+    if (canvas) {
+      canvas.classList.toggle('show-labels', state.labels || state.zoom >= LABEL_ZOOM);
+      canvas.classList.toggle('show-vehicle-labels', state.vehicleLabels);
+    }
     updateMinimap();
   }
 
@@ -767,6 +772,7 @@
     state.hideDead = boolValue(merged.dead, false);
     state.inMetaOnly = boolValue(merged.meta, false);
     state.labels = boolValue(merged.labels, false);
+    state.vehicleLabels = boolValue(merged.vlabels, false);
     state.search = String(merged.search || '').toLowerCase();
     state.follow = String(merged.follow || '');
     state.savedScroll = {
@@ -779,6 +785,7 @@
     if (hideDead) hideDead.checked = state.hideDead;
     if (inMetaOnly) inMetaOnly.checked = state.inMetaOnly;
     if (showLabels) showLabels.checked = state.labels;
+    if (vehicleLabels) vehicleLabels.checked = state.vehicleLabels;
     if (searchInput) searchInput.value = state.search;
     applyZoom();
   }
@@ -794,6 +801,7 @@
       dead: state.hideDead,
       meta: state.inMetaOnly,
       labels: state.labels,
+      vlabels: state.vehicleLabels,
       search: state.search,
       follow: state.follow
     };
@@ -809,7 +817,8 @@
         'online=' + (settings.online ? '1' : '0'),
         'dead=' + (settings.dead ? '1' : '0'),
         'meta=' + (settings.meta ? '1' : '0'),
-        'labels=' + (settings.labels ? '1' : '0')
+        'labels=' + (settings.labels ? '1' : '0'),
+        'vlabels=' + (settings.vlabels ? '1' : '0')
       ];
       if (settings.follow) hash.push('follow=' + encodeURIComponent(settings.follow));
       if (settings.search) hash.push('search=' + encodeURIComponent(settings.search));
@@ -834,6 +843,7 @@
     state.hideDead = hideDead ? hideDead.checked : state.hideDead;
     state.inMetaOnly = inMetaOnly ? inMetaOnly.checked : state.inMetaOnly;
     state.labels = showLabels ? showLabels.checked : state.labels;
+    state.vehicleLabels = vehicleLabels ? vehicleLabels.checked : state.vehicleLabels;
     state.search = searchInput ? searchInput.value.trim().toLowerCase() : state.search;
     document.querySelectorAll('.pz-map-legend-item').forEach(function (item) {
       item.classList.toggle('is-active', {
@@ -897,7 +907,7 @@
     });
   });
 
-  [showPlayers, showVehicles, onlineOnly, hideDead, inMetaOnly, showLabels].forEach(function (input) {
+  [showPlayers, showVehicles, onlineOnly, hideDead, inMetaOnly, showLabels, vehicleLabels].forEach(function (input) {
     if (input) input.addEventListener('change', applyFilterInputs);
   });
   if (searchInput) searchInput.addEventListener('input', applyFilterInputs);

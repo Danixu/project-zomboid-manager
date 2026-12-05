@@ -249,6 +249,7 @@ class PzMapTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'pz-map-minimap')
         self.assertContains(response, 'pz-map-search')
+        self.assertContains(response, 'pz-map-vehicle-labels')
         self.assertContains(response, 'pz-map-measure')
         self.assertContains(response, 'pz-map-export-png')
         self.assertContains(response, 'data-legend="in_meta"')

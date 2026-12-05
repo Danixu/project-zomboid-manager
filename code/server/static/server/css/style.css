@@ -1300,7 +1300,8 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-marker.is-outside .pz-marker-dot { opacity: .45; }
 .pz-marker-label { display: none; position: absolute; left: 9px; top: -3px; padding: .15rem .35rem; border-radius: 4px; background: rgba(12,16,14,.88); color: #f2f4ef; font-size: .68rem; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .pz-marker:hover .pz-marker-label,
-.pz-map-canvas.show-labels .pz-marker-label { display: block; }
+.pz-map-canvas.show-labels .pz-marker-player .pz-marker-label,
+.pz-map-canvas.show-vehicle-labels .pz-marker-vehicle .pz-marker-label { display: block; }
 .pz-marker:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 .pz-marker.is-in-meta .pz-marker-dot { background: #6b8fb5; box-shadow: 0 0 0 2px rgba(107,143,181,.3); }
 .pz-marker.is-cluster .pz-marker-dot {
