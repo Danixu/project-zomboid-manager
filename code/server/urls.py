@@ -39,6 +39,7 @@ urlpatterns = [
     path('server-config/update/', views.server_config_update, name='server-config-update'),
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
+    path('audit/', views.audit_log_page, name='audit-log'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
     path('server-config/delete/', views.server_config_ini_delete, name='server-config-ini-delete'),
     # Full INI editor + SandboxVars editor.

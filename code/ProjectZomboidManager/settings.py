@@ -104,6 +104,10 @@ DB_BACKUP_MYSQL_DUMP = os.environ.get('DB_BACKUP_MYSQL_DUMP', '')
 PZ_BACKUP_MANUAL_KEEP = int(os.environ.get('PZ_BACKUP_MANUAL_KEEP', '10'))
 PZ_BACKUP_UPLOADED_KEEP = int(os.environ.get('PZ_BACKUP_UPLOADED_KEEP', '10'))
 
+# Audit trail retention. Entries older than this are pruned opportunistically
+# when new actions are recorded. Editable in Application settings → Audit.
+AUDIT_LOG_RETENTION_DAYS = int(os.environ.get('AUDIT_LOG_RETENTION_DAYS', '90'))
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

@@ -25,8 +25,8 @@ from django.urls import reverse
 from django.utils import timezone
 from ProjectZomboidManager.database import build_databases
 
-from . import db_backup, metrics, metrics_sampler, pz_profiles, pz_server
-from .models import AppSetting, SystemMetricSample
+from . import audit, db_backup, metrics, metrics_sampler, pz_profiles, pz_server
+from .models import AppSetting, AuditLog, SystemMetricSample
 
 # ---------------------------------------------------------------------------
 # Database configuration
@@ -251,6 +251,102 @@ class DbBackupTests(TestCase):
             },
         ):
             call_command('backup_manager_db', verbosity=0)
+
+
+# ---------------------------------------------------------------------------
+# Audit log
+# ---------------------------------------------------------------------------
+
+
+class AuditLogTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.user = get_user_model().objects.create_user(
+            username='auditor', password='x'
+        )
+
+    def _request(self, ip='203.0.113.5'):
+        from django.test import RequestFactory
+
+        request = RequestFactory().post('/audit-test/')
+        request.user = self.user
+        request.META['REMOTE_ADDR'] = ip
+        return request
+
+    def test_record_stores_user_action_target_ip_and_details(self):
+        audit.record(
+            self._request(),
+            'backup.delete',
+            target='manual/old.zip',
+            details='deleted from the UI',
+        )
+        entry = AuditLog.objects.get()
+        self.assertEqual(entry.user, self.user)
+        self.assertEqual(entry.username, 'auditor')
+        self.assertEqual(entry.action, 'backup.delete')
+        self.assertEqual(entry.target, 'manual/old.zip')
+        self.assertEqual(entry.details, 'deleted from the UI')
+        self.assertEqual(entry.ip_address, '203.0.113.5')
+        self.assertTrue(entry.success)
+
+    def test_retention_days_comes_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        self.assertEqual(audit.retention_days(), 30)
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '0'}
+        )
+        self.assertEqual(audit.retention_days(), 1)
+
+    def test_prune_removes_only_expired_entries(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        old = AuditLog.objects.create(action='server.start', username='auditor')
+        fresh = AuditLog.objects.create(action='server.stop', username='auditor')
+        AuditLog.objects.filter(pk=old.pk).update(
+            timestamp=timezone.now() - timedelta(days=31)
+        )
+
+        self.assertEqual(audit.prune(), 1)
+        self.assertFalse(AuditLog.objects.filter(pk=old.pk).exists())
+        self.assertTrue(AuditLog.objects.filter(pk=fresh.pk).exists())
+
+    def test_record_prunes_expired_entries(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        old = AuditLog.objects.create(action='server.start', username='auditor')
+        AuditLog.objects.filter(pk=old.pk).update(
+            timestamp=timezone.now() - timedelta(days=31)
+        )
+        audit.record(self._request(), 'server.stop')
+        self.assertFalse(AuditLog.objects.filter(pk=old.pk).exists())
+
+    def test_audit_page_renders_and_requires_permission(self):
+        AuditLog.objects.create(
+            action='server.start', username='auditor', target='Project Zomboid'
+        )
+        allowed = get_user_model().objects.create_user(
+            username='audit-viewer', password='x'
+        )
+        allowed.user_permissions.add(
+            Permission.objects.get(codename='view_audit_log')
+        )
+        self.client.force_login(allowed)
+        response = self.client.get(reverse('server:audit-log'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Project Zomboid')
+
+        denied = get_user_model().objects.create_user(
+            username='audit-denied', password='x'
+        )
+        self.client.force_login(denied)
+        self.assertEqual(
+            self.client.get(reverse('server:audit-log')).status_code, 403
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -4295,6 +4391,71 @@ class BackupsTests(TestCase):
             self.assertTrue((cache / 'Saves' / 'Multiplayer' / 'new' / 'world.bin').is_file())
             self.assertFalse(stale.exists())
             self.assertFalse((cache / 'db' / 'old.db').exists())
+
+    def test_restore_creates_pre_restore_snapshot(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            world = cache / 'Saves' / 'Multiplayer' / 'servertest' / 'world.bin'
+            world.write_text('old-world', encoding='utf-8')
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            incoming = startup / 'backup_1.zip'
+            with zipfile.ZipFile(incoming, 'w') as archive:
+                archive.writestr('options.ini', 'Public=false\n')
+                archive.writestr('db/servertest.db', 'new-db')
+                archive.writestr('Server/servertest.ini', 'new-ini')
+                archive.writestr(
+                    'Saves/Multiplayer/servertest/world.bin', 'new-world'
+                )
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache):
+                result = backups.restore_backup(
+                    'startup', 'backup_1.zip', target_servername='servertest',
+                )
+
+            self.assertIsNotNone(result['pre_restore'])
+            snapshot = cache / 'backups' / 'pre_restore' / result['pre_restore']
+            self.assertTrue(snapshot.is_file())
+            with zipfile.ZipFile(snapshot) as archive:
+                self.assertEqual(
+                    archive.read(
+                        'Saves/Multiplayer/servertest/world.bin'
+                    ).decode(),
+                    'old-world',
+                )
+            self.assertEqual(world.read_text(encoding='utf-8'), 'new-world')
+
+    def test_restore_aborts_when_pre_restore_snapshot_fails(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            world = cache / 'Saves' / 'Multiplayer' / 'servertest' / 'world.bin'
+            world.write_text('old-world', encoding='utf-8')
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            incoming = startup / 'backup_1.zip'
+            with zipfile.ZipFile(incoming, 'w') as archive:
+                archive.writestr(
+                    'Saves/Multiplayer/servertest/world.bin', 'new-world'
+                )
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache), \
+                 mock.patch(
+                     'server.backups.create_pre_restore_backup',
+                     side_effect=backups.BackupError('snapshot failed'),
+                 ):
+                with self.assertRaises(backups.BackupError):
+                    backups.restore_backup(
+                        'startup', 'backup_1.zip',
+                        target_servername='servertest',
+                    )
+
+            self.assertEqual(world.read_text(encoding='utf-8'), 'old-world')
 
     def test_list_and_restore(self):
         with tempfile.TemporaryDirectory() as tmp:

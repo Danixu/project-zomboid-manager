@@ -7,7 +7,7 @@ import math
 from django.contrib.auth.views import LoginView
 from django.utils.translation import gettext as _
 
-from . import brute_force
+from . import audit, brute_force
 
 
 class RateLimitedLoginView(LoginView):
@@ -42,11 +42,11 @@ class RateLimitedLoginView(LoginView):
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
-        brute_force.reset_failures(
-            self.request,
-            form.cleaned_data.get('username') or form.data.get('username'),
-        )
-        return super().form_valid(form)
+        username = form.cleaned_data.get('username') or form.data.get('username')
+        brute_force.reset_failures(self.request, username)
+        response = super().form_valid(form)
+        audit.record(self.request, 'auth.login', target=username)
+        return response
 
     def form_invalid(self, form):
         seconds = brute_force.register_failure(

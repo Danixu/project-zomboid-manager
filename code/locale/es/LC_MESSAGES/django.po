@@ -1937,6 +1937,123 @@ msgstr "Copia restaurada (%(count)s archivos). Reinicia el servidor para cargarl
 msgid "Backups"
 msgstr "Copias de seguridad"
 
+msgid "Could not create the pre-restore snapshot: %(error)s"
+msgstr "No se pudo crear la copia previa a la restauración: %(error)s"
+
+msgid "Pre-restore"
+msgstr "Antes de restaurar"
+
+msgid "Pre-restore snapshot created: %(name)s."
+msgstr "Copia de seguridad previa a la restauración creada: %(name)s."
+
+msgid "Audit"
+msgstr "Auditoría"
+
+msgid "Audit log"
+msgstr "Registro de auditoría"
+
+msgid "Audit log retention (days)"
+msgstr "Retención del registro de auditoría (días)"
+
+msgid "Number of days to keep audit entries. Older entries are deleted automatically. Minimum: 1."
+msgstr "Número de días que se conservan las entradas de auditoría. Las más antiguas se eliminan automáticamente. Mínimo: 1."
+
+msgid "Manager actions recorded with user, date, target and IP. Entries older than %(days)s days are removed automatically."
+msgstr "Acciones del gestor registradas con usuario, fecha, destino e IP. Las entradas de más de %(days)s días se eliminan automáticamente."
+
+msgid "Action"
+msgstr "Acción"
+
+msgid "All actions"
+msgstr "Todas las acciones"
+
+msgid "Filter"
+msgstr "Filtrar"
+
+msgid "Target"
+msgstr "Destino"
+
+msgid "Failed"
+msgstr "Fallida"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "Page %(current)s of %(total)s"
+msgstr "Página %(current)s de %(total)s"
+
+msgid "No audit entries match the current filter."
+msgstr "No hay entradas de auditoría que coincidan con el filtro actual."
+
+msgid "Server start"
+msgstr "Inicio del servidor"
+
+msgid "Server stop"
+msgstr "Parada del servidor"
+
+msgid "Server restart"
+msgstr "Reinicio del servidor"
+
+msgid "Backup create"
+msgstr "Creación de copia de seguridad"
+
+msgid "Backup upload"
+msgstr "Subida de copia de seguridad"
+
+msgid "Backup delete"
+msgstr "Borrado de copia de seguridad"
+
+msgid "Backup restore"
+msgstr "Restauración de copia de seguridad"
+
+msgid "User create"
+msgstr "Creación de usuario"
+
+msgid "User update"
+msgstr "Actualización de usuario"
+
+msgid "User delete"
+msgstr "Borrado de usuario"
+
+msgid "Users delete"
+msgstr "Borrado de usuarios"
+
+msgid "Group create"
+msgstr "Creación de grupo"
+
+msgid "Group update"
+msgstr "Actualización de grupo"
+
+msgid "Group delete"
+msgstr "Borrado de grupo"
+
+msgid "Groups delete"
+msgstr "Borrado de grupos"
+
+msgid "Group permissions update"
+msgstr "Actualización de permisos de grupo"
+
+msgid "Server settings update"
+msgstr "Actualización de ajustes del servidor"
+
+msgid "Advanced server settings update"
+msgstr "Actualización de ajustes avanzados del servidor"
+
+msgid "Sandbox settings update"
+msgstr "Actualización de ajustes de Sandbox"
+
+msgid "Application settings update"
+msgstr "Actualización de ajustes de la aplicación"
+
+msgid "Profile update"
+msgstr "Actualización del perfil"
+
+msgid "Login"
+msgstr "Inicio de sesión"
+
 msgid "Create scheduled backups of the manager database (users, groups, profiles and settings) with the native tool for SQLite, PostgreSQL or MariaDB/MySQL."
 msgstr "Crea copias programadas de la base de datos del gestor (usuarios, grupos, perfiles y ajustes) con la herramienta nativa de SQLite, PostgreSQL o MariaDB/MySQL."
 
@@ -1952,8 +2069,8 @@ msgstr "Activar copias automáticas de la base de datos del gestor"
 msgid "Manual PZ backups to keep"
 msgstr "Copias manuales de PZ a conservar"
 
-msgid "Number of manual Project Zomboid ZIP backups created from this page to keep. 0 keeps all of them."
-msgstr "Número de copias ZIP manuales de Project Zomboid creadas desde esta página que se conservan. 0 las conserva todas."
+msgid "Number of manual Project Zomboid ZIP backups created from this page to keep. Pre-restore snapshots share this limit. 0 keeps all of them."
+msgstr "Número de copias ZIP manuales de Project Zomboid creadas desde esta página que se conservan. Las copias previas a una restauración comparten este límite. 0 las conserva todas."
 
 msgid "Number of manager database backups to keep. Older ones are deleted after a new backup is created. Minimum: 1."
 msgstr "Número de copias de la base de datos del gestor que se conservan. Las más antiguas se eliminan al crear una nueva. Mínimo: 1."

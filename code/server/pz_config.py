@@ -1483,6 +1483,7 @@ APP_DEFAULTS: dict[str, str] = {
     'DB_BACKUP_KEEP': str(settings.DB_BACKUP_KEEP),
     'PZ_BACKUP_MANUAL_KEEP': str(settings.PZ_BACKUP_MANUAL_KEEP),
     'PZ_BACKUP_UPLOADED_KEEP': str(settings.PZ_BACKUP_UPLOADED_KEEP),
+    'AUDIT_LOG_RETENTION_DAYS': str(settings.AUDIT_LOG_RETENTION_DAYS),
 }
 
 
@@ -1554,11 +1555,16 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
    {'name': 'PZ_BACKUP_MANUAL_KEEP',
     'label': 'Manual PZ backups to keep',
     'kind': 'text',
-    'help': 'Number of manual Project Zomboid ZIP backups created from this page to keep. 0 keeps all of them.'},
+    'help': 'Number of manual Project Zomboid ZIP backups created from this page to keep. Pre-restore snapshots share this limit. 0 keeps all of them.'},
    {'name': 'PZ_BACKUP_UPLOADED_KEEP',
     'label': 'Uploaded PZ backups to keep',
     'kind': 'text',
-    'help': 'Number of uploaded Project Zomboid ZIP backups to keep. 0 keeps all of them.'}])]
+    'help': 'Number of uploaded Project Zomboid ZIP backups to keep. 0 keeps all of them.'}]),
+ ('Audit',
+  [{'name': 'AUDIT_LOG_RETENTION_DAYS',
+    'label': 'Audit log retention (days)',
+    'kind': 'text',
+    'help': 'Number of days to keep audit entries. Older entries are deleted automatically. Minimum: 1.'}])]
 
 
 def app_keys() -> set[str]:

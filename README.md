@@ -385,6 +385,11 @@ backup is created or the Backups page is loaded. Change the counts in
 `PZ_BACKUP_MANUAL_KEEP` / `PZ_BACKUP_UPLOADED_KEEP` environment variables are
 only the initial defaults.
 
+Before every restore, the manager creates a **pre-restore** snapshot of the
+current target profile. If that snapshot cannot be created, the restore is
+aborted, so there is always a rollback ZIP available. Pre-restore snapshots
+share the manual-backup retention limit and appear in the Backups table.
+
 ---
 
 ## Project Zomboid configuration
@@ -399,6 +404,8 @@ Changed in **Application settings**. These affect the manager, not the PZ server
 - Server paths.
 - Metric intervals.
 - Prometheus.
+- Backup schedule and retention.
+- Audit log retention (default 90 days).
 - Optional Steam API key.
 
 ### Steam public data (optional)
@@ -463,10 +470,22 @@ Django user management is under **Users and groups**. Roles are Django groups.
 | `server.use_rcon` | Use the RCON console |
 | `server.manage_pz_users` | Manage PZ users, roles and bans |
 | `server.view_live_map` | View the live map |
+| `server.view_audit_log` | View the manager audit log |
 
 Superusers have all permissions automatically.
 
 Assign permissions from **Users and groups → group → Permissions**.
+
+### Audit log
+
+The **Audit log** page records manager actions with the user, action, target,
+date and client IP: server start/stop/restart, backup create/upload/delete/
+restore, user and group changes, permission changes, settings updates and
+logins.
+
+Entries are kept for **90 days** by default. Change
+`AUDIT_LOG_RETENTION_DAYS` in **Application settings → Audit**; the minimum is
+1 day. Old entries are pruned automatically as new ones are written.
 
 ---
 
@@ -485,6 +504,7 @@ Assign permissions from **Users and groups → group → Permissions**.
 - **Advanced options**: full INI editor.
 - **Sandbox**: `SandboxVars.lua` editor.
 - **Backups**: create, upload, download, restore and delete.
+- **Audit log**: user actions with date, target, IP and bounded retention.
 - **Server logs**: real-time logs.
 
 ---
@@ -554,6 +574,10 @@ When the limit is reached the login form returns HTTP `429` with a
 per-IP counter.
 
 Only **one worker** is used because the manager controls a single PZ process, one PID file and several samplers. Multiple workers would compete with each other.
+
+Periodic work (system metrics, PZ stats, manager DB backups and audit retention)
+runs in internal daemon threads protected by process locks. The image does not
+need a cron daemon and does not use `django-crontab`.
 
 With Docker Compose, keep:
 
@@ -635,6 +659,7 @@ python manage.py compilemessages
         ├── pz_content.py       Items and recipes
         ├── backups.py          PZ world backups
         ├── db_backup.py        Manager DB backups (SQLite/PostgreSQL/MariaDB)
+        ├── audit.py            Manager action audit trail and retention
         ├── rcon.py             RCON client
         └── templates/ static/  Web interface
 ```

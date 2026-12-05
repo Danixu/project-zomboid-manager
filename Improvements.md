@@ -44,9 +44,9 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 |---|---|---|---|---|---|
 | IMP-010 | Backup automático programado de la BD del manager (usuarios, grupos, perfiles, ajustes) | Alta | M | Hecho | `server/db_backup.py` + scheduler en segundo plano + comando `backup_manager_db`. SQLite usa la API de backup, PostgreSQL `pg_dump --format=custom` y MariaDB/MySQL `mysqldump`/`mariadb-dump` + gzip. Configurable con `DB_BACKUP_*`; la imagen incluye los clientes necesarios |
 | IMP-011 | Retención configurable de backups (automáticos, subidos y de la app) | Media | M | Hecho | PZ automáticos: `BackupsCount` (5 por defecto) en el INI. Manuales/subidos del manager y BD del gestor: configurables en **Ajustes de aplicación → Backups** (`PZ_BACKUP_*_KEEP` 10, `DB_BACKUP_KEEP` 7, `0` = sin límite en PZ), persistidos en `AppSetting`; las variables de entorno son solo defaults. Tests añadidos |
-| IMP-012 | Snapshot automático `pre-restore` antes de restaurar un backup | Alta | S | Pendiente | `restore_backup()` sobrescribe sin vuelta atrás |
-| IMP-013 | Auditoría de acciones del manager (usuario, acción, fecha, IP) | Media | M | Pendiente | Parar/arrancar, borrar backups, permisos, etc. |
-| IMP-014 | Usar o retirar `django-crontab` (está en `requirements.txt` sin uso) | Baja | S | Pendiente | Decidir estrategia de tareas programadas |
+| IMP-012 | Snapshot automático `pre-restore` antes de restaurar un backup | Alta | S | Hecho | `restore_backup()` crea un ZIP `pre_restore` del perfil destino antes de modificar nada y aborta si el snapshot falla. El snapshot aparece en la tabla de backups y comparte la retención de los manuales. Tests añadidos |
+| IMP-013 | Auditoría de acciones del manager (usuario, acción, fecha, IP) | Media | M | Hecho | Modelo `AuditLog` + helper `server/audit.py`. Registra arranque/parada/reinicio, backups, usuarios/grupos/permisos, ajustes y login. Página `/audit/` con filtros y paginación, permiso `server.view_audit_log` y retención configurable en **Ajustes de aplicación → Audit** (`AUDIT_LOG_RETENTION_DAYS`, 90 por defecto, mínimo 1) |
+| IMP-014 | Usar o retirar `django-crontab` (está en `requirements.txt` sin uso) | Baja | S | Descartada | Retirado de `requirements.txt`. Las tareas programadas son hilos internos con lock de proceso (métricas, estadísticas de PZ, backups de BD y retención de auditoría); no se necesita cron ni procesos Django adicionales |
 | IMP-015 | Revisar logging de los 79 `except Exception`: asegurar contexto y no ocultar errores reales | Media | M | Pendiente | Muchos son intencionados |
 | IMP-016 | Rotación/retención configurable de muestras de métricas y logs propios | Baja | S | Pendiente | Revisar `metrics_sampler.retention_seconds()` |
 
@@ -269,4 +269,7 @@ Puntos de atención:
 | 2026-12-05 | Implementado IMP-008: protección propia contra fuerza bruta en login (IP+usuario e IP, ventana/bloqueo configurables, HTTP 429). IMP-007 descartada: se mantiene el healthcheck simple. |
 | 2026-12-05 | Implementado IMP-010: backups automáticos programados de la BD del manager con método nativo por motor (SQLite, PostgreSQL y MariaDB/MySQL), retención básica y comando `backup_manager_db`. |
 | 2026-12-05 | Corregido IMP-008: al estar bloqueado, la respuesta ya no valida credenciales ni revela mediante el mensaje si la contraseña era correcta o incorrecta. |
+| 2026-12-05 | Implementado IMP-012: snapshot automático `pre_restore` antes de cada restauración, con aborto si no se puede crear y retención compartida con los backups manuales. |
+| 2026-12-05 | Implementado IMP-013: auditoría de acciones con usuario, acción, destino, IP y fecha; página filtrable, permiso propio y retención finita configurable. |
+| 2026-12-05 | IMP-014 descartada: retirado `django-crontab`; las tareas periódicas siguen en hilos internos con lock de proceso. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |

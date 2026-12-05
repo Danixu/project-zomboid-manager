@@ -14,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
-from . import pz_server
+from . import audit, pz_server
 from .models import UserProfile
 
 logger = logging.getLogger(__name__)
@@ -104,6 +104,7 @@ def pz_start(request):
         pz_server.start_server_async()
         message = _('Starting server...')
         level = 'success'
+        audit.record(request, 'server.start', target='Project Zomboid')
     return _action_response(request, message, level)
 
 
@@ -123,6 +124,7 @@ def pz_stop(request):
         pz_server.stop_server_async()
         message = _('Stopping server (saving world)...')
         level = 'success'
+        audit.record(request, 'server.stop', target='Project Zomboid')
     return _action_response(request, message, level)
 
 
@@ -137,6 +139,7 @@ def pz_restart(request):
         pz_server.restart_server_async()
         message = _('Restarting server...')
         level = 'success'
+        audit.record(request, 'server.restart', target='Project Zomboid')
     return _action_response(request, message, level)
 
 
@@ -358,6 +361,7 @@ def profile_update(request):
         profile.language = language
 
     profile.save()
+    audit.record(request, 'profile.update', target=user.get_username())
     messages.success(request, _('Profile updated.'))
 
     response = redirect(reverse('server:profile'))
@@ -469,6 +473,11 @@ def server_config_update(request):
         return render(request, 'server/server_config.html', context)
 
     pz_config.save(request.POST)
+    audit.record(
+        request,
+        'settings.server_update',
+        target=pz_config.selected_profile_name() or '',
+    )
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
 
@@ -509,6 +518,12 @@ def advanced_options_update(request):
         if value is not None:
             updates[option['key']] = value
     pz_ini_editor.write_values(updates, self_managed=self_managed)
+    audit.record(
+        request,
+        'settings.advanced_update',
+        target=pz_config.selected_profile_name() or '',
+        details=f'{len(updates)} option(s)',
+    )
     messages.success(request, _('Advanced server options saved. Some changes require a restart.'))
 
     if request.POST.get('save_reload') and pz_server.is_running():
@@ -557,6 +572,12 @@ def sandbox_update(request):
             continue
         updates[row] = value
     pz_sandbox.write_values(updates)
+    audit.record(
+        request,
+        'settings.sandbox_update',
+        target='SandboxVars.lua',
+        details=f'{len(updates)} option(s)',
+    )
     messages.success(request, _('Sandbox settings saved. Restart the server to apply them.'))
     return redirect(reverse('server:sandbox'))
 
@@ -641,8 +662,39 @@ def app_settings_update(request):
                 pz_config.set_app_flag(name, request.POST.get(name) in ('1', 'on', 'true', 'True'))
             else:
                 pz_config.set_app_setting(name, (request.POST.get(name) or '').strip())
+    audit.record(request, 'settings.app_update', target='Application settings')
     messages.success(request, _('Application settings saved.'))
     return redirect(reverse('server:app-settings'))
+
+
+@login_required
+@permission_required('server.view_audit_log', raise_exception=True)
+def audit_log_page(request):
+    """Paginated, filterable audit trail with automatic retention."""
+    from django.core.paginator import Paginator
+
+    from .models import AuditLog
+
+    audit.prune_if_needed()
+    entries = AuditLog.objects.select_related('user').order_by('-timestamp')
+    action = (request.GET.get('action') or '').strip()
+    username = (request.GET.get('user') or '').strip()
+    if action:
+        entries = entries.filter(action=action)
+    if username:
+        entries = entries.filter(username__icontains=username)
+
+    page = Paginator(entries, 100).get_page(request.GET.get('page'))
+    for entry in page.object_list:
+        entry.action_label = audit.action_label(entry.action)
+    return render(request, 'server/audit.html', {
+        'page_obj': page,
+        'entries': page.object_list,
+        'action': action,
+        'username': username,
+        'actions': audit.action_choices(),
+        'retention_days': audit.retention_days(),
+    })
 
 
 # --- System performance metrics (home-page card) -----------------------
@@ -1531,6 +1583,12 @@ def backups_create(request):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(
+            request,
+            'backup.create',
+            target=result['name'],
+            details=f"{result['files']} file(s)",
+        )
         messages.success(
             request,
             _('Backup created: %(name)s (%(files)s files).')
@@ -1555,6 +1613,12 @@ def backups_upload(request):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(
+            request,
+            'backup.upload',
+            target=result['name'],
+            details=f"{result['files']} file(s)",
+        )
         messages.success(
             request,
             _('Backup uploaded: %(name)s (%(files)s files).')
@@ -1575,6 +1639,7 @@ def backups_delete(request, kind: str, name: str):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(request, 'backup.delete', target=f'{kind}/{name}')
         messages.success(request, _('Backup deleted: %(name)s.') % {'name': name})
     return redirect(reverse('server:backups'))
 
@@ -1618,6 +1683,18 @@ def backups_restore(request, kind: str, name: str):
             )
             % {'count': result['restored'], 'profile': result['target_profile'] or target},
         )
+        audit.record(
+            request,
+            'backup.restore',
+            target=f'{kind}/{name}',
+            details=f"profile {result['target_profile'] or target}",
+        )
+        if result.get('pre_restore'):
+            messages.info(
+                request,
+                gettext('Pre-restore snapshot created: %(name)s.')
+                % {'name': result['pre_restore']},
+            )
     return redirect(reverse('server:backups'))
 
 

@@ -37,14 +37,17 @@ from . import pz_config, pz_server
 
 logger = logging.getLogger(__name__)
 
-BACKUP_KINDS = ('manual', 'uploaded', 'startup', 'version')
+BACKUP_KINDS = ('manual', 'uploaded', 'startup', 'version', 'pre_restore')
 AUTO_KINDS = ('startup', 'version')
 
 # Retention for the ZIPs the manager itself creates or accepts. PZ automatic
 # backups are already rotated by PZ via BackupsCount, so they are not touched.
+# Pre-restore safety snapshots share the manual limit because they are also
+# manager-created snapshots.
 RETAINED_KINDS = {
     'manual': ('PZ_BACKUP_MANUAL_KEEP', 10),
     'uploaded': ('PZ_BACKUP_UPLOADED_KEEP', 10),
+    'pre_restore': ('PZ_BACKUP_MANUAL_KEEP', 10),
 }
 
 KIND_LABELS = {
@@ -52,6 +55,7 @@ KIND_LABELS = {
     'uploaded': _('Uploaded'),
     'startup': _('Startup'),
     'version': _('Version'),
+    'pre_restore': _('Pre-restore'),
 }
 
 # Upload/restore guards. A huge PZ world can be many GB, so keep the limits
@@ -284,32 +288,25 @@ def _profile_entries(cache: Path, servername: str) -> list[tuple[Path, str]]:
     return unique
 
 
-def create_backup(servername: str | None = None) -> dict:
-    """Create a manual snapshot of the selected (or given) server profile."""
-    if _server_busy():
-        raise BackupError(_('Stop the Project Zomboid server before creating a backup.'))
-
-    name = _validate_server_name(
-        servername or pz_config.selected_profile_name() or 'servertest'
-    )
-    cache = pz_config._cache_dir()
-    entries = _profile_entries(cache, name)
-    if not entries:
-        raise BackupError(
-            _('No server files were found for profile “%(name)s”.') % {'name': name}
-        )
-
-    directory = _kind_dir('manual')
+def _write_snapshot(
+    kind: str,
+    prefix: str,
+    entries: list[tuple[Path, str]],
+) -> tuple[str, Path]:
+    """Write ``entries`` to a timestamped ZIP inside ``kind``'s directory."""
+    directory = _kind_dir(kind)
     directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    base = f'manual_{stamp}'
+    base = f'{prefix}_{stamp}'
     archive_name = f'{base}.zip'
     counter = 2
     while (directory / archive_name).exists():
         archive_name = f'{base}_{counter}.zip'
         counter += 1
 
-    fd, temp_name = tempfile.mkstemp(dir=str(directory), prefix='.manual-', suffix='.tmp')
+    fd, temp_name = tempfile.mkstemp(
+        dir=str(directory), prefix=f'.{prefix}-', suffix='.tmp'
+    )
     os.close(fd)
     temp_path = Path(temp_name)
     destination = directory / archive_name
@@ -326,7 +323,25 @@ def create_backup(servername: str | None = None) -> dict:
         except OSError:
             pass
         raise BackupError(_('Could not create the backup.')) from exc
+    return archive_name, destination
 
+
+def create_backup(servername: str | None = None) -> dict:
+    """Create a manual snapshot of the selected (or given) server profile."""
+    if _server_busy():
+        raise BackupError(_('Stop the Project Zomboid server before creating a backup.'))
+
+    name = _validate_server_name(
+        servername or pz_config.selected_profile_name() or 'servertest'
+    )
+    cache = pz_config._cache_dir()
+    entries = _profile_entries(cache, name)
+    if not entries:
+        raise BackupError(
+            _('No server files were found for profile “%(name)s”.') % {'name': name}
+        )
+
+    archive_name, destination = _write_snapshot('manual', 'manual', entries)
     return {
         'kind': 'manual',
         'name': archive_name,
@@ -334,6 +349,31 @@ def create_backup(servername: str | None = None) -> dict:
         'size': destination.stat().st_size,
         'servername': name,
         'pruned': prune_backups('manual'),
+    }
+
+
+def create_pre_restore_backup(servername: str) -> dict | None:
+    """Snapshot the current target profile before a restore overwrites it.
+
+    Returns ``None`` when the profile has no files yet (restoring into a new
+    profile does not need a rollback snapshot).
+    """
+    name = _validate_server_name(servername)
+    cache = pz_config._cache_dir()
+    entries = _profile_entries(cache, name)
+    if not entries:
+        return None
+
+    archive_name, destination = _write_snapshot(
+        'pre_restore', 'pre_restore', entries
+    )
+    return {
+        'kind': 'pre_restore',
+        'name': archive_name,
+        'files': len(entries),
+        'size': destination.stat().st_size,
+        'servername': name,
+        'pruned': prune_backups('pre_restore'),
     }
 
 
@@ -535,10 +575,25 @@ def restore_backup(
 
     restored = 0
     source_profile = None
+    pre_restore = None
     try:
         with archive:
             names = _validate_archive(archive)
             source_profile = _profile_from_names(names)
+            snapshot_profile = target_profile or source_profile
+            if snapshot_profile:
+                try:
+                    snapshot = create_pre_restore_backup(snapshot_profile)
+                except BackupError as exc:
+                    raise BackupError(
+                        _(
+                            'Could not create the pre-restore snapshot: '
+                            '%(error)s'
+                        ) % {'error': exc}
+                    ) from exc
+                if snapshot:
+                    pre_restore = snapshot['name']
+
             members: list[tuple[zipfile.ZipInfo, str, Path]] = []
             world_dirs: set[str] = set()
             for info in archive.infolist():
@@ -608,4 +663,5 @@ def restore_backup(
         'kind': kind,
         'source_profile': source_profile,
         'target_profile': target_profile or source_profile,
+        'pre_restore': pre_restore,
     }

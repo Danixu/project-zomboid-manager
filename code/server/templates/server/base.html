@@ -94,15 +94,22 @@
     </nav>
 
     {# SECONDARY section: Django app administration (NOT PZ server users). #}
-    {% if perms.auth.change_user %}
+    {% if perms.auth.change_user or perms.server.view_audit_log %}
     <nav class="nav nav-section nav-section-app" aria-label="{% trans 'Application' %}">
       <span class="nav-heading">{% trans "Application" %}</span>
+      {% if perms.auth.change_user %}
       <a class="nav-item {% if request.resolver_match.url_name == 'users' %}is-active{% endif %}" href="{% url 'server:users' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'user' %}</span> {% trans "Users & groups" %}
       </a>
+      {% endif %}
       {% if perms.server.change_server_config %}
       <a class="nav-item {% if request.resolver_match.url_name == 'app-settings' %}is-active{% endif %}" href="{% url 'server:app-settings' %}">
         <span class="nav-ico" aria-hidden="true">{% icon 'tools' %}</span> {% trans "Application settings" %}
+      </a>
+      {% endif %}
+      {% if perms.server.view_audit_log %}
+      <a class="nav-item {% if request.resolver_match.url_name == 'audit-log' %}is-active{% endif %}" href="{% url 'server:audit-log' %}">
+        <span class="nav-ico" aria-hidden="true">{% icon 'logs' %}</span> {% trans "Audit log" %}
       </a>
       {% endif %}
     </nav>

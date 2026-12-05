@@ -1,0 +1,86 @@
+{% extends "server/base.html" %}
+{% load i18n pz_icons %}
+
+{% block title %}{% trans "Audit log" %} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{% trans "Audit log" %}{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <header class="card-head pzu-head">
+      <div>
+        <h1 class="card-title">
+          <span class="card-title-ico" aria-hidden="true">{% icon 'logs' %}</span>
+          {% trans "Audit log" %}
+        </h1>
+        <p class="muted small">
+          {% blocktrans with days=retention_days %}Manager actions recorded with user, date, target and IP. Entries older than {{ days }} days are removed automatically.{% endblocktrans %}
+        </p>
+      </div>
+    </header>
+
+    <form method="get" class="backups-upload" style="align-items: end;">
+      <label class="cfg-field" style="margin: 0;">
+        {% trans "Action" %}
+        <select name="action">
+          <option value="">{% trans "All actions" %}</option>
+          {% for code, label in actions %}
+            <option value="{{ code }}" {% if action == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="cfg-field" style="margin: 0;">
+        {% trans "User" %}
+        <input type="text" name="user" value="{{ username }}" placeholder="{% trans 'Username' %}">
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm">{% trans "Filter" %}</button>
+      <a class="btn btn-ghost btn-sm" href="{% url 'server:audit-log' %}">{% trans "Clear" %}</a>
+    </form>
+
+    {% if entries %}
+      <div class="table-wrap" style="margin-top: 1rem;">
+        <table class="table">
+          <thead><tr>
+            <th>{% trans "Date" %}</th>
+            <th>{% trans "User" %}</th>
+            <th>{% trans "Action" %}</th>
+            <th>{% trans "Target" %}</th>
+            <th>{% trans "Details" %}</th>
+            <th>{% trans "IP" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td class="muted small">{{ entry.timestamp|date:"Y-m-d H:i:s" }}</td>
+                <td>
+                  {{ entry.username|default:"—" }}
+                  {% if not entry.success %}<span class="badge warn">{% trans "Failed" %}</span>{% endif %}
+                </td>
+                <td>{{ entry.action_label }}</td>
+                <td><code class="backup-filename">{{ entry.target|default:"—" }}</code></td>
+                <td class="muted small">{{ entry.details|default:"—" }}</td>
+                <td class="muted small">{{ entry.ip_address|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if page_obj.has_other_pages %}
+        <div class="row-actions" style="margin-top: .8rem;">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-ghost btn-sm" href="?page={{ page_obj.previous_page_number }}{% if action %}&amp;action={{ action|urlencode }}{% endif %}{% if username %}&amp;user={{ username|urlencode }}{% endif %}">{% trans "Previous" %}</a>
+          {% endif %}
+          <span class="muted small">{% blocktrans with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}</span>
+          {% if page_obj.has_next %}
+            <a class="btn btn-ghost btn-sm" href="?page={{ page_obj.next_page_number }}{% if action %}&amp;action={{ action|urlencode }}{% endif %}{% if username %}&amp;user={{ username|urlencode }}{% endif %}">{% trans "Next" %}</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="backups-empty" style="margin-top: 1rem;">
+        <span class="backups-empty-ico" aria-hidden="true">{% icon 'logs' %}</span>
+        <p>{% trans "No audit entries match the current filter." %}</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

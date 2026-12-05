@@ -16,6 +16,8 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
+from . import audit
+
 User = get_user_model()
 
 
@@ -72,6 +74,7 @@ def user_create(request):
     user.is_superuser = bool(request.POST.get('is_superuser'))
     user.save()
     user.groups.set(Group.objects.filter(pk__in=request.POST.getlist('groups')))
+    audit.record(request, 'user.create', target=user.username)
     messages.success(request, _('User created.'))
     return redirect(reverse('server:users'))
 
@@ -93,6 +96,7 @@ def user_update(request, pk):
     if new_password:
         user.set_password(new_password)
         user.save(update_fields=['password'])
+    audit.record(request, 'user.update', target=user.username)
     messages.success(request, _('User updated.'))
     return redirect(reverse('server:users'))
 
@@ -109,6 +113,7 @@ def user_delete(request, pk):
     if user.is_superuser and not User.objects.filter(is_superuser=True).exclude(pk=user.pk).exists():
         messages.error(request, _('Cannot delete the last superuser.'))
         return redirect(reverse('server:users'))
+    audit.record(request, 'user.delete', target=user.username)
     user.delete()
     messages.success(request, _('User deleted.'))
     return redirect(reverse('server:users'))
@@ -129,6 +134,7 @@ def group_create(request):
         group = Group.objects.create(name=name)
         if request.user.has_perm('auth.change_permission') and 'permissions' in request.POST:
             group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
+        audit.record(request, 'group.create', target=group.name)
         messages.success(request, _('Group created.'))
     return redirect(reverse('server:users') + '?tab=groups')
 
@@ -138,6 +144,7 @@ def group_create(request):
 @require_POST
 def group_delete(request, pk):
     group = get_object_or_404(Group, pk=pk)
+    audit.record(request, 'group.delete', target=group.name)
     group.delete()
     messages.success(request, _('Group deleted.'))
     return redirect(reverse('server:users') + '?tab=groups')
@@ -152,6 +159,12 @@ def group_permissions_update(request, pk):
     """Assign `auth.Permission`s to a group (role)."""
     group = get_object_or_404(Group, pk=pk)
     group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
+    audit.record(
+        request,
+        'group.permissions',
+        target=group.name,
+        details=f'{len(request.POST.getlist("permissions"))} permission(s)',
+    )
     messages.success(request, _('Permissions updated.'))
     return redirect(reverse('server:users') + '?tab=groups')
 
@@ -175,6 +188,7 @@ def group_update(request, pk):
         group.save(update_fields=['name'])
         if request.user.has_perm('auth.change_permission') and 'permissions' in request.POST:
             group.permissions.set(Permission.objects.filter(pk__in=request.POST.getlist('permissions')))
+        audit.record(request, 'group.update', target=group.name)
         messages.success(request, _('Group updated.'))
     return redirect(reverse('server:users') + '?tab=groups')
 
@@ -208,6 +222,12 @@ def user_delete_many(request):
     for u in to_delete:
         u.delete()
     if count:
+        audit.record(
+            request,
+            'user.delete_many',
+            target=', '.join(u.username for u in to_delete)[:255],
+            details=f'{count} user(s)',
+        )
         messages.success(request, _('Users deleted.'))
     return redirect(reverse('server:users'))
 
@@ -220,8 +240,15 @@ def group_delete_many(request):
     """Delete several groups at once. (Membership/permissions cascade.)"""
     ids = request.POST.getlist('group_ids')
     groups = Group.objects.filter(pk__in=ids)
-    count = groups.count()
+    names = list(groups.values_list('name', flat=True))
+    count = len(names)
     if count:
+        audit.record(
+            request,
+            'group.delete_many',
+            target=', '.join(names)[:255],
+            details=f'{count} group(s)',
+        )
         groups.delete()
         messages.success(request, _('Groups deleted.'))
     else:
