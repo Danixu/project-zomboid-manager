@@ -1,0 +1,15 @@
+[run]
+source = server,ProjectZomboidManager
+branch = false
+omit =
+    server/migrations/*
+    server/tests.py
+    server/tests_*.py
+    server/tests_e2e/*
+    */__pycache__/*
+
+[report]
+fail_under = 70
+show_missing = true
+skip_covered = true
+skip_empty = true
