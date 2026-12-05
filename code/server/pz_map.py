@@ -95,6 +95,7 @@ def _online_player_names(servername: str | None = None) -> set[str] | None:
             timeout=min(float(cfg.timeout or 2.0), 2.0),
         )
     except Exception:  # noqa: BLE001 - map must stay best-effort
+        logger.debug('Could not read online players for the map', exc_info=True)
         return None
     names: set[str] = set()
     for line in (output or '').splitlines():
@@ -242,6 +243,7 @@ def image_size(path: Path | None) -> tuple[int, int] | None:
         with Image.open(path) as image:
             return image.size
     except Exception:  # noqa: BLE001 - broken/unsupported image
+        logger.debug('Could not read image size for %s', path, exc_info=True)
         return None
 
 
@@ -275,6 +277,7 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
                 quality=82, method=6,  # method 6 = best compression (slower)
             )
     except Exception:  # noqa: BLE001 - preview generation is optional
+        logger.warning('Could not generate the map preview', exc_info=True)
         return None
     return destination
 

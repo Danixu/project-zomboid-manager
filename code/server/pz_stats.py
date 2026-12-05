@@ -16,6 +16,7 @@ PZ database and never starts/stops the server.
 from __future__ import annotations
 
 import copy
+import logging
 import math
 import time
 from dataclasses import dataclass, field
@@ -194,7 +195,10 @@ def collect(
         from . import pz_config
 
         fallback_name = pz_config.selected_profile_name() or ''
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - profile name is best-effort
+        logging.getLogger(__name__).debug(
+            'Could not read the fallback profile name', exc_info=True
+        )
         fallback_name = ''
     result = PzStats(
         servername=servername or pz_server.active_server_name() or fallback_name

@@ -12,6 +12,7 @@ summary; it never exposes the endpoint publicly.
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 import urllib.error
@@ -21,6 +22,8 @@ from django.utils import timezone
 
 from . import pz_config
 
+logger = logging.getLogger(__name__)
+
 _LINE_RE = re.compile(r'^([A-Za-z_:][A-Za-z0-9_:]*)(?:\{(.*)\})?\s+(\S+)')
 _LABEL_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)="((?:\\.|[^"])*)"')
 
@@ -28,7 +31,8 @@ _LABEL_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)="((?:\\.|[^"])*)"')
 def enabled() -> bool:
     try:
         return bool(pz_config.app_flag('PZ_PROMETHEUS_ENABLED', default=False))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - optional feature must not break the page
+        logger.debug('Could not read the Prometheus enabled flag', exc_info=True)
         return False
 
 

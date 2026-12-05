@@ -66,11 +66,11 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-030 | Tests E2E con Playwright: header AJAX, toasts y feed incremental de logs | Alta | M | Pendiente | No hay tests de JS |
-| IMP-031 | Medir cobertura con `coverage` y fijar un objetivo | Media | S | Pendiente | 331 tests actuales |
-| IMP-032 | Dividir archivos grandes por dominio: `views.py` (1817), `pz_config.py` (1545), `tests.py` (4635) | Baja | L | Pendiente | Sin prisa; mejora mantenibilidad |
-| IMP-033 | Añadir type hints progresivos y `mypy` opcional | Baja | L | Pendiente | Empezar por módulos puros (`metrics`, `backups`) |
-| IMP-034 | Revisar y documentar los `except Exception` intencionados con `# noqa` y logging | Media | M | Pendiente | Relacionado con IMP-015 |
+| IMP-030 | Tests E2E con Playwright: header AJAX, toasts y feed incremental de logs | Alta | M | Hecho | Suite opt-in en `code/tests_e2e`: arranque con toast y feed incremental. Requiere un servidor vivo; job manual `e2e` en CI (`workflow_dispatch`) |
+| IMP-031 | Medir cobertura con `coverage` y fijar un objetivo | Media | S | Hecho | `requirements-dev.txt`, configuración en `pyproject.toml`, objetivo **70%** y paso de cobertura en CI. Cobertura local actual: 73% |
+| IMP-032 | Dividir archivos grandes por dominio: `views.py` (1817), `pz_config.py` (1545), `tests.py` (4635) | Baja | L | Diferida | Es un refactor grande y de riesgo alto (9k líneas); se hará en una PR separada por dominio para no mezclarlo con el resto del punto 4 |
+| IMP-033 | Añadir type hints progresivos y `mypy` opcional | Baja | L | Hecho | `mypy` en `requirements-dev.txt`, configuración gradual (`follow_imports=skip`) y CI sobre `metrics.py`/`backups.py`; corregidos dos errores de tipado encontrados |
+| IMP-034 | Revisar y documentar los `except Exception` intencionados con `# noqa` y logging | Media | M | Hecho | Convención documentada en README; los catches intencionados restantes tienen motivo `# noqa` y logging/fallback explícito. Sin `except Exception: pass` silenciosos |
 
 ## 5. Mejoras mayores / funcionalidad
 
@@ -321,4 +321,5 @@ ajustarán en IMP-097.
 | 2026-12-05 | Implementadas IMP-021 e IMP-022: regiones `aria-live` para estado/métricas, `aria-busy` durante cargas y soporte global de `prefers-reduced-motion`. |
 | 2026-12-05 | Implementadas IMP-023 e IMP-024: devolución de foco al cerrar diálogos y persistencia en `localStorage` de filtros de logs, rango de métricas y pestaña de contenido. |
 | 2026-12-05 | Implementadas IMP-025 e IMP-026: confirmación en Stop/Restart y revisión de contraste/foco en ambos temas. |
+| 2026-12-05 | Punto 4 (calidad): añadidos tests E2E Playwright opt-in (IMP-030), cobertura mínima 70% (IMP-031), mypy gradual (IMP-033) y convención de logging (IMP-034). IMP-032 (split de archivos grandes) queda diferida a una PR de refactor. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |

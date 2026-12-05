@@ -638,6 +638,39 @@ Tests:
 docker compose exec web python manage.py test
 ```
 
+Coverage (minimum 70%):
+
+```bash
+cd code
+pip install -r requirements-dev.txt
+coverage run manage.py test server.tests
+coverage report
+```
+
+Optional gradual type check:
+
+```bash
+cd code
+mypy server/metrics.py server/backups.py
+```
+
+Browser tests (Playwright, opt-in):
+
+```bash
+cd code
+pip install -r requirements-e2e.txt
+python -m playwright install chromium
+E2E_BASE_URL=http://localhost:8000 \
+E2E_USERNAME=pjadmin E2E_PASSWORD=pjadmin \
+pytest tests_e2e -q
+```
+
+Error handling convention: catch broad `Exception` only for best-effort
+operations that must not break a page, startup or background loop. Log with
+context (`debug` for expected/pre-migration cases, `warning`/`exception` for
+real failures) and use a narrow exception type when the operation has a known
+failure mode. Silent `except Exception: pass` is not allowed.
+
 Translations:
 
 ```bash
@@ -662,8 +695,11 @@ python manage.py compilemessages
 └── code/
     ├── manage.py
     ├── requirements.txt
+    ├── requirements-dev.txt    coverage + mypy
+    ├── requirements-e2e.txt    Playwright/pytest
     ├── ProjectZomboidManager/  settings, URLs, WSGI/ASGI
     ├── locale/                 es/en translations
+    ├── tests_e2e/              Opt-in Playwright browser tests
     └── server/
         ├── pz_server.py        Process, PID file, logs and restarts
         ├── pz_config.py        PZ configuration
