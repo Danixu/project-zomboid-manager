@@ -1,0 +1,263 @@
+# Improvements — Project Zomboid Manager
+
+Registro de mejoras detectadas para tenerlas controladas. No es una lista
+cerrada: sirve para priorizar, asignar y marcar avances.
+
+- **Última revisión:** 2026-12-05
+- **Rama de trabajo actual:** `fix/ui_improvements`
+- **Referencia:** análisis sobre el estado del repositorio en el commit `5473d57`.
+
+## Cómo usar este documento
+
+1. Cada mejora tiene un identificador (`IMP-XXX`) estable.
+2. Cambia la columna **Estado** a `En curso` al empezar y a `Hecho` al terminar.
+3. Si una mejora se descarta, márcala como `Descartada` y anota el motivo.
+4. Añade nuevas filas al final de la sección correspondiente con el siguiente ID libre.
+5. Al cerrar una mejora, enlaza el commit/PR en la columna **Notas**.
+
+### Leyenda
+
+| Campo | Valores |
+|---|---|
+| Prioridad | `Alta`, `Media`, `Baja` |
+| Esfuerzo | `S` (< 2 h), `M` (2–8 h), `L` (> 8 h) |
+| Estado | `Pendiente`, `En curso`, `Hecho`, `Descartada`, `Diferida` |
+
+---
+
+## 1. Prioridad alta — seguridad, CI y despliegue
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-001 | Añadir CI en GitHub Actions: tests, `manage.py check --deploy`, linter y build de la imagen en push/PR | Alta | M | Pendiente | No existe `.github/workflows/` |
+| IMP-002 | Añadir `ruff` + `pre-commit` y corregir los avisos iniciales | Alta | S | Pendiente | No hay linter configurado |
+| IMP-003 | Añadir `dependabot.yml` para pip y la imagen base | Alta | S | Pendiente | |
+| IMP-004 | Endurecer `production_settings.py`: fallar si falta `DJANGO_SECRET_KEY`, exigir `DJANGO_ALLOWED_HOSTS` y no caer en valores inseguros | Alta | S | Pendiente | Hoy cae al `SECRET_KEY` hardcodeado y `ALLOWED_HOSTS=['*']` |
+| IMP-005 | Exponer flags de seguridad por entorno: `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`, `SECURE_CONTENT_TYPE_NOSNIFF`, `X_FRAME_OPTIONS`, `SECURE_SSL_REDIRECT` | Alta | S | Pendiente | Verificar con `check --deploy` |
+| IMP-006 | Cambiar a `CompressedManifestStaticFilesStorage` para cache-busting real de CSS/JS | Alta | S | Pendiente | Hoy `CompressedStaticFilesStorage` no hashea nombres |
+| IMP-007 | Healthcheck más completo: comprobar BD y, opcionalmente, estado de PZ | Media | S | Pendiente | Hoy solo abre `/login/` |
+| IMP-008 | Protección contra fuerza bruta en login (`django-axes` o middleware propio) | Alta | M | Pendiente | No hay rate limit |
+
+## 2. Operación y protección de datos
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-010 | Backup automático programado de la BD del manager (usuarios, grupos, perfiles, ajustes) | Alta | M | Pendiente | Los backups actuales son solo de PZ |
+| IMP-011 | Retención configurable de backups (automáticos, subidos y de la app) | Media | M | Pendiente | Evitar crecimiento indefinido |
+| IMP-012 | Snapshot automático `pre-restore` antes de restaurar un backup | Alta | S | Pendiente | `restore_backup()` sobrescribe sin vuelta atrás |
+| IMP-013 | Auditoría de acciones del manager (usuario, acción, fecha, IP) | Media | M | Pendiente | Parar/arrancar, borrar backups, permisos, etc. |
+| IMP-014 | Usar o retirar `django-crontab` (está en `requirements.txt` sin uso) | Baja | S | Pendiente | Decidir estrategia de tareas programadas |
+| IMP-015 | Revisar logging de los 79 `except Exception`: asegurar contexto y no ocultar errores reales | Media | M | Pendiente | Muchos son intencionados |
+| IMP-016 | Rotación/retención configurable de muestras de métricas y logs propios | Baja | S | Pendiente | Revisar `metrics_sampler.retention_seconds()` |
+
+## 3. UX y accesibilidad
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-020 | Estado “cargando” en botones AJAX: deshabilitar + spinner para evitar dobles envíos | Media | S | Pendiente | Start/stop/restart, guardar, acciones de usuarios |
+| IMP-021 | `aria-live` en zonas que cambian (estado del servidor, métricas) y `aria-busy` en acciones | Media | S | Pendiente | Los toasts ya tienen `role` |
+| IMP-022 | Respetar `prefers-reduced-motion` en animaciones y transiciones | Baja | S | Pendiente | |
+| IMP-023 | Revisar foco al abrir/cerrar modales `<dialog>` | Media | S | Pendiente | Devolver foco al botón de origen |
+| IMP-024 | Persistir filtros y preferencias en `localStorage` (logs, rango de métricas, pestaña) | Baja | S | Pendiente | |
+| IMP-025 | Revisar confirmaciones en acciones destructivas (usuarios, grupos, start/stop/restart) | Media | S | Pendiente | Ya hay `data-confirm` en backups y perfiles |
+| IMP-026 | Revisar contraste y estados hover/focus en ambos temas tras los últimos cambios | Baja | S | Pendiente | Verificar con auditoría automática (axe/Lighthouse) |
+
+## 4. Calidad de código y tests
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-030 | Tests E2E con Playwright: header AJAX, toasts y feed incremental de logs | Alta | M | Pendiente | No hay tests de JS |
+| IMP-031 | Medir cobertura con `coverage` y fijar un objetivo | Media | S | Pendiente | 331 tests actuales |
+| IMP-032 | Dividir archivos grandes por dominio: `views.py` (1817), `pz_config.py` (1545), `tests.py` (4635) | Baja | L | Pendiente | Sin prisa; mejora mantenibilidad |
+| IMP-033 | Añadir type hints progresivos y `mypy` opcional | Baja | L | Pendiente | Empezar por módulos puros (`metrics`, `backups`) |
+| IMP-034 | Revisar y documentar los `except Exception` intencionados con `# noqa` y logging | Media | M | Pendiente | Relacionado con IMP-015 |
+
+## 5. Mejoras mayores / funcionalidad
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Pendiente | Reduce peticiones y latencia |
+| IMP-041 | Actualización de PZ con un clic desde “Update available” | Media | L | Pendiente | Hoy solo compara versiones |
+| IMP-042 | Historial de comandos RCON y comandos favoritos | Baja | M | Pendiente | |
+| IMP-043 | API con token para automatización (más allá del endpoint Prometheus) | Baja | L | Pendiente | |
+| IMP-044 | Añadir más idiomas además de es/en | Baja | M | Pendiente | La infraestructura i18n ya existe |
+| IMP-045 | Programar backups automáticos desde la propia UI | Media | M | Pendiente | Relacionado con IMP-010/011 |
+
+## 6. Mapa
+
+Contexto actual: `worldmap.png` mide **10234×8314 px** y pesa **~122 MB**; el
+preview que se genera y cachea es de **2200 px de ancho en WebP**. El mapa
+hace polling cada 5 s y ya envía jugadores, vehículos, `z`, `in_meta`,
+coordenadas, celda y estado online. Todo lo de esta sección reutiliza esos
+datos o la imagen ya cargada, sin consultas nuevas a PZ.
+
+### 6.1. Mejoras de coste cero en servidor (solo cliente)
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-060 | Persistir zoom, posición, toggles y filtros en `localStorage` y en el hash de la URL | Media | S | Pendiente | Incluye enlace para compartir la vista |
+| IMP-061 | Pantalla completa y atajos de teclado (`+`, `-`, flechas, `F`, `Esc`) | Media | S | Pendiente | |
+| IMP-062 | Minimapa de contexto con rectángulo del viewport | Baja | M | Pendiente | Reutiliza la misma imagen ya cargada |
+| IMP-063 | Zoom hacia el punto pulsado (doble clic y rueda) | Baja | S | Pendiente | La rueda ya hace zoom; falta doble clic |
+| IMP-064 | Culling de marcadores fuera del viewport | Media | S | Pendiente | Hoy se pintan hasta 800 vehículos siempre |
+| IMP-065 | Clustering de vehículos por celda a poco zoom | Media | M | Pendiente | Se expande al acercarse |
+| IMP-066 | Distinguir vehículos con `in_meta` | Baja | S | Pendiente | El backend ya envía el dato; el JS lo ignora |
+| IMP-067 | Usar `z` para colorear o marcar la planta del jugador | Baja | S | Pendiente | El dato ya está en el payload |
+| IMP-068 | Mostrar etiquetas permanentemente a partir de cierto zoom | Baja | S | Pendiente | |
+| IMP-069 | Rastro de movimiento con las últimas N posiciones en memoria | Media | M | Pendiente | Sin historial en servidor |
+| IMP-070 | Modo “seguir jugador” | Media | S | Pendiente | Centra y mantiene el foco entre polls |
+| IMP-071 | Popup de marcador con datos ya presentes, enlace al perfil y copiar SteamID | Media | S | Pendiente | |
+| IMP-072 | Buscador por nombre de jugador o SteamID | Media | S | Pendiente | |
+| IMP-073 | Filtros rápidos (solo online, ocultar muertos, solo `in_meta`), contadores dinámicos y leyenda interactiva | Media | S | Pendiente | |
+| IMP-074 | Herramienta de medición de distancia entre dos puntos | Baja | M | Pendiente | Mostrar unidades de mundo y celdas |
+| IMP-075 | Coordenadas y celda bajo el cursor | Baja | S | Pendiente | |
+| IMP-076 | Exportar la tabla de jugadores a CSV desde el navegador | Baja | S | Pendiente | Genera un `Blob` local |
+| IMP-077 | Captura PNG del mapa con marcadores | Baja | L | Pendiente | Dibujar imagen + marcadores en `<canvas>` |
+| IMP-078 | Accesibilidad: marcadores focusables con `aria-label`, navegación por teclado, `aria-live` y `prefers-reduced-motion` | Media | M | Pendiente | |
+
+### 6.2. Cache de imagen y pirámide de resoluciones
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-080 | Generar varias resoluciones del preview (p. ej. 800, 1600, 2200, 4096 px) cacheadas por `mtime` + ancho | Alta | M | Pendiente | Reduce la carga inicial; al hacer zoom se pide la variante mayor |
+| IMP-081 | Selección automática de resolución con `srcset`/`sizes` o intercambio JS al cruzar umbrales de zoom | Alta | S | Pendiente | Precargar la siguiente variante para evitar parpadeo |
+| IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Media | L | Pendiente | Solo se descargan las celdas visibles; mapa nítido a zoom alto. Detalle en 6.3 |
+| IMP-083 | Generación de tiles persistente al arrancar, con concurrencia limitada y reutilización por versión del mapa | Media | L | Pendiente | Solo regenera si cambia el mapa. Detalle en 6.3 |
+| IMP-084 | Usar WebP como formato único para previews y tiles | Alta | S | Hecho (preview) | Previews ya en WebP; los tiles usarán el mismo formato cuando se implementen |
+| IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Pendiente | Evita crecer sin control en disco |
+| IMP-086 | Cachear `snapshot()` 2–3 s en servidor y responder con `ETag`/`If-None-Match` | Media | S | Pendiente | Reduce aperturas de SQLite con varios clientes |
+
+### 6.3. Diseño propuesto: tiles persistentes generados al arrancar
+
+Idea acordada: al arrancar, comprobar si el mapa cambió. Si no hay tiles o la
+versión no coincide, generarlos **una sola vez** en una carpeta persistente
+(por ejemplo `/app/media/map-tiles`). Si el mapa no cambió, no se hace nada.
+El pico de CPU solo ocurre tras una actualización del mapa.
+
+Flujo propuesto:
+
+1. Calcular una **clave de versión** con `ruta + mtime_ns + tamaño` de
+   `worldmap.png` y `worldmap.xml`. **Sin hash**: cualquier modificación real
+   del archivo cambia `mtime` y/o tamaño, y calcular un hash de 122 MB en cada
+   arranque es costoso e innecesario.
+2. Buscar `map-tiles/<version>/manifest.json`. Si existe y está completo, usar
+   esa versión y terminar.
+3. Si no existe, generar en `map-tiles/.tmp-<version>/`, escribir el
+   `manifest.json` al final y renombrar el directorio de forma atómica.
+4. Actualizar un puntero `map-tiles/current.json` (o symlink `current`) y
+   borrar versiones antiguas.
+5. Mientras se genera, la UI sigue usando el preview actual y muestra un aviso
+   de “generando mapa…”. Al terminar, el cliente cambia a tiles sin recargar.
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-087 | Detección de cambio de mapa y clave de versión (`mtime_ns` + tamaño, sin hash) | Alta | S | Pendiente | Incluir también `worldmap.xml` y el nombre/ruta del mapa |
+| IMP-088 | Directorio persistente configurable (`MAP_TILES_DIR`, por defecto `/app/data/media/map-tiles`) y estructura `version/z/x/y.webp` | Alta | S | Pendiente | Unificado con la persistencia de `/app/data/media` |
+| IMP-089 | Generación atómica: directorio temporal, `manifest.json`, puntero de versión y limpieza de versiones antiguas | Alta | M | Pendiente | Evita servir una pirámide a medias tras un corte |
+| IMP-090 | Generar en segundo plano al arrancar sin bloquear `AppConfig.ready()`, el autostart de PZ ni el healthcheck | Alta | M | Pendiente | Saltar en `test`, `migrate`, `collectstatic`; flag `MAP_TILES_ENABLED` |
+| IMP-091 | No competir con PZ: un solo worker, `nice`/`ionice` y espera a que PZ no esté arrancando/cargando | Alta | S | Pendiente | El pico de CPU solo debe ocurrir tras cambiar el mapa |
+| IMP-092 | Exponer estado de generación (`pending`/`generating`/`ready`/`error`) y usar el preview como fallback | Media | S | Pendiente | Evita que el mapa quede en blanco mientras se generan tiles |
+| IMP-093 | Servir tiles con permisos y `Cache-Control: immutable`, con versión en la URL | Alta | S | Pendiente | Vista propia con `FileResponse` o Nginx para máximo rendimiento |
+| IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Pendiente | El PNG original son 10234×8314 y ~340 MB en RGBA; evitar decodificarlo por tile |
+| IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Pendiente | Leaflet simplifica pan/zoom/precarga a cambio de una dependencia JS |
+| IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Pendiente | Útil para evitar el pico en el primer arranque |
+| IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Pendiente | Formato único WebP; valores por defecto conservadores |
+| IMP-098 | Soportar varios mapas/perfiles y limpiar los que ya no se usan | Baja | M | Pendiente | Hoy `map_name()` usa el primer mapa de `Map=` |
+
+**Decisión recomendada:**
+
+0. **Fase 0:** `IMP-099` a `IMP-104` (unificar todo en `/app/data`). Es un
+   cambio pequeño y evita tener que migrar rutas después de generar tiles.
+1. **Fase 1:** `IMP-080` + `IMP-081` + `IMP-084` + `IMP-085` (varias
+   resoluciones WebP con cache inmutable). Poco código y mejora inmediata de
+   carga.
+2. **Fase 2:** `IMP-087` a `IMP-093` (generación persistente al arrancar con
+   detección por `mtime` + tamaño, generación atómica y fallback). Es
+   exactamente el enfoque de “solo rehacer si cambia el mapa”.
+3. **Fase 3:** `IMP-094` a `IMP-098` (pirámide completa en WebP, cliente de
+   tiles y soporte de varios mapas) si se quiere zoom profundo nítido.
+
+Puntos de atención para la fase 2:
+
+- El arranque actual ya lanza PZ desde `AppConfig.ready()`. La generación debe
+  ir **después y en un hilo aparte**, nunca de forma síncrona antes.
+- El `worldmap.png` es enorme: con Pillow, procesar por niveles y liberar cada
+  nivel; con `libvips` el consumo de memoria baja mucho. Limitar el nivel
+  máximo evita decenas de MB de tiles y picos largos de CPU.
+- Los tiles se servirán desde `/app/data/media/map-tiles`; para cientos de
+  peticiones conviene una vista dedicada con cabeceras de cache o servirlos
+  con Nginx/Traefik, en lugar de la ruta genérica de media.
+- Si se interrumpe la generación (reinicio del contenedor), el directorio
+  temporal debe descartarse y regenerarse; el `manifest.json` final es la
+  señal de “versión completa”.
+
+### 6.4. Unificación de la persistencia en `/app/data`
+
+Implementado el 2026-12-05: se dejó de montar `/app/media` y se usa **un único
+volumen persistente** (`./app-data:/app/data`) para todo lo que debe
+sobrevivir a reconstrucciones:
+
+```text
+/app/data/
+├── db.sqlite3          # Base de datos del manager (si se usa SQLite)
+└── media/              # Única carpeta expuesta en /media/
+    ├── avatars/        # Avatares de usuario (antes /app/media/avatars)
+    ├── map-previews/   # Preview WebP generado del mapa
+    └── map-tiles/      # Pirámide de tiles del mapa
+```
+
+Cambios aplicados:
+
+| ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
+|---|---|---|---|---|---|
+| IMP-099 | Cambiar `MEDIA_ROOT` a `BASE_DIR / 'data' / 'media'` y mantener `upload_to='avatars/'` | Alta | S | Hecho | Los avatares quedan en `/app/data/media/avatars` sin cambiar el modelo |
+| IMP-100 | Añadir `MAP_TILES_DIR` con valor por defecto `MEDIA_ROOT / 'map-tiles'` (`/app/data/media/map-tiles`) | Alta | S | Hecho | Configurable por entorno (`MAP_TILES_DIR`) |
+| IMP-101 | Quitar el volumen `./app-media:/app/media` de `docker-compose.yaml` y actualizar README/.env.example | Alta | S | Hecho | Un solo montaje persistente |
+| IMP-102 | Migración de avatares existentes de `app-media/avatars` a `app-data/media/avatars` y aviso en README | Alta | S | Hecho | Documentado en README; en esta instalación `app-media` estaba vacío |
+| IMP-103 | Asegurar creación de directorios y permisos al arrancar (`media/avatars`, `media/map-tiles`) | Media | S | Pendiente | Los avatares se crean al guardar; `map-tiles` se creará con el generador |
+| IMP-104 | Actualizar `.gitignore` (`/app-media/`, `/app-data/`) y documentar la estructura persistente | Baja | S | Hecho | `.gitignore` ya cubría ambas carpetas |
+| IMP-105 | Exponer solo `/app/data/media` por HTTP, nunca `/app/data` | Alta | S | Hecho | `db.sqlite3` queda fuera de `MEDIA_ROOT` |
+| IMP-106 | Mover la caché de previews de `/app/run` a `/app/data/media/map-previews` | Media | S | Hecho | Persiste entre reconstrucciones y queda bajo media |
+
+Ventajas:
+
+- Un solo volumen que backupear y mover.
+- El backup de la app puede incluir BD y media de forma coherente.
+- `MEDIA_ROOT` es una subcarpeta dedicada (`/app/data/media`), así que se
+  puede servir entera sin exponer la base de datos.
+- Previews, avatares y tiles quedan juntos bajo `media/`.
+
+Puntos de atención:
+
+- `MEDIA_ROOT=/app/data/media` hace que `MEDIA_URL='media/'` siga funcionando:
+  avatares en `/media/avatars/...` y tiles en `/media/map-tiles/...`.
+  Las URLs públicas no cambian.
+- **Importante:** `db.sqlite3` queda *fuera* de `MEDIA_ROOT` (`/app/data`), por
+  lo que `/media/db.sqlite3` no existe. No se publica todo `/app/data`, solo
+  `/app/data/media`.
+- Si alguien ya tiene avatares en `./app-media`, hay que copiarlos a
+  `./app-data/media/avatars` antes de retirar el volumen o los perderá.
+- Los previews y tiles son regenerables; no es crítico incluirlos en backups,
+  pero al estar en `/app/data/media` se incluirán si se hace un backup completo.
+- Los tiles servidos bajo `/media/map-tiles/` son accesibles sin pasar por el
+  permiso `view_live_map`. Si eso importa, habrá que servirlos con una vista
+  dedicada en lugar de la ruta genérica de media.
+
+## 7. Diferido / decisiones tomadas
+
+| ID | Tema | Prioridad | Estado | Notas |
+|---|---|---|---|---|
+| IMP-050 | Memoria sin límite de contenedor: no mostrar porcentaje engañoso | Baja | Diferida | Decidido dejar el comportamiento actual por ahora. Opciones: buscar límite en cgroups padres o mostrar “sin límite” sin porcentaje |
+| IMP-051 | Múltiples workers de Gunicorn | — | Descartada | El diseño usa un solo proceso porque gestiona un único PZ, pidfile y samplers |
+
+---
+
+## Historial de cambios
+
+| Fecha | Cambio |
+|---|---|
+| 2026-12-05 | Creación del documento con la revisión inicial. |
+| 2026-12-05 | Añadida la sección 6 (mapa): mejoras de coste cero y cache multirresolución/tiles. |
+| 2026-12-05 | Añadida la sección 6.3: diseño de tiles persistentes generados al arrancar solo si cambia el mapa. |
+| 2026-12-05 | Añadida la sección 6.4: unificar persistencia en `/app/data` (`avatars`, `map-tiles`) y usar WebP. Detección por `mtime`+tamaño, sin hash. |
+| 2026-12-05 | Implementada la unificación en `/app/data`: media en `/app/data/media` (avatares, previews y tiles), solo esa carpeta expuesta, y preview del mapa en WebP. |

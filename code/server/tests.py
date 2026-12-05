@@ -12,6 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ImproperlyConfigured
@@ -4259,7 +4260,7 @@ class PzMapTests(TestCase):
         with mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
             response = self.client.get(reverse('server:pz-map'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'src="/pz-map/image/?v=0"')
+        self.assertContains(response, 'src="/pz-map/image/?v=0-webp"')
 
     def test_map_requires_live_map_permission(self):
         user = get_user_model().objects.create_user(username='map2', password='x')
@@ -4268,6 +4269,46 @@ class PzMapTests(TestCase):
         self.assertEqual(self.client.get(reverse('server:pz-map')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-data')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-image')).status_code, 403)
+
+
+class MediaServingTests(TestCase):
+    """MEDIA_ROOT is data/media; the SQLite DB sits outside the public root."""
+
+    def test_database_is_not_public_under_media(self):
+        media = Path(settings.MEDIA_ROOT)
+        media.mkdir(parents=True, exist_ok=True)
+        db = media.parent / 'db.sqlite3'
+        created = not db.exists()
+        if created:
+            db.write_bytes(b'not-a-real-db')
+        try:
+            self.assertEqual(self.client.get('/media/db.sqlite3').status_code, 404)
+            self.assertIn(
+                self.client.get('/media/avatars/../db.sqlite3').status_code,
+                (400, 404),
+            )
+        finally:
+            if created:
+                db.unlink(missing_ok=True)
+
+    def test_avatar_and_map_tiles_are_served(self):
+        media = Path(settings.MEDIA_ROOT)
+        avatar = media / 'avatars' / 'test-avatar.txt'
+        tile = media / 'map-tiles' / '0' / '0' / '0.webp'
+        avatar.parent.mkdir(parents=True, exist_ok=True)
+        tile.parent.mkdir(parents=True, exist_ok=True)
+        avatar.write_text('avatar', encoding='utf-8')
+        tile.write_bytes(b'webp')
+        try:
+            self.assertEqual(
+                self.client.get('/media/avatars/test-avatar.txt').status_code, 200
+            )
+            self.assertEqual(
+                self.client.get('/media/map-tiles/0/0/0.webp').status_code, 200
+            )
+        finally:
+            avatar.unlink(missing_ok=True)
+            tile.unlink(missing_ok=True)
 
 
 class PzPlayerProfileTests(TestCase):

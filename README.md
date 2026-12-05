@@ -232,8 +232,7 @@ While PZ is starting, user management stays locked and retries automatically. It
 |---|---|---|
 | `./data` | `/home/steam/Zomboid` | World, INIs, PZ database, logs and PZ backups |
 | `./workshop-mods` | `/home/steam/pz-dedicated/steamapps/workshop` | Steam Workshop mods |
-| `./app-data` | `/app/data` | Manager SQLite database |
-| `./app-media` | `/app/media` | Avatars and uploaded files |
+| `./app-data` | `/app/data` | Manager SQLite database and public media (`media/`: avatars, map tiles) |
 
 Do not delete these folders if you want to keep the world, users or backups.
 
@@ -244,8 +243,23 @@ Do not delete these folders if you want to keep the world, users or backups.
 ./data/Server/servertest.ini           Server configuration
 ./data/db/servertest.db                PZ users, roles and bans
 ./app-data/db.sqlite3                  Manager database
-./app-media/avatars/                   User avatars
+./app-data/media/avatars/              User avatars
+./app-data/media/map-tiles/            Generated map tile cache
 ```
+
+Only `./app-data/media` is exposed over HTTP (`/media/...`); the SQLite
+database stays outside that directory.
+
+If you are upgrading from an older version that used `./app-media`, move the
+avatars once before starting the new container:
+
+```bash
+mkdir -p app-data/media/avatars
+cp -a app-media/avatars/. app-data/media/avatars/ 2>/dev/null || true
+```
+
+The `./app-media` folder can then be removed. Map tiles and previews are
+regenerated automatically and do not need to be migrated.
 
 ---
 
@@ -476,8 +490,9 @@ During development, data is stored in:
 
 ```text
 code/data/db.sqlite3
+code/data/media/avatars/
+code/data/media/map-tiles/
 code/run/
-code/media/
 ```
 
 `Dockerfile.dev` is still available for building a development image.
@@ -531,7 +546,7 @@ python manage.py compilemessages
         └── templates/ static/  Web interface
 ```
 
-`data/`, `workshop-mods/`, `app-data/` and `app-media/` are created at runtime and excluded from Git.
+`data/`, `workshop-mods/` and `app-data/` are created at runtime and excluded from Git. `app-media/` only exists in installations upgraded from older versions.
 
 ---
 

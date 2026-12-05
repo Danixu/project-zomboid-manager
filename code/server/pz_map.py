@@ -8,7 +8,7 @@ world:
 
 Those coordinates are expressed in world units (Build 42 cells are 256x256).
 The base map ships ``worldmap.png`` (very large), so this module generates a
-browser-friendly JPEG preview once and caches it by file mtime.
+browser-friendly WebP preview once and caches it by file mtime.
 
 Everything is read-only and best-effort: a missing DB, missing map or a locked
 file must never break the page.
@@ -21,6 +21,7 @@ import re
 import sqlite3
 from pathlib import Path
 
+from django.conf import settings
 from PIL import Image
 
 from . import pz_config, pz_server, pz_stats, pz_users
@@ -247,9 +248,9 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
         mtime = int(source.stat().st_mtime)
     except OSError:
         return None
-    cache_dir = pz_server._run_dir() / 'map-previews'
+    cache_dir = Path(settings.MEDIA_ROOT) / 'map-previews'
     key = hashlib.sha1(str(source).encode('utf-8')).hexdigest()[:10]
-    destination = cache_dir / f'{key}-{mtime}-{max_width}.jpg'
+    destination = cache_dir / f'{key}-{mtime}-{max_width}.webp'
     if destination.is_file():
         return destination
 
@@ -264,7 +265,10 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
                 image = background
             else:
                 image = image.convert('RGB')
-            image.save(destination, 'JPEG', quality=84, optimize=True)
+            image.save(
+                destination, 'WEBP',
+                quality=82, method=6,  # method 6 = best compression (slower)
+            )
     except Exception:  # noqa: BLE001 - preview generation is optional
         return None
     return destination

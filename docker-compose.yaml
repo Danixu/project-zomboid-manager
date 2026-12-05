@@ -15,11 +15,10 @@ services:
       - ./data:/home/steam/Zomboid
       # Workshop mods folder
       - ./workshop-mods:/home/steam/pz-dedicated/steamapps/workshop
-      # Django application data: the SQLite database (default engine) lives
-      # here as /app/data/db.sqlite3. Keep it to survive rebuilds/recreates.
+      # Django application data: SQLite database, avatars and the generated
+      # map-tile cache all live here. A single volume simplifies backups and
+      # keeps every persistent app file together (db.sqlite3, avatars/, map-tiles/).
       - ./app-data:/app/data
-      # Django uploaded media: profile avatars and future user uploads.
-      - ./app-media:/app/media
     ports:
       # ... and publish it on all host interfaces so it is reachable from
       # outside, not only from localhost. host:8000 -> container:8000.

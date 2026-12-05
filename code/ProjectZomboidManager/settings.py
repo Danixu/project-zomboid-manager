@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 from .database import build_databases
@@ -141,9 +142,19 @@ STATIC_URL = 'static/'
 # Where `collectstatic` gathers static files for production serving.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Uploaded media (e.g. avatars)
+# Public media lives inside the persistent data directory, but only this
+# subdirectory is exposed over HTTP. Avatars end up in
+# <BASE_DIR>/data/media/avatars because UserProfile.avatar uses
+# upload_to='avatars/'. Keeping media separate from the SQLite database avoids
+# ever publishing db.sqlite3.
 MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = BASE_DIR / 'data' / 'media'
+
+# Generated map previews and tiles live under media so they persist across
+# rebuilds and can be served like any other static media file.
+MAP_TILES_DIR = Path(
+    os.environ.get('MAP_TILES_DIR') or (MEDIA_ROOT / 'map-tiles')
+)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

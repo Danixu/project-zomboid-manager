@@ -1310,9 +1310,9 @@ def pz_map(request):
     name = pz_map_module.map_name()
     source = pz_map_module.map_image_path(name)
     try:
-        image_mtime = int(source.stat().st_mtime) if source else 0
+        image_mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
-        image_mtime = 0
+        image_mtime = '0-webp'
     return render(request, 'server/pz_map.html', {
         'map_name': name,
         'image_available': source is not None,
@@ -1330,9 +1330,9 @@ def pz_map_data(request):
     data = pz_map_module.snapshot()
     source = pz_map_module.map_image_path(data['map_name'])
     try:
-        mtime = int(source.stat().st_mtime) if source else 0
+        mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
-        mtime = 0
+        mtime = '0-webp'
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
     return JsonResponse(data)
@@ -1351,7 +1351,7 @@ def pz_map_image(request):
         handle = open(path, 'rb')
     except OSError:
         raise Http404(_('Map preview not available.'))
-    response = FileResponse(handle, content_type='image/jpeg')
+    response = FileResponse(handle, content_type='image/webp')
     response['Cache-Control'] = 'public, max-age=3600'
     return response
 
