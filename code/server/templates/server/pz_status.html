@@ -14,6 +14,8 @@
     data-options-url="{% url 'server:pz-status-options' %}"
     data-compare-url="{% url 'server:pz-status-compare' %}"
     data-update-url="{% url 'server:pz-status-update' %}"
+    data-install-update-url="{% url 'server:pz-status-install-update' %}"
+    data-update-progress-url="{% url 'server:pz-status-update-progress' %}"
     data-check-mods-url="{% url 'server:pz-status-check-mods' %}"
     data-i18n-offline="{% trans 'Server stopped.' %}"
     data-i18n-starting="{% trans 'Server starting…' %}"
@@ -42,6 +44,12 @@
     data-i18n-update-available="{% trans 'Update available: {installed} → {published}' %}"
     data-i18n-update-current="{% trans 'Up to date ({build})' %}"
     data-i18n-update-error="{% trans 'Could not check for updates' %}"
+    data-i18n-update-confirm="{% trans 'Update the PZ server now? It must be stopped. This can take several minutes.' %}"
+    data-i18n-update-started="{% trans 'Update started. This can take several minutes.' %}"
+    data-i18n-update-progress="{% trans 'Updating…' %}"
+    data-i18n-update-done="{% trans 'Update finished. Restart Project Zomboid to use the new build.' %}"
+    data-i18n-update-failed="{% trans 'Update failed' %}"
+    data-i18n-update-server-running="{% trans 'Stop the Project Zomboid server before updating.' %}"
     data-i18n-15min="{% trans '15 min' %}"
     data-i18n-1hour="{% trans '1 hour' %}"
     data-i18n-6hours="{% trans '6 hours' %}"
@@ -147,6 +155,7 @@
           <button type="button" class="btn btn-ghost btn-sm" id="pz-show-options">{% trans "Active options" %}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="pz-compare-options">{% trans "Compare with INI" %}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="pz-check-update">{% trans "Check server update" %}</button>
+          <button type="button" class="btn btn-primary btn-sm" id="pz-apply-update" hidden>{% trans "Update server" %}</button>
         </div>
       </div>
       <div class="pz-runtime-grid">

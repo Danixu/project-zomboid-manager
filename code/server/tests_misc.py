@@ -98,6 +98,30 @@ class PzUpdateCheckTests(TestCase):
         self.assertEqual(pz_updates._parse_branch_build(output, 'public'), '111')
         self.assertEqual(pz_updates._parse_branch_build(output, 'pre-release'), '222')
 
+    def test_update_runner_uses_steamcmd_and_updates_state(self):
+        from . import pz_updates
+        completed = mock.Mock(returncode=0, stdout='Success! App installed', stderr='')
+        with mock.patch('server.pz_updates._steamcmd', return_value=Path('/bin/true')), \
+             mock.patch('server.pz_updates.subprocess.run', return_value=completed) as run:
+            pz_updates._run_update('public')
+
+        command = run.call_args.args[0]
+        self.assertIn('+app_update', command)
+        self.assertIn('380870', command)
+        self.assertIn('validate', command)
+        state = pz_updates.update_status()
+        self.assertFalse(state['running'])
+        self.assertTrue(state['ok'])
+
+    def test_install_update_requires_stopped_server(self):
+        user = get_user_model().objects.create_user(username='upd-install', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
+        self.client.force_login(user)
+        with mock.patch('server.view_metrics.pz_server.is_running', return_value=True):
+            response = self.client.post(reverse('server:pz-status-install-update'))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error'], 'server-running')
+
     def test_header_status_includes_update(self):
         user = get_user_model().objects.create_user(username='upd2', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_server_status'))

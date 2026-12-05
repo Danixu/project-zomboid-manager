@@ -2087,6 +2087,24 @@ msgstr "¿Detener el servidor? El mundo se guardará antes."
 msgid "Restart the server? Players will be disconnected."
 msgstr "¿Reiniciar el servidor? Los jugadores se desconectarán."
 
+msgid "Update the PZ server now? It must be stopped. This can take several minutes."
+msgstr "¿Actualizar ahora el servidor de PZ? Debe estar detenido. Puede tardar varios minutos."
+
+msgid "Update started. This can take several minutes."
+msgstr "Actualización iniciada. Puede tardar varios minutos."
+
+msgid "Update finished. Restart Project Zomboid to use the new build."
+msgstr "Actualización terminada. Reinicia Project Zomboid para usar la nueva versión."
+
+msgid "Update failed"
+msgstr "La actualización ha fallado"
+
+msgid "Stop the Project Zomboid server before updating."
+msgstr "Detén el servidor de Project Zomboid antes de actualizar."
+
+msgid "Update server"
+msgstr "Actualizar servidor"
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

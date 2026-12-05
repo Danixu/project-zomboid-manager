@@ -31,6 +31,7 @@ ACTION_LABELS = {
     'server.start': _('Server start'),
     'server.stop': _('Server stop'),
     'server.restart': _('Server restart'),
+    'server.update': _('Server update'),
     'backup.create': _('Backup create'),
     'backup.upload': _('Backup upload'),
     'backup.delete': _('Backup delete'),

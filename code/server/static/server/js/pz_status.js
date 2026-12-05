@@ -57,7 +57,17 @@
     compareNoDifferences: ds.i18nCompareNoDifferences || 'No differences found.',
     compareEmptyIni: ds.i18nCompareEmptyIni || 'The saved server INI is empty or does not exist.',
     compareLoading: ds.i18nCompareLoading || 'Loading…',
-    compareError: ds.i18nCompareError || 'Could not compare the configuration.'
+    compareError: ds.i18nCompareError || 'Could not compare the configuration.',
+    updateChecking: ds.i18nUpdateChecking || 'Checking for updates…',
+    updateAvailable: ds.i18nUpdateAvailable || 'Update available: {installed} → {published}',
+    updateCurrent: ds.i18nUpdateCurrent || 'Up to date ({build})',
+    updateError: ds.i18nUpdateError || 'Could not check for updates',
+    updateConfirm: ds.i18nUpdateConfirm || 'Update the PZ server now? It must be stopped. This can take several minutes.',
+    updateStarted: ds.i18nUpdateStarted || 'Update started. This can take several minutes.',
+    updateProgress: ds.i18nUpdateProgress || 'Updating…',
+    updateDone: ds.i18nUpdateDone || 'Update finished. Restart Project Zomboid to use the new build.',
+    updateFailed: ds.i18nUpdateFailed || 'Update failed',
+    updateServerRunning: ds.i18nUpdateServerRunning || 'Stop the Project Zomboid server before updating.'
     };
   }
 
@@ -346,12 +356,14 @@
   function checkUpdate() {
     var root = el('pz-status');
     var button = el('pz-check-update');
+    var applyBtn = el('pz-apply-update');
     var output = el('pz-update');
     if (!root || !output) return;
     output.classList.remove('is-warn');
     output.textContent = T.updateChecking;
     if (button) button.disabled = true;
     fetchJSON(root.dataset.updateUrl).then(function (payload) {
+      if (applyBtn) applyBtn.hidden = true;
       if (payload.checking) {
         output.textContent = T.updateChecking;
         window.setTimeout(checkUpdate, 3000);
@@ -366,6 +378,7 @@
           .replace('{installed}', payload.installed || '—')
           .replace('{published}', payload.published || '—');
         output.classList.add('is-warn');
+        if (applyBtn) applyBtn.hidden = false;
       } else {
         output.textContent = T.updateCurrent
           .replace('{build}', payload.published || payload.installed || '—');
@@ -374,6 +387,77 @@
       output.textContent = T.updateError;
     }).finally(function () {
       if (button) button.disabled = false;
+    });
+  }
+
+  function pollUpdateProgress() {
+    var root = el('pz-status');
+    var output = el('pz-update');
+    if (!root) return;
+    fetchJSON(root.dataset.updateProgressUrl).then(function (payload) {
+      var update = (payload && payload.update) || {};
+      if (update.running) {
+        if (output) output.textContent = T.updateProgress;
+        window.setTimeout(pollUpdateProgress, 5000);
+        return;
+      }
+      if (update.ok) {
+        if (output) output.textContent = T.updateDone;
+        if (window.pzToast) window.pzToast(T.updateDone, 'success');
+        checkUpdate();
+      } else {
+        var applyBtn = el('pz-apply-update');
+        if (applyBtn) applyBtn.hidden = false;
+        if (output) {
+          output.textContent = T.updateFailed +
+            (update.error ? ' (' + update.error + ')' : '');
+        }
+        if (window.pzToast) window.pzToast(T.updateFailed, 'error');
+      }
+    }).catch(function () {
+      window.setTimeout(pollUpdateProgress, 5000);
+    });
+  }
+
+  function applyUpdate() {
+    var root = el('pz-status');
+    var button = el('pz-apply-update');
+    var output = el('pz-update');
+    if (!root || !button) return;
+    if (!window.confirm(T.updateConfirm)) return;
+    var form = el('pz-csrf');
+    var token = form ? form.querySelector('input[name="csrfmiddlewaretoken"]') : null;
+    var csrf = token ? token.value : '';
+    if (window.pzLoading) window.pzLoading.set(button, true);
+    else button.disabled = true;
+    if (output) output.textContent = T.updateStarted;
+    fetch(root.dataset.installUpdateUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'X-CSRFToken': csrf,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: new URLSearchParams({ csrfmiddlewaretoken: csrf })
+    }).then(function (res) {
+      return res.json().then(function (payload) { return { payload: payload, status: res.status }; });
+    }).then(function (result) {
+      var payload = result.payload || {};
+      if (!payload.ok) {
+        if (output) {
+          output.textContent = payload.error === 'server-running'
+            ? T.updateServerRunning : T.updateFailed;
+        }
+        return;
+      }
+      button.hidden = true;
+      if (output) output.textContent = T.updateProgress;
+      pollUpdateProgress();
+    }).catch(function () {
+      if (output) output.textContent = T.updateFailed;
+    }).finally(function () {
+      if (window.pzLoading) window.pzLoading.set(button, false);
+      else button.disabled = false;
     });
   }
 
@@ -445,6 +529,8 @@
     if (compareBtn) compareBtn.addEventListener('click', openCompare);
     var updateBtn = el('pz-check-update');
     if (updateBtn) updateBtn.addEventListener('click', checkUpdate);
+    var applyUpdateBtn = el('pz-apply-update');
+    if (applyUpdateBtn) applyUpdateBtn.addEventListener('click', applyUpdate);
     var checkBtn = el('pz-check-mods');
     if (checkBtn) checkBtn.addEventListener('click', checkMods);
     var search = el('pz-options-search');

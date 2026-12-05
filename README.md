@@ -36,6 +36,7 @@ A web manager for a **Project Zomboid dedicated server**. Start and stop the ser
 - Start, stop and restart PZ from the header.
 - Live status: starting, running, stopping or stopped.
 - Version detection and uptime.
+- Steam update check and one-click server update (PZ must be stopped).
 - Restart retries and cancellation of a start in progress.
 - Graceful shutdown: sends `quit` to PZ and waits for the world to save.
 

@@ -84,6 +84,8 @@ urlpatterns = [
     path('pz-status/options/', views.pz_status_options, name='pz-status-options'),
     path('pz-status/compare/', views.pz_status_compare, name='pz-status-compare'),
     path('pz-status/update/', views.pz_status_update, name='pz-status-update'),
+    path('pz-status/install-update/', views.pz_status_install_update, name='pz-status-install-update'),
+    path('pz-status/update-progress/', views.pz_status_update_progress, name='pz-status-update-progress'),
     path('pz-status/check-mods/', views.pz_status_check_mods, name='pz-status-check-mods'),
     # Live player/vehicle map.
     path('pz-map/', views.pz_map, name='pz-map'),

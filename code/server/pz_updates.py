@@ -25,11 +25,21 @@ APP_ID = '380870'
 BUILD_CACHE_TTL = 6 * 60 * 60.0
 ERROR_CACHE_TTL = 10 * 60.0
 STEAMCMD_TIMEOUT = 60.0
+UPDATE_TIMEOUT = 30 * 60.0
 
 _CACHE: dict[str, tuple[float, str | None, str]] = {}
 _LOCK = threading.Lock()
 _STATE_LOCK = threading.Lock()
+_UPDATE_LOCK = threading.Lock()
 _CHECKING = False
+_UPDATE_STATE: dict = {
+    'running': False,
+    'ok': False,
+    'error': '',
+    'output': '',
+    'started_at': None,
+    'finished_at': None,
+}
 
 _BUILD_RE = re.compile(r'"buildid"\s+"(\d+)"')
 _BRANCH_BLOCK_RE = re.compile(r'"branches"\s*\{(.*?)\n\s*"privatebranches"', re.S)
@@ -185,6 +195,89 @@ def start_check_async(servername: str | None = None) -> None:
             return
         _CHECKING = True
     threading.Thread(target=_warm, args=(branch,), daemon=True).start()
+
+
+def update_status() -> dict:
+    """Current background update state (safe snapshot)."""
+    with _UPDATE_LOCK:
+        return dict(_UPDATE_STATE)
+
+
+def _run_update(branch: str) -> None:
+    global _UPDATE_STATE
+    steamcmd = _steamcmd()
+    with _UPDATE_LOCK:
+        _UPDATE_STATE['started_at'] = time.time()
+        _UPDATE_STATE['finished_at'] = None
+        _UPDATE_STATE['output'] = ''
+        _UPDATE_STATE['error'] = ''
+        _UPDATE_STATE['ok'] = False
+    if steamcmd is None:
+        with _UPDATE_LOCK:
+            _UPDATE_STATE.update({
+                'running': False,
+                'error': 'steamcmd-missing',
+                'finished_at': time.time(),
+            })
+        return
+
+    command = [str(steamcmd), '+login', 'anonymous', '+app_update', APP_ID]
+    if branch and branch != 'public':
+        command.extend(['-beta', branch])
+    command.extend(['validate', '+quit'])
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=UPDATE_TIMEOUT,
+            check=False,
+        )
+        output = ((result.stdout or '') + '\n' + (result.stderr or ''))[-4000:]
+        error = '' if result.returncode == 0 else 'steamcmd-error'
+        ok = result.returncode == 0
+    except subprocess.TimeoutExpired:
+        output = ''
+        error = 'timeout'
+        ok = False
+    except OSError:
+        output = ''
+        error = 'steamcmd-error'
+        ok = False
+
+    if ok:
+        with _LOCK:
+            _CACHE.clear()
+    with _UPDATE_LOCK:
+        _UPDATE_STATE.update({
+            'running': False,
+            'ok': ok,
+            'error': error,
+            'output': output,
+            'finished_at': time.time(),
+        })
+
+
+def start_update_async(servername: str | None = None) -> dict:
+    """Start the SteamCMD app update in the background."""
+    global _UPDATE_STATE
+    with _UPDATE_LOCK:
+        if _UPDATE_STATE['running']:
+            return dict(_UPDATE_STATE)
+        _UPDATE_STATE = {
+            'running': True,
+            'ok': False,
+            'error': '',
+            'output': '',
+            'started_at': time.time(),
+            'finished_at': None,
+        }
+        state = dict(_UPDATE_STATE)
+    branch = _branch(servername)
+    threading.Thread(
+        target=_run_update, args=(branch,), name='pz-update', daemon=True
+    ).start()
+    return state
 
 
 def check(servername: str | None = None) -> dict:

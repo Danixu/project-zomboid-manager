@@ -365,6 +365,37 @@ def pz_status_update(request):
 
 @login_required
 @permission_required('server.change_server_config', raise_exception=True)
+@require_POST
+def pz_status_install_update(request):
+    """Start a one-click SteamCMD update of the PZ dedicated server."""
+    from . import pz_updates
+
+    if (
+        pz_server.is_running()
+        or pz_server.is_starting()
+        or pz_server.is_stopping()
+    ):
+        return JsonResponse(
+            {'ok': False, 'error': 'server-running'},
+            status=409,
+        )
+    state = pz_updates.start_update_async()
+    if state.get('running'):
+        audit.record(request, 'server.update', target='Project Zomboid')
+    return JsonResponse({'ok': True, 'update': state})
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
+def pz_status_update_progress(request):
+    """Return the state of the background PZ app update."""
+    from . import pz_updates
+
+    return JsonResponse({'ok': True, 'update': pz_updates.update_status()})
+
+
+@login_required
+@permission_required('server.change_server_config', raise_exception=True)
 def pz_status_compare(request):
     """Diff the saved INI against PZ's effective runtime options (on demand)."""
     from . import pz_config, pz_options_compare, pz_stats
