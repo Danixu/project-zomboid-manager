@@ -3637,6 +3637,9 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'id="home-players-count"')
         self.assertContains(response, 'id="home-users-count"')
         self.assertContains(response, 'id="home-workshop-count"')
+        self.assertContains(response, 'id="home-status-badge" role="status" aria-live="polite"')
+        self.assertContains(response, 'prefs.js')
+        self.assertContains(response, 'dialog_focus.js')
         self.assertContains(response, 'Alice')
 
     def test_home_hides_cards_without_permissions(self):
@@ -3918,7 +3921,9 @@ class PzStatusViewTests(TestCase):
 
     def test_page_and_data(self):
         self.client.force_login(self._user('pzstatus1'))
-        self.assertEqual(self.client.get(reverse('server:pz-status')).status_code, 200)
+        page = self.client.get(reverse('server:pz-status'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'id="pz-live-badge" role="status" aria-live="polite"')
         payload = {'ok': True, 'error': None, 'summary': {'players': 1}, 'worldgen': '', 'fetched_at': None}
         with mock.patch('server.pz_stats.collect_summary', return_value=payload):
             response = self.client.get(reverse('server:pz-status-data'))

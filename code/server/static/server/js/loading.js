@@ -10,10 +10,12 @@
       }
       button.classList.add('is-loading');
       button.setAttribute('aria-busy', 'true');
+      if (button.form) button.form.setAttribute('aria-busy', 'true');
       button.disabled = true;
     } else {
       button.classList.remove('is-loading');
       button.removeAttribute('aria-busy');
+      if (button.form) button.form.removeAttribute('aria-busy');
       if (button.dataset.loadingWasDisabled !== '1') button.disabled = false;
       delete button.dataset.loadingWasDisabled;
     }

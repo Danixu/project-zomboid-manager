@@ -156,6 +156,8 @@
     </div>
   </main>
 
+  <script src="{% static 'server/js/prefs.js' %}"></script>
+  <script src="{% static 'server/js/dialog_focus.js' %}"></script>
   <script src="{% static 'server/js/loading.js' %}"></script>
 
   {% if request.user.is_authenticated %}
@@ -193,6 +195,7 @@
           if (!window.fetch || !window.FormData) return;
           event.preventDefault();
           if (actionBusy) return;
+          if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
           actionBusy = true;
           var btn = el(btnId);
           var restart = el('pz-restart-btn');

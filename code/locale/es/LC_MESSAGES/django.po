@@ -2081,6 +2081,12 @@ msgstr "Tamaño máximo de manager.log antes de rotar. Por defecto: 5."
 msgid "Number of rotated manager.log files to keep. Default: 5."
 msgstr "Número de ficheros manager.log rotados que se conservan. Por defecto: 5."
 
+msgid "Stop the server? The world will be saved first."
+msgstr "¿Detener el servidor? El mundo se guardará antes."
+
+msgid "Restart the server? Players will be disconnected."
+msgstr "¿Reiniciar el servidor? Los jugadores se desconectarán."
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

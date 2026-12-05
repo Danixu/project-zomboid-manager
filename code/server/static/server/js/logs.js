@@ -57,6 +57,37 @@
     cursor: ''
   };
 
+  var prefs = window.pzPrefs || {
+    get: function (_key, fallback) { return fallback; },
+    set: function () {}
+  };
+  var savedFilter = prefs.get('logs.filter', '');
+  var savedLevel = prefs.get('logs.level', '');
+  var savedWrap = prefs.get('logs.wrap', true);
+  var savedFollow = prefs.get('logs.follow', true);
+  state.filter = String(savedFilter || '');
+  state.level = String(savedLevel || '');
+  state.follow = savedFollow !== false;
+  if (searchInput) searchInput.value = state.filter;
+  if (levelSelect) levelSelect.value = state.level;
+  if (wrapCheckbox) wrapCheckbox.checked = savedWrap !== false;
+  if (followCheckbox) followCheckbox.checked = state.follow;
+  pre.classList.toggle('nowrap', savedWrap === false);
+  if (sourceSelect && !new URLSearchParams(window.location.search).has('source')) {
+    var savedSource = prefs.get('logs.source', '');
+    var hasSavedSource = Array.prototype.some.call(
+      sourceSelect.options,
+      function (option) { return option.value === savedSource; }
+    );
+    if (hasSavedSource) {
+      sourceSelect.value = savedSource;
+      state.source = savedSource;
+      if (downloadLink && downloadUrl) {
+        downloadLink.href = downloadUrl + '?source=' + encodeURIComponent(state.source);
+      }
+    }
+  }
+
   var LEVEL_PATTERNS = {
     error: /(error|exception|fatal|failed|failure|stacktrace)/i,
     warn: /(warn|warning)/i,
@@ -210,6 +241,7 @@
   if (sourceSelect) {
     sourceSelect.addEventListener('change', function () {
       state.source = sourceSelect.value;
+      prefs.set('logs.source', state.source);
       state.lines = [];
       state.total = 0;
       state.hasMore = false;
@@ -234,21 +266,25 @@
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(function () {
       state.filter = searchInput.value.trim();
+      prefs.set('logs.filter', state.filter);
       render(true);
     }, 150);
   });
 
   levelSelect.addEventListener('change', function () {
     state.level = levelSelect.value;
+    prefs.set('logs.level', state.level);
     render(true);
   });
 
   wrapCheckbox.addEventListener('change', function () {
     pre.classList.toggle('nowrap', !wrapCheckbox.checked);
+    prefs.set('logs.wrap', wrapCheckbox.checked);
   });
 
   followCheckbox.addEventListener('change', function () {
     state.follow = followCheckbox.checked;
+    prefs.set('logs.follow', state.follow);
     if (state.follow) {
       pre.scrollTop = pre.scrollHeight;
       updateJump();
@@ -258,6 +294,7 @@
   jumpBtn.addEventListener('click', function () {
     state.follow = true;
     if (followCheckbox) followCheckbox.checked = true;
+    prefs.set('logs.follow', true);
     pre.scrollTop = pre.scrollHeight;
     updateJump();
   });
@@ -268,10 +305,12 @@
       if (!state.follow) {
         state.follow = true;
         if (followCheckbox) followCheckbox.checked = true;
+        prefs.set('logs.follow', true);
       }
     } else if (state.follow) {
       state.follow = false;
       if (followCheckbox) followCheckbox.checked = false;
+      prefs.set('logs.follow', false);
     }
     updateJump();
   });
@@ -288,7 +327,6 @@
     searchInput.focus();
   });
 
-  if (wrapCheckbox) wrapCheckbox.checked = !pre.classList.contains('nowrap');
   render(false);
   setLiveBadge();
   loadFeed('tail');

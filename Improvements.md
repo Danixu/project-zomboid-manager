@@ -55,12 +55,12 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
 | IMP-020 | Estado “cargando” en botones AJAX: deshabilitar + spinner para evitar dobles envíos | Media | S | Hecho | `loading.js` global: deshabilita el botón y muestra spinner en formularios POST, start/stop/restart y acciones AJAX de PZ Users (`actionBusy`). Los formularios gestionados por AJAX usan `data-managed-loading`; spinner CSS respeta `prefers-reduced-motion` |
-| IMP-021 | `aria-live` en zonas que cambian (estado del servidor, métricas) y `aria-busy` en acciones | Media | S | Pendiente | Los toasts ya tienen `role` |
-| IMP-022 | Respetar `prefers-reduced-motion` en animaciones y transiciones | Baja | S | Pendiente | |
-| IMP-023 | Revisar foco al abrir/cerrar modales `<dialog>` | Media | S | Pendiente | Devolver foco al botón de origen |
-| IMP-024 | Persistir filtros y preferencias en `localStorage` (logs, rango de métricas, pestaña) | Baja | S | Pendiente | |
-| IMP-025 | Revisar confirmaciones en acciones destructivas (usuarios, grupos, start/stop/restart) | Media | S | Pendiente | Ya hay `data-confirm` en backups y perfiles |
-| IMP-026 | Revisar contraste y estados hover/focus en ambos temas tras los últimos cambios | Baja | S | Pendiente | Verificar con auditoría automática (axe/Lighthouse) |
+| IMP-021 | `aria-live` en zonas que cambian (estado del servidor, métricas) y `aria-busy` en acciones | Media | S | Hecho | `role="status"` + `aria-live="polite"` en estado del header, home, PZ Status y resumen de métricas; `aria-busy` en botones/formularios de carga y en las tarjetas de métricas mientras refrescan |
+| IMP-022 | Respetar `prefers-reduced-motion` en animaciones y transiciones | Baja | S | Hecho | Regla global para desactivar transiciones, animaciones y scroll suave cuando el usuario pide movimiento reducido |
+| IMP-023 | Revisar foco al abrir/cerrar modales `<dialog>` | Media | S | Hecho | `dialog_focus.js` parchea `showModal()` para recordar el elemento activo y devuelve el foco al cerrar (salvo que otro modal esté abierto) |
+| IMP-024 | Persistir filtros y preferencias en `localStorage` (logs, rango de métricas, pestaña) | Baja | S | Hecho | `prefs.js` global: filtro/nivel/wrap/follow/fuente de logs, rango de métricas del sistema y de PZ, y pestaña del navegador de contenido. Los valores inválidos vuelven a los defaults |
+| IMP-025 | Revisar confirmaciones en acciones destructivas (usuarios, grupos, start/stop/restart) | Media | S | Hecho | Usuarios/grupos ya tenían confirmación; añadida a Stop y Restart del header (AJAX) sin afectar a Start. Backups/perfiles mantienen las suyas |
+| IMP-026 | Revisar contraste y estados hover/focus en ambos temas tras los últimos cambios | Baja | S | Hecho | Revisado el contraste de ambos temas: `--text-dim` corregido, acentos/estados del tema claro oscurecidos y botón primario claro con texto blanco. Añadido `:focus-visible` global para enlaces, botones, summaries y elementos con `tabindex`. No se pudo ejecutar axe/Lighthouse en este entorno; revisión manual con ratios WCAG |
 
 ## 4. Calidad de código y tests
 
@@ -318,4 +318,7 @@ ajustarán en IMP-097.
 | 2026-12-05 | Implementada IMP-016: retención de métricas del sistema/PZ y rotación de `manager.log` configurables desde Ajustes de aplicación, con defaults por entorno. |
 | 2026-12-05 | Decisión de mapa (sección 6.5): preview pequeño para carga inicial/miniatura/fallback + pirámide de tiles como mapa interactivo; se descarta el preview completo de 4096 px. |
 | 2026-12-05 | Implementada IMP-020: estado de carga con spinner y botón deshabilitado en formularios y acciones AJAX; prevención de dobles envíos en PZ Users. |
+| 2026-12-05 | Implementadas IMP-021 e IMP-022: regiones `aria-live` para estado/métricas, `aria-busy` durante cargas y soporte global de `prefers-reduced-motion`. |
+| 2026-12-05 | Implementadas IMP-023 e IMP-024: devolución de foco al cerrar diálogos y persistencia en `localStorage` de filtros de logs, rango de métricas y pestaña de contenido. |
+| 2026-12-05 | Implementadas IMP-025 e IMP-026: confirmación en Stop/Restart y revisión de contraste/foco en ambos temas. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |
