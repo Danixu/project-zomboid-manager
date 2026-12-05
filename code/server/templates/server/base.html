@@ -156,6 +156,8 @@
     </div>
   </main>
 
+  <script src="{% static 'server/js/loading.js' %}"></script>
+
   {% if request.user.is_authenticated %}
   {# Real-time header server status (safe: textContent, no innerHTML). #}
   <script>
@@ -179,6 +181,7 @@
         actionFailed: "{% trans 'Action failed. Check the server status.'|escapejs %}"
       };
       var busyUntil = 0;
+      var actionBusy = false;
       function el(id) { return document.getElementById(id); }
       function flashAction(text, type) {
         if (text && window.pzToast) window.pzToast(text, type || 'info');
@@ -189,11 +192,18 @@
         form.addEventListener('submit', function (event) {
           if (!window.fetch || !window.FormData) return;
           event.preventDefault();
+          if (actionBusy) return;
+          actionBusy = true;
           var btn = el(btnId);
           var restart = el('pz-restart-btn');
           busyUntil = Date.now() + 3000;
-          if (btn) btn.disabled = true;
-          if (restart) restart.disabled = true;
+          if (window.pzLoading) {
+            window.pzLoading.set(btn, true);
+            window.pzLoading.set(restart, true);
+          } else {
+            if (btn) btn.disabled = true;
+            if (restart) restart.disabled = true;
+          }
           fetch(form.action, {
             method: 'POST',
             credentials: 'same-origin',
@@ -209,6 +219,16 @@
             busyUntil = 0;
             flashAction(T.actionFailed, 'error');
             refresh();
+          }).finally(function () {
+            actionBusy = false;
+            if (window.pzLoading) {
+              window.pzLoading.set(btn, false);
+              window.pzLoading.set(restart, false);
+            }
+            if (Date.now() < busyUntil) {
+              if (btn) btn.disabled = true;
+              if (restart) restart.disabled = true;
+            }
           });
         });
       }
@@ -275,7 +295,7 @@
             if (form) form.action = startUrl;
             if (btn) { btn.textContent = T.start; btn.className = 'btn btn-primary'; btn.disabled = false; }
           }
-          if (Date.now() < busyUntil) {
+          if (Date.now() < busyUntil || actionBusy) {
             if (btn) btn.disabled = true;
             if (rbtn) rbtn.disabled = true;
           }

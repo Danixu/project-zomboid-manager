@@ -19,7 +19,7 @@
      and allow CANCELLING the in-progress start + retries -> pz-stop. While
      stopping, disable both actions until PZ has saved and exited.{% endcomment %}
   {% if perms.server.change_server_status %}
-  <form id="pz-toggle-form" method="post"
+  <form id="pz-toggle-form" method="post" data-managed-loading
         action="{% if pz_stopping or pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -32,7 +32,7 @@
     {% endif %}
   </form>
 
-  <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}">
+  <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}" data-managed-loading>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if not pz_running or pz_stopping or pz_starting %} disabled{% endif %}>{% trans "Restart" %}</button>

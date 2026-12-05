@@ -212,6 +212,18 @@ body::before {
   opacity: .45; cursor: not-allowed; transform: none; pointer-events: none;
   border-color: var(--border); filter: grayscale(35%);
 }
+.btn.is-loading { position: relative; pointer-events: none; }
+.btn.is-loading::before {
+  content: ""; flex: 0 0 auto; width: .9em; height: .9em;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: pz-btn-spin .7s linear infinite;
+}
+.btn-icon.is-loading::before { margin: 0; }
+.btn-icon.is-loading > svg { display: none; }
+@keyframes pz-btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .btn.is-loading::before { animation: none; }
+}
 .btn-primary { background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { border-color: var(--accent-2); background: linear-gradient(180deg, #b8d84a, var(--accent-2)); }
 .btn-ghost { background: var(--panel-2); }

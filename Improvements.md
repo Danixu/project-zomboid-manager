@@ -54,7 +54,7 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-020 | Estado “cargando” en botones AJAX: deshabilitar + spinner para evitar dobles envíos | Media | S | Pendiente | Start/stop/restart, guardar, acciones de usuarios |
+| IMP-020 | Estado “cargando” en botones AJAX: deshabilitar + spinner para evitar dobles envíos | Media | S | Hecho | `loading.js` global: deshabilita el botón y muestra spinner en formularios POST, start/stop/restart y acciones AJAX de PZ Users (`actionBusy`). Los formularios gestionados por AJAX usan `data-managed-loading`; spinner CSS respeta `prefers-reduced-motion` |
 | IMP-021 | `aria-live` en zonas que cambian (estado del servidor, métricas) y `aria-busy` en acciones | Media | S | Pendiente | Los toasts ya tienen `role` |
 | IMP-022 | Respetar `prefers-reduced-motion` en animaciones y transiciones | Baja | S | Pendiente | |
 | IMP-023 | Revisar foco al abrir/cerrar modales `<dialog>` | Media | S | Pendiente | Devolver foco al botón de origen |
@@ -317,4 +317,5 @@ ajustarán en IMP-097.
 | 2026-12-05 | Añadida sección **Application logs** con permiso propio y fichero rotado `manager.log`; el visor reutiliza la infraestructura de `pz_logs`. |
 | 2026-12-05 | Implementada IMP-016: retención de métricas del sistema/PZ y rotación de `manager.log` configurables desde Ajustes de aplicación, con defaults por entorno. |
 | 2026-12-05 | Decisión de mapa (sección 6.5): preview pequeño para carga inicial/miniatura/fallback + pirámide de tiles como mapa interactivo; se descarta el preview completo de 4096 px. |
+| 2026-12-05 | Implementada IMP-020: estado de carga con spinner y botón deshabilitado en formularios y acciones AJAX; prevención de dobles envíos en PZ Users. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |

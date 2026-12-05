@@ -609,8 +609,11 @@
   }
 
   // ---------- actions ----------
-  function doAction(action, fields) {
-    if (locked) return;
+  var actionBusy = false;
+  function doAction(action, fields, button) {
+    if (locked || actionBusy) return;
+    actionBusy = true;
+    if (button && window.pzLoading) window.pzLoading.set(button, true);
     var bodyParams = new URLSearchParams(); bodyParams.set('action', action);
     Object.keys(fields || {}).forEach(function (k) { if (fields[k] !== null && fields[k] !== undefined) bodyParams.set(k, fields[k]); });
     bodyParams.set('csrfmiddlewaretoken', csrfToken());
@@ -631,7 +634,11 @@
           if (d.users) renderUsers(d.users); else refresh();
         }
       })
-      .catch(function (e) { notify(String(e), 'error'); });
+      .catch(function (e) { notify(String(e), 'error'); })
+      .finally(function () {
+        actionBusy = false;
+        if (button && window.pzLoading) window.pzLoading.set(button, false);
+      });
   }
 
   // ---------- load ----------
