@@ -94,7 +94,7 @@ EXPOSE 8000
 # `exec` keeps Gunicorn as PID 1 so `docker stop` reaches the app's SIGTERM
 # handler, which sends `quit` to PZ and waits for the world to be saved.
 ENTRYPOINT []
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn ProjectZomboidManager.wsgi:application --bind 0.0.0.0:${APP_PORT:-8000} --workers ${GUNICORN_WORKERS:-1} --threads ${GUNICORN_THREADS:-8} --timeout ${GUNICORN_TIMEOUT:-300} --graceful-timeout ${GUNICORN_GRACEFUL_TIMEOUT:-120} --access-logfile - --error-logfile -"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn ProjectZomboidManager.wsgi:application --bind 0.0.0.0:${APP_PORT:-8000} --workers ${GUNICORN_WORKERS:-1} --threads ${GUNICORN_THREADS:-32} --timeout ${GUNICORN_TIMEOUT:-300} --graceful-timeout ${GUNICORN_GRACEFUL_TIMEOUT:-120} --access-logfile - --error-logfile -"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('APP_PORT', '8000') + '/login/', timeout=4)"

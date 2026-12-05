@@ -4,6 +4,7 @@
   var root = document.getElementById('pz-prometheus');
   if (!root) return;
   var ds = root.dataset;
+  var streamUrl = ds.streamUrl;
   var T = {
     disabled: ds.i18nDisabled || 'Prometheus is disabled.',
     unreachable: ds.i18nUnreachable || 'Prometheus endpoint is not reachable.',
@@ -108,6 +109,13 @@
     });
   }
 
-  refresh();
-  window.setInterval(refresh, 10000);
+  if (window.EventSource && streamUrl) {
+    var stream = new EventSource(streamUrl);
+    stream.addEventListener('prometheus', function (event) {
+      try { render(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+    });
+  } else {
+    refresh();
+    window.setInterval(refresh, 10000);
+  }
 })();

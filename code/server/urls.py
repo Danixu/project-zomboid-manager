@@ -73,6 +73,9 @@ urlpatterns = [
     path('events/dashboard/', stream_views.dashboard_stream, name='events-dashboard'),
     path('events/metrics/', stream_views.metrics_stream, name='events-metrics'),
     path('events/pz-status/', stream_views.pz_status_stream, name='events-pz-status'),
+    path('events/map/', stream_views.map_stream, name='events-map'),
+    path('events/rcon-status/', stream_views.rcon_status_stream, name='events-rcon-status'),
+    path('events/prometheus/', stream_views.prometheus_stream, name='events-prometheus'),
     path('logs/stream/', stream_views.logs_stream, name='logs-stream'),
     # PZ live statistics + runtime options.
     path('pz-status/', views.pz_status, name='pz-status'),

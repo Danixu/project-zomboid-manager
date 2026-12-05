@@ -22,11 +22,13 @@ from .view_logs import (
     _read_log_source,
 )
 from .view_metrics import (
+    pz_prometheus,
     pz_status_data,
     pz_status_history,
     system_metrics,
     system_metrics_history,
 )
+from .view_tools import pz_map_data, rcon_status
 
 KEEPALIVE_SECONDS = 15.0
 
@@ -95,6 +97,51 @@ def metrics_stream(request):
                 return
             yield ': keepalive\n\n'
             time.sleep(5.0)
+
+    return _stream(request, events())
+
+
+@login_required
+@permission_required('server.view_live_map', raise_exception=True)
+def map_stream(request):
+    """Push live player/vehicle positions every 5 seconds."""
+    def events():
+        while True:
+            yield _event('map', _json_payload(pz_map_data(request)))
+            if _once(request):
+                return
+            yield ': keepalive\n\n'
+            time.sleep(5.0)
+
+    return _stream(request, events())
+
+
+@login_required
+@permission_required('server.use_rcon', raise_exception=True)
+def rcon_status_stream(request):
+    """Push RCON/PZ connection status every 5 seconds."""
+    def events():
+        while True:
+            yield _event('rcon', _json_payload(rcon_status(request)))
+            if _once(request):
+                return
+            yield ': keepalive\n\n'
+            time.sleep(5.0)
+
+    return _stream(request, events())
+
+
+@login_required
+@permission_required('server.view_server_status', raise_exception=True)
+def prometheus_stream(request):
+    """Push the optional Prometheus/JVM summary every 10 seconds."""
+    def events():
+        while True:
+            yield _event('prometheus', _json_payload(pz_prometheus(request)))
+            if _once(request):
+                return
+            yield ': keepalive\n\n'
+            time.sleep(10.0)
 
     return _stream(request, events())
 

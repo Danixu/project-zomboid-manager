@@ -11,6 +11,7 @@
   <div class="card rcon-wrap" id="rcon-console"
     data-exec-url="{% url 'server:rcon-exec' %}"
     data-status-url="{% url 'server:rcon-status' %}"
+    data-stream-url="{% url 'server:events-rcon-status' %}"
     data-i18n-running="{% trans 'Running' %}"
     data-i18n-stopped="{% trans 'Stopped' %}"
     data-i18n-starting="{% trans 'Starting' %}"

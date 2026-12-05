@@ -12,6 +12,7 @@
   var clearBtn = document.getElementById('rcon-clear');
   var execUrl = wrap.dataset.execUrl;
   var statusUrl = wrap.dataset.statusUrl;
+  var streamUrl = wrap.dataset.streamUrl;
 
   var T = {
     running: wrap.dataset.i18nRunning || 'Running',
@@ -142,28 +143,38 @@
     }
   }
 
+  function applyStatus(d) {
+    if (!d) return;
+    // PZ process
+    if (d.pz_stopping) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.stopping);
+    else if (d.pz_starting) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.starting);
+    else if (d.pz_running) setBadge('rcon-pz-status', 'rcon-pz-status-label', true, false, T.running);
+    else setBadge('rcon-pz-status', 'rcon-pz-status-label', false, false, T.stopped);
+
+    // RCON login
+    if (!d.rcon_enabled) setBadge('rcon-status', 'rcon-status-label', false, true, T.rconDisabled);
+    else if (d.connected) setBadge('rcon-status', 'rcon-status-label', true, false, T.connected);
+    else setBadge('rcon-status', 'rcon-status-label', false, false, T.disconnected);
+
+    var ep = document.getElementById('rcon-endpoint');
+    if (ep && d.endpoint) ep.textContent = d.endpoint;
+  }
+
   function refreshStatus() {
     if (document.hidden) return;
     fetch(statusUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
-      .then(function (d) {
-        // PZ process
-        if (d.pz_stopping) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.stopping);
-        else if (d.pz_starting) setBadge('rcon-pz-status', 'rcon-pz-status-label', false, true, T.starting);
-        else if (d.pz_running) setBadge('rcon-pz-status', 'rcon-pz-status-label', true, false, T.running);
-        else setBadge('rcon-pz-status', 'rcon-pz-status-label', false, false, T.stopped);
-
-        // RCON login
-        if (!d.rcon_enabled) setBadge('rcon-status', 'rcon-status-label', false, true, T.rconDisabled);
-        else if (d.connected) setBadge('rcon-status', 'rcon-status-label', true, false, T.connected);
-        else setBadge('rcon-status', 'rcon-status-label', false, false, T.disconnected);
-
-        var ep = document.getElementById('rcon-endpoint');
-        if (ep && d.endpoint) ep.textContent = d.endpoint;
-      })
+      .then(applyStatus)
       .catch(function () { /* keep last */ });
   }
 
-  refreshStatus();
-  setInterval(refreshStatus, 5000);
+  if (window.EventSource && streamUrl) {
+    var statusStream = new EventSource(streamUrl);
+    statusStream.addEventListener('rcon', function (event) {
+      try { applyStatus(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+    });
+  } else {
+    refreshStatus();
+    setInterval(refreshStatus, 5000);
+  }
 })();

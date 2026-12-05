@@ -9,6 +9,7 @@
 {% block content %}
   <section class="card pz-map" id="pz-map"
     data-data-url="{% url 'server:pz-map-data' %}"
+    data-stream-url="{% url 'server:events-map' %}"
     data-image-url="{% url 'server:pz-map-image' %}"
     data-profile-url="{% url 'server:pz-player' '__USER__' %}"
     data-can-manage-users="{% if can_manage_users %}1{% else %}0{% endif %}"

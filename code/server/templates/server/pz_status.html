@@ -162,6 +162,7 @@
 
   <section class="card pz-prometheus" id="pz-prometheus"
     data-url="{% url 'server:pz-prometheus' %}"
+    data-stream-url="{% url 'server:events-prometheus' %}"
     data-settings-url="{% url 'server:app-settings' %}"
     data-can-config="{% if can_config %}1{% else %}0{% endif %}"
     data-i18n-disabled="{% trans 'Prometheus is disabled. Enable it in Application settings and restart PZ.' %}"

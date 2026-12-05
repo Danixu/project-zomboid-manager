@@ -329,6 +329,13 @@
     if (grid) grid.hidden = true;
   }
   applyZoom();
-  fetchData();
-  window.setInterval(fetchData, POLL_MS);
+  if (window.EventSource && ds.streamUrl) {
+    var stream = new EventSource(ds.streamUrl);
+    stream.addEventListener('map', function (event) {
+      try { render(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+    });
+  } else {
+    fetchData();
+    window.setInterval(fetchData, POLL_MS);
+  }
 })();

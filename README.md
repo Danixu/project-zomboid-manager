@@ -565,7 +565,7 @@ The image includes:
 | `DJANGO_X_FRAME_OPTIONS` | `DENY` or `SAMEORIGIN` (default `DENY`) |
 | `APP_PORT` | Django port, default `8000` |
 | `GUNICORN_WORKERS` | Workers, default `1` |
-| `GUNICORN_THREADS` | Threads, default `8` |
+| `GUNICORN_THREADS` | Threads, default `32` (each SSE stream uses one) |
 | `GUNICORN_TIMEOUT` | Timeout, default `300` |
 | `GUNICORN_GRACEFUL_TIMEOUT` | Graceful shutdown, default `120` |
 
@@ -594,10 +594,12 @@ Periodic work (system metrics, PZ stats, manager DB backups and audit retention)
 runs in internal daemon threads protected by process locks. The image does not
 need a cron daemon and does not use `django-crontab`.
 
-Live header status, dashboard, metrics, PZ status and log viewers use
-Server-Sent Events (SSE). Each open stream holds one Gunicorn thread; the JSON
-endpoints remain as a polling fallback. Raise `GUNICORN_THREADS` if many
-dashboards/log viewers are expected to stay open simultaneously.
+Live header status, dashboard, system metrics, PZ status, live map, RCON
+status, Prometheus/JVM metrics and log viewers use Server-Sent Events (SSE).
+When `EventSource` is available they do not run periodic polling; the JSON
+endpoints remain only as a fallback. Each open stream holds one Gunicorn
+thread, so raise `GUNICORN_THREADS` if many dashboards/log viewers are expected
+to stay open simultaneously.
 
 With Docker Compose, keep:
 

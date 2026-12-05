@@ -76,7 +76,7 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Hecho | SSE implementado en `server/stream_views.py`: estado del header, dashboard, métricas del sistema, PZ status y logs (PZ + aplicación). Los endpoints JSON y el polling se mantienen como fallback si `EventSource` no está disponible. Cada conexión SSE ocupa un hilo de Gunicorn |
+| IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Hecho | SSE implementado en `server/stream_views.py`: estado del header, dashboard, métricas del sistema, PZ status, mapa en vivo, estado RCON, Prometheus y logs (PZ + aplicación). Con `EventSource` disponible no hay polling periódico; JSON y polling quedan solo como fallback. Cada conexión SSE ocupa un hilo de Gunicorn |
 | IMP-041 | Actualización de PZ con un clic desde “Update available” | Media | L | Pendiente | Hoy solo compara versiones |
 | IMP-042 | Historial de comandos RCON y comandos favoritos | Baja | M | Pendiente | |
 | IMP-043 | API con token para automatización (más allá del endpoint Prometheus) | Baja | L | Pendiente | |
