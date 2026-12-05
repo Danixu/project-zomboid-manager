@@ -26,10 +26,26 @@
     cleared: wrap.dataset.i18nCleared || 'Console cleared.',
     noOutput: wrap.dataset.i18nNoOutput || 'No output',
     unknownError: wrap.dataset.i18nUnknownError || 'Unknown error',
-    badResponse: wrap.dataset.i18nBadResponse || 'Bad response'
+    badResponse: wrap.dataset.i18nBadResponse || 'Bad response',
+    favorites: wrap.dataset.i18nFavorites || 'Favorites',
+    noFavorites: wrap.dataset.i18nNoFavorites || 'No favorites yet.',
+    noHistory: wrap.dataset.i18nNoHistory || 'No history yet.',
+    favoriteAdded: wrap.dataset.i18nFavoriteAdded || 'Command added to favorites.',
+    alreadyFavorite: wrap.dataset.i18nAlreadyFavorite || 'Already in favorites.',
+    removeFavorite: wrap.dataset.i18nRemoveFavorite || 'Remove favorite',
+    saveFavorite: wrap.dataset.i18nSaveFavorite || 'Save the current command as favorite'
   };
 
-  var history = [];       // submitted commands
+  var prefs = window.pzPrefs || {
+    get: function (_key, fallback) { return fallback; },
+    set: function () {}
+  };
+  var history = prefs.get('rcon.history', []);
+  if (!Array.isArray(history)) history = [];
+  history = history.filter(function (item) { return typeof item === 'string' && item.trim(); }).slice(-100);
+  var favorites = prefs.get('rcon.favorites', []);
+  if (!Array.isArray(favorites)) favorites = [];
+  favorites = favorites.filter(function (item) { return typeof item === 'string' && item.trim(); });
   var historyIndex = -1;  // -1 = not navigating
   var historyDraft = '';
 
@@ -64,6 +80,100 @@
   function now() {
     var d = new Date();
     return d.toLocaleTimeString();
+  }
+
+  // ---------- history / favorites ----------
+  function notify(text, type) {
+    if (window.pzToast) window.pzToast(text, type || 'info');
+  }
+
+  function renderQuick() {
+    var favList = document.getElementById('rcon-favorites-list');
+    var histList = document.getElementById('rcon-history-list');
+    var favCount = document.getElementById('rcon-favorites-count');
+    var histCount = document.getElementById('rcon-history-count');
+    if (favCount) favCount.textContent = String(favorites.length);
+    if (histCount) histCount.textContent = String(history.length);
+
+    function empty(node, text) {
+      var span = document.createElement('span');
+      span.className = 'muted small';
+      span.textContent = text;
+      node.appendChild(span);
+    }
+
+    function chip(command, remove) {
+      var wrap = document.createElement('span');
+      wrap.className = 'rcon-chip';
+      var load = document.createElement('button');
+      load.type = 'button';
+      load.className = 'rcon-chip-cmd';
+      load.textContent = command;
+      load.title = command;
+      load.addEventListener('click', function () {
+        input.value = command;
+        input.focus();
+      });
+      wrap.appendChild(load);
+      if (remove) {
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'rcon-chip-remove';
+        rm.textContent = '×';
+        rm.title = T.removeFavorite;
+        rm.setAttribute('aria-label', T.removeFavorite);
+        rm.addEventListener('click', function () {
+          favorites = favorites.filter(function (item) { return item !== command; });
+          prefs.set('rcon.favorites', favorites);
+          renderQuick();
+        });
+        wrap.appendChild(rm);
+      } else {
+        var star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'rcon-chip-remove';
+        star.textContent = favorites.indexOf(command) === -1 ? '☆' : '★';
+        star.title = favorites.indexOf(command) === -1 ? T.saveFavorite : T.alreadyFavorite;
+        star.setAttribute('aria-label', star.title);
+        star.addEventListener('click', function () { addFavorite(command); });
+        wrap.appendChild(star);
+      }
+      return wrap;
+    }
+
+    if (favList) {
+      favList.textContent = '';
+      if (!favorites.length) empty(favList, T.noFavorites);
+      else favorites.forEach(function (command) { favList.appendChild(chip(command, true)); });
+    }
+    if (histList) {
+      histList.textContent = '';
+      var recent = history.slice(-40).reverse();
+      if (!recent.length) empty(histList, T.noHistory);
+      else recent.forEach(function (command) { histList.appendChild(chip(command, false)); });
+    }
+  }
+
+  function addFavorite(command) {
+    command = (command || '').trim();
+    if (!command) return;
+    if (favorites.indexOf(command) !== -1) {
+      notify(T.alreadyFavorite, 'info');
+      return;
+    }
+    favorites.push(command);
+    prefs.set('rcon.favorites', favorites);
+    renderQuick();
+    notify(T.favoriteAdded, 'success');
+  }
+
+  function remember(command) {
+    command = (command || '').trim();
+    if (!command) return;
+    if (history[history.length - 1] !== command) history.push(command);
+    history = history.slice(-100);
+    prefs.set('rcon.history', history);
+    renderQuick();
   }
 
   // ---------- command execution ----------
@@ -104,8 +214,7 @@
     ev.preventDefault();
     var cmd = input.value;
     if (!cmd.trim()) return;
-    // record history (skip consecutive dupes)
-    if (history[history.length - 1] !== cmd.trim()) history.push(cmd.trim());
+    remember(cmd);
     historyIndex = -1; historyDraft = '';
     input.value = '';
     send(cmd);
@@ -131,6 +240,12 @@
     output.textContent = '';
     appendLine(T.cleared, 'rcon-muted');
   });
+
+  var favoriteCurrent = document.getElementById('rcon-favorite-current');
+  if (favoriteCurrent) favoriteCurrent.addEventListener('click', function () {
+    addFavorite(input.value || history[history.length - 1] || '');
+  });
+  renderQuick();
 
   // ---------- status ----------
   function setBadge(badgeId, labelId, ok, warn, label) {

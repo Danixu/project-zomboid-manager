@@ -1213,6 +1213,8 @@ class RconViewTests(TestCase):
         res = self.client.get(reverse('server:rcon'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'rcon-console')
+        self.assertContains(res, 'rcon-favorites-list')
+        self.assertContains(res, 'rcon-history-list')
         self.assertContains(res, 'server/js/rcon.js')
 
     def test_exec_requires_permission(self):

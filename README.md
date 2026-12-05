@@ -512,7 +512,7 @@ sample tables bounded without an environment change.
 - **Content browser**: items and recipes.
 - **Workshop**: search, Mod ID detection and download.
 - **Mod health**: obsolete/removed items and errors.
-- **RCON console**: direct commands to PZ.
+- **RCON console**: direct commands to PZ, with persistent history and favorites.
 - **PZ users**: whitelist, roles, bans, SteamIDs and history.
 - **Moderation**: events, warning points, tickets and profiles.
 - **Server settings**: main settings per profile.

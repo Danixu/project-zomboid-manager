@@ -23,7 +23,14 @@
     data-i18n-cleared="{% trans 'Console cleared.' %}"
     data-i18n-no-output="{% trans 'No output' %}"
     data-i18n-unknown-error="{% trans 'Unknown error' %}"
-    data-i18n-bad-response="{% trans 'Bad response' %}">
+    data-i18n-bad-response="{% trans 'Bad response' %}"
+    data-i18n-favorites="{% trans 'Favorites' %}"
+    data-i18n-no-favorites="{% trans 'No favorites yet.' %}"
+    data-i18n-no-history="{% trans 'No history yet.' %}"
+    data-i18n-favorite-added="{% trans 'Command added to favorites.' %}"
+    data-i18n-already-favorite="{% trans 'Already in favorites.' %}"
+    data-i18n-remove-favorite="{% trans 'Remove favorite' %}"
+    data-i18n-save-favorite="{% trans 'Save the current command as favorite' %}">
 
     <div class="rcon-toolbar">
       <span class="badge" id="rcon-pz-status"><span class="dot" aria-hidden="true"></span><span id="rcon-pz-status-label">…</span></span>
@@ -41,6 +48,17 @@
       <p class="form-errors rcon-warn">{% trans "RCON appears disabled: no RCON password configured. Set <strong>RCON password</strong> in Server settings and restart the server." %}</p>
     {% endif %}
 
+    <div class="rcon-quick">
+      <details class="rcon-quick-box" id="rcon-favorites-box">
+        <summary>{% trans "Favorites" %} <span class="badge" id="rcon-favorites-count">0</span></summary>
+        <div class="rcon-chip-list" id="rcon-favorites-list"></div>
+      </details>
+      <details class="rcon-quick-box" id="rcon-history-box">
+        <summary>{% trans "History" %} <span class="badge" id="rcon-history-count">0</span></summary>
+        <div class="rcon-chip-list" id="rcon-history-list"></div>
+      </details>
+    </div>
+
     <div class="rcon-output-wrap">
       <pre id="rcon-output" class="rcon-output" aria-live="polite" aria-label="{% trans 'RCON output' %}"></pre>
     </div>
@@ -52,6 +70,9 @@
              autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
              placeholder="{% trans 'Enter a Project Zomboid server command…' %}"
              aria-label="{% trans 'RCON command' %}">
+      <button type="button" class="btn btn-ghost" id="rcon-favorite-current"
+              title="{% trans 'Save the current command as favorite' %}"
+              aria-label="{% trans 'Save the current command as favorite' %}">★</button>
       <button type="submit" class="btn btn-primary" id="rcon-send">{% trans "Send" %}</button>
     </form>
   </div>

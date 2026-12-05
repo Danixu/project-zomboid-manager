@@ -2105,6 +2105,27 @@ msgstr "Detén el servidor de Project Zomboid antes de actualizar."
 msgid "Update server"
 msgstr "Actualizar servidor"
 
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgid "No favorites yet."
+msgstr "Todavía no hay favoritos."
+
+msgid "No history yet."
+msgstr "Todavía no hay historial."
+
+msgid "Command added to favorites."
+msgstr "Comando añadido a favoritos."
+
+msgid "Already in favorites."
+msgstr "Ya está en favoritos."
+
+msgid "Remove favorite"
+msgstr "Quitar de favoritos"
+
+msgid "Save the current command as favorite"
+msgstr "Guardar el comando actual como favorito"
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 
