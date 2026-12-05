@@ -655,7 +655,9 @@ def restore_backup(
         try:
             pz_server.chown_cache_to_run_user()
         except Exception:  # noqa: BLE001 - restore already succeeded
-            pass
+            logger.warning(
+                'Restored backup but could not chown PZ files', exc_info=True
+            )
 
     return {
         'restored': restored,

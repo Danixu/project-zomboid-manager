@@ -39,6 +39,7 @@ class UserProfile(models.Model):
             ('manage_pz_users', 'Can manage Project Zomboid users'),
             ('view_live_map', 'Can view the live player map'),
             ('view_audit_log', 'Can view the audit log'),
+            ('view_application_logs', 'Can view application logs'),
         ]
 
 

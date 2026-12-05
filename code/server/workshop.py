@@ -263,7 +263,7 @@ def workshop_roots() -> list[Path]:
         if content is not None:
             roots.append(content)
     except Exception:  # noqa: BLE001 - install dir may be unknown
-        pass
+        logger.debug('Could not resolve the Workshop content directory', exc_info=True)
     home = os.environ.get('HOME') or str(Path.home())
     roots.append(Path(home) / 'Steam' / 'steamapps' / 'workshop' / 'content' / APP_ID)
     steamcmd = os.environ.get('STEAMCMDDIR')

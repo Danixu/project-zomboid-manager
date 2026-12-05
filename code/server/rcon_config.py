@@ -17,11 +17,14 @@ RCON connection and is never returned to clients.
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 
 from . import pz_config
 from .rcon import DEFAULT_RCON_PORT, DEFAULT_TIMEOUT
+
+logger = logging.getLogger(__name__)
 
 _LOOPBACK = {'', '0.0.0.0', '::', '*', 'any'}
 
@@ -76,10 +79,16 @@ def resolve_rcon_config(servername: str | None = None) -> RconConfig:
     try:
         ini = pz_config.read_server_ini(servername=servername)
     except Exception:  # noqa: BLE001 - never let config reading break the page
+        logger.warning(
+            'Could not read RCON settings from the server INI (%s)',
+            servername,
+            exc_info=True,
+        )
         ini = {}
     try:
         app = pz_config.load()
     except Exception:  # noqa: BLE001
+        logger.warning('Could not read app settings for RCON', exc_info=True)
         app = {}
 
     # --- host ---

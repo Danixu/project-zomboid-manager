@@ -240,7 +240,7 @@ While PZ is starting, user management stays locked and retries automatically. It
 |---|---|---|
 | `./data` | `/home/steam/Zomboid` | World, INIs, PZ database, logs and PZ backups |
 | `./workshop-mods` | `/home/steam/pz-dedicated/steamapps/workshop` | Steam Workshop mods |
-| `./app-data` | `/app/data` | Manager database, automatic DB backups (`db-backups/`) and public media (`media/`: avatars, map tiles) |
+| `./app-data` | `/app/data` | Manager database, automatic DB backups (`db-backups/`), application logs (`logs/`) and public media (`media/`: avatars, map tiles) |
 
 Do not delete these folders if you want to keep the world, users or backups.
 
@@ -252,6 +252,7 @@ Do not delete these folders if you want to keep the world, users or backups.
 ./data/db/servertest.db                PZ users, roles and bans
 ./app-data/db.sqlite3                  Manager database
 ./app-data/db-backups/                 Automatic manager database backups
+./app-data/logs/manager.log            Rotating manager application log
 ./app-data/media/avatars/              User avatars
 ./app-data/media/map-tiles/            Generated map tile cache
 ```
@@ -471,6 +472,7 @@ Django user management is under **Users and groups**. Roles are Django groups.
 | `server.manage_pz_users` | Manage PZ users, roles and bans |
 | `server.view_live_map` | View the live map |
 | `server.view_audit_log` | View the manager audit log |
+| `server.view_application_logs` | View and download the manager application log |
 
 Superusers have all permissions automatically.
 
@@ -486,6 +488,12 @@ logins.
 Entries are kept for **90 days** by default. Change
 `AUDIT_LOG_RETENTION_DAYS` in **Application settings → Audit**; the minimum is
 1 day. Old entries are pruned automatically as new ones are written.
+
+Manager logs (the Python/Django loggers, including the errors reviewed in
+IMP-015) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
+keeping 5 files**. They are available under **Application logs**, with its own
+`server.view_application_logs` permission. `APP_LOG_DIR` and `APP_LOG_LEVEL`
+can override the directory and level from the environment.
 
 ---
 
@@ -505,7 +513,8 @@ Entries are kept for **90 days** by default. Change
 - **Sandbox**: `SandboxVars.lua` editor.
 - **Backups**: create, upload, download, restore and delete.
 - **Audit log**: user actions with date, target, IP and bounded retention.
-- **Server logs**: real-time logs.
+- **Application logs**: live manager log with levels, download and rotation.
+- **Server logs**: real-time PZ logs.
 
 ---
 
@@ -660,6 +669,7 @@ python manage.py compilemessages
         ├── backups.py          PZ world backups
         ├── db_backup.py        Manager DB backups (SQLite/PostgreSQL/MariaDB)
         ├── audit.py            Manager action audit trail and retention
+        ├── app_logs.py         Rotating manager application log reader
         ├── rcon.py             RCON client
         └── templates/ static/  Web interface
 ```

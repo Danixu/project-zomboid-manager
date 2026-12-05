@@ -44,7 +44,10 @@ def _enabled() -> bool:
         if pz_server._is_dev_reloader_parent():
             return False
     except Exception:  # noqa: BLE001 - never block startup
-        pass
+        logger.debug(
+            'Could not determine the DB backup scheduler command context',
+            exc_info=True,
+        )
     return True
 
 

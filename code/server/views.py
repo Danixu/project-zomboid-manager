@@ -7,6 +7,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db import DatabaseError
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -208,6 +209,10 @@ def pz_logs(request):
         'log_path': str(path) if path else '',
         'source': source,
         'sources': _log_sources(),
+        'page_title': _('Server Logs'),
+        'log_description': _('Project Zomboid log output, appended to'),
+        'feed_url': reverse('server:pz-logs-feed'),
+        'download_url': reverse('server:pz-logs-download'),
     }
     return render(request, 'server/logs.html', context)
 
@@ -284,6 +289,97 @@ def pz_logs_feed(request):
         'available': path is not None,
         'pz_running': pz_server.is_running(),
         'pz_version': pz_server.get_pz_version(),
+    })
+
+
+APP_LOG_PERM = 'server.view_application_logs'
+
+
+def _app_log_lines(request) -> int:
+    try:
+        lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
+    except (TypeError, ValueError):
+        lines = pz_server.DEFAULT_LOG_LINES
+    return max(1, min(lines, pz_server.MAX_LOG_LINES))
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs(request):
+    """Show the rotating log file written by the manager's Python logger."""
+    from . import app_logs as app_logs_module
+
+    lines = _app_log_lines(request)
+    total, log_lines, _cursor = app_logs_module.read_tail(lines)
+    path = app_logs_module.log_file()
+    return render(request, 'server/logs.html', {
+        'log_lines': log_lines,
+        'lines': lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'step': pz_server.LOG_STEP,
+        'max_lines': pz_server.MAX_LOG_LINES,
+        'log_path': str(path) if path.is_file() else '',
+        'source': 'manager',
+        'sources': [],
+        'page_title': _('Application logs'),
+        'log_description': _('Application log output, appended to'),
+        'feed_url': reverse('server:app-logs-feed'),
+        'download_url': reverse('server:app-logs-download'),
+    })
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs_download(request):
+    from . import app_logs as app_logs_module
+
+    path = app_logs_module.log_file()
+    if not path.is_file():
+        raise Http404(_('No log file yet.'))
+    return FileResponse(
+        open(path, 'rb'), as_attachment=True, filename=path.name,
+    )
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs_feed(request):
+    """Incremental JSON feed for the manager application log."""
+    from . import app_logs as app_logs_module
+
+    lines = _app_log_lines(request)
+    cursor = (request.GET.get('cursor') or '').strip()
+    path = app_logs_module.log_file()
+    available = path.is_file()
+    if cursor:
+        incremental = app_logs_module.read_since(cursor)
+        if incremental is not None:
+            return JsonResponse({
+                'lines': incremental['lines'],
+                'cursor': incremental['cursor'],
+                'reset': False,
+                'total': None,
+                'shown': len(incremental['lines']),
+                'log_path': str(path) if available else '',
+                'source': 'manager',
+                'available': available,
+            })
+
+    total, log_lines, cursor = app_logs_module.read_tail(lines)
+    return JsonResponse({
+        'lines': log_lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'cursor': cursor,
+        'reset': True,
+        'log_path': str(path) if available else '',
+        'source': 'manager',
+        'available': available,
     })
 
 
@@ -800,7 +896,8 @@ def system_metrics(request):
     latest = None
     try:
         latest = SystemMetricSample.objects.order_by('-timestamp').first()
-    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+    except DatabaseError:  # e.g. table not migrated yet
+        logger.debug('Could not read the latest system metric', exc_info=True)
         latest = None
     fresh = latest is not None and (now - latest.timestamp).total_seconds() <= max(2 * interval + 5, 15)
 
@@ -859,7 +956,8 @@ def system_metrics_history(request):
             }
             for row in qs.iterator()
         ]
-    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+    except DatabaseError:  # e.g. table not migrated yet
+        logger.debug('Could not read system metric history', exc_info=True)
         raw = []
     return JsonResponse({
         'minutes': minutes,
@@ -890,6 +988,7 @@ def rcon_console(request):
         from . import pz_server
         cfg = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name()).safe_dict()
     except Exception:  # noqa: BLE001
+        logger.warning('Could not resolve RCON config for the console', exc_info=True)
         cfg = {'host': '127.0.0.1', 'port': 27015, 'endpoint': '127.0.0.1:27015', 'rcon_enabled': False}
     return render(request, 'server/rcon.html', {'rcon': cfg})
 
@@ -1218,7 +1317,8 @@ def pz_status_history(request):
             }
             for row in qs.order_by('timestamp').iterator()
         ]
-    except Exception:  # noqa: BLE001 - table not migrated yet
+    except DatabaseError:  # table not migrated yet
+        logger.debug('Could not read PZ metric history', exc_info=True)
         raw = []
     from . import pz_stats_sampler
 

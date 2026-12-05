@@ -190,6 +190,56 @@ MAP_TILES_DIR = Path(
     os.environ.get('MAP_TILES_DIR') or (MEDIA_ROOT / 'map-tiles')
 )
 
+# Manager application logs. Rotated to keep disk usage bounded and stored
+# inside the persistent /app/data volume.
+APP_LOG_DIR = Path(
+    os.environ.get('APP_LOG_DIR') or (BASE_DIR / 'data' / 'logs')
+)
+try:
+    APP_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _APP_LOG_FILE = str(APP_LOG_DIR / 'manager.log')
+except OSError:
+    _APP_LOG_FILE = None
+
+_APP_LOG_HANDLERS = ['console']
+if _APP_LOG_FILE:
+    _APP_LOG_HANDLERS.append('app_file')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '{asctime} {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+        },
+        **(
+            {
+                'app_file': {
+                    'class': 'logging.handlers.RotatingFileHandler',
+                    'filename': _APP_LOG_FILE,
+                    'maxBytes': 5 * 1024 * 1024,
+                    'backupCount': 5,
+                    'encoding': 'utf-8',
+                    'formatter': 'standard',
+                },
+            }
+            if _APP_LOG_FILE
+            else {}
+        ),
+    },
+    'root': {
+        'handlers': _APP_LOG_HANDLERS,
+        'level': os.environ.get('APP_LOG_LEVEL', 'INFO').upper(),
+    },
+}
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 

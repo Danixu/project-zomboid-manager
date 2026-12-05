@@ -2048,6 +2048,12 @@ msgstr "Actualización de ajustes de Sandbox"
 msgid "Application settings update"
 msgstr "Actualización de ajustes de la aplicación"
 
+msgid "Application logs"
+msgstr "Logs de la aplicación"
+
+msgid "Application log output, appended to"
+msgstr "Salida del log de la aplicación, añadida a"
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

@@ -17,6 +17,7 @@ file must never break the page.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import sqlite3
 from pathlib import Path
@@ -25,6 +26,8 @@ from django.conf import settings
 from PIL import Image
 
 from . import pz_config, pz_server, pz_stats, pz_users
+
+logger = logging.getLogger(__name__)
 
 CELL_SIZE = 300.0  # worldmap.xml/image cell grid (PZ CellGrid300)
 PREVIEW_MAX_WIDTH = 2200
@@ -177,7 +180,9 @@ def map_name(servername: str | None = None) -> str:
         if maps:
             return maps[0]
     except Exception:  # noqa: BLE001 - map name must never break the page
-        pass
+        logger.debug(
+            'Could not resolve the map name for %s', servername, exc_info=True
+        )
     return DEFAULT_MAP
 
 

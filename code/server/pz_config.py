@@ -20,8 +20,27 @@ import sys
 from pathlib import Path
 
 from django.conf import settings
+from django.db import DatabaseError
 
 logger = logging.getLogger(__name__)
+
+_DB_NOT_MIGRATED_MARKERS = (
+    'no such table',
+    'does not exist',
+    "doesn't exist",
+    'unknown table',
+)
+
+
+def _log_db_read_error(message: str, exc: DatabaseError, *args) -> None:
+    """Missing tables before migrate are expected; other DB errors are not."""
+    text = str(exc).lower()
+    level = (
+        logging.DEBUG
+        if any(marker in text for marker in _DB_NOT_MIGRATED_MARKERS)
+        else logging.WARNING
+    )
+    logger.log(level, message, *args, exc_info=True)
 
 
 # field: (label, section, kind, env_name, cli_arg, help)
@@ -407,8 +426,8 @@ def jvm_args(servername: str | None = None) -> list[str]:
                 f'-DprometheusPort={port}',
                 f'-DprometheusHost={host}',
             ])
-    except Exception:  # noqa: BLE001 - JVM args must never block startup
-        pass
+    except (TypeError, ValueError) as exc:
+        logger.warning('Ignoring invalid Prometheus JVM options: %s', exc)
     return args
 
 
@@ -530,7 +549,12 @@ def _saved(servername: str | None = None) -> dict[str, str]:
             if prof is None:
                 return {}
             data = dict(prof.settings or {})
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not load saved settings for profile %s',
+            exc,
+            servername or '(selected)',
+        )
         return {}
     out = {k: str(v) for k, v in data.items() if k in _ENV_NAMES}
     out['SERVERNAME'] = prof.name
@@ -851,8 +875,10 @@ def select_server(name: str) -> None:
     safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
     try:
         _select_only(safe)
-    except Exception:
-        pass
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not select server profile %s', exc, safe
+        )
 
 
 def list_network_ips() -> list[str]:
@@ -1122,7 +1148,10 @@ def profile(name: str) -> dict[str, str]:
         from .models import ServerProfile
         obj = ServerProfile.objects.filter(name=name).first()
         return dict(obj.settings or {}) if obj else {}
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read profile %s from the database', exc, name
+        )
         return {}
 
 
@@ -1130,7 +1159,10 @@ def selected_profile_name() -> str | None:
     try:
         prof = _selected_profile()
         return prof.name if prof else None
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read the selected server profile', exc
+        )
         return None
 
 
@@ -1153,8 +1185,10 @@ def disarm_server_preset() -> None:
             settings_map['SERVERPRESETREPLACE'] = '0'
             prof.settings = settings_map
             prof.save(update_fields=['settings', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not disarm the server preset replacement flag', exc
+        )
 
 
 def server_ini_path(servername: str | None = None) -> Path:
@@ -1399,7 +1433,10 @@ def app_setting(key: str, default=None):
     try:
         from .models import AppSetting
         obj = AppSetting.objects.filter(key=key).first()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read app setting %s from the database', exc, key
+        )
         return default
     if obj is None:
         return default
@@ -1414,8 +1451,8 @@ def set_app_setting(key: str, value: str) -> None:
         obj, _ = AppSetting.objects.get_or_create(key=key)
         obj.value = value
         obj.save(update_fields=['value', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError:
+        logger.exception('Could not persist app setting %s', key)
 
 
 def app_int(key: str, default: int) -> int:
@@ -1431,7 +1468,10 @@ def app_flag(key: str, default: bool = False) -> bool:
     try:
         from .models import AppSetting
         obj = AppSetting.objects.filter(key=key).first()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read app flag %s from the database', exc, key
+        )
         return default
     if obj is None:
         return default
@@ -1443,7 +1483,10 @@ def app_flag_set(key: str) -> bool:
     try:
         from .models import AppSetting
         return AppSetting.objects.filter(key=key).exists()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not check whether app flag %s exists', exc, key
+        )
         return False
 
 
@@ -1454,8 +1497,8 @@ def set_app_flag(key: str, value: bool) -> None:
         obj, _ = AppSetting.objects.get_or_create(key=key)
         obj.value = '1' if value else '0'
         obj.save(update_fields=['value', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError:
+        logger.exception('Could not persist app flag %s', key)
 
 
 def page_keys() -> set[str]:

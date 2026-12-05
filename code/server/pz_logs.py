@@ -136,9 +136,13 @@ def list_sources() -> list[dict]:
     return out
 
 
-def read_tail(source: str, max_lines: int = 300) -> tuple[int, list[str]]:
-    path = source_file(source)
+def read_tail_path(path: Path, max_lines: int = 300) -> tuple[int, list[str]]:
+    """Read the tail of an arbitrary log path using the shared reader."""
     return pz_server.read_log_tail(max_lines, log_path=path)
+
+
+def read_tail(source: str, max_lines: int = 300) -> tuple[int, list[str]]:
+    return read_tail_path(source_file(source), max_lines)
 
 
 # Maximum bytes read per incremental poll. A burst larger than this is
@@ -162,15 +166,14 @@ def _parse_cursor(value: str | None) -> tuple[int, int, int] | None:
     return parsed
 
 
-def read_tail_with_cursor(
-    source: str, max_lines: int = 300
+def read_tail_with_cursor_path(
+    path: Path, max_lines: int = 300
 ) -> tuple[int, list[str], str]:
-    """Return ``(total, tail, cursor)`` for the current log file.
+    """Return ``(total, tail, cursor)`` for an arbitrary log path.
 
     The cursor is opaque and includes the file identity (device + inode), so a
     rotated/replaced log triggers a reset on the next incremental read.
     """
-    path = source_file(source)
     try:
         max_lines = max(1, int(max_lines))
     except (TypeError, ValueError):
@@ -190,8 +193,14 @@ def read_tail_with_cursor(
     return total, list(tail), _cursor_token(st, offset)
 
 
-def read_since(source: str, cursor: str) -> dict | None:
-    """Read only the bytes appended after ``cursor``.
+def read_tail_with_cursor(
+    source: str, max_lines: int = 300
+) -> tuple[int, list[str], str]:
+    return read_tail_with_cursor_path(source_file(source), max_lines)
+
+
+def read_since_path(path: Path, cursor: str) -> dict | None:
+    """Read only the bytes appended after ``cursor`` for an arbitrary path.
 
     Returns ``None`` when the cursor is invalid or stale (the file was
     truncated or rotated); the caller should then fall back to a tail read.
@@ -202,7 +211,6 @@ def read_since(source: str, cursor: str) -> dict | None:
     if parsed is None:
         return None
     dev, ino, offset = parsed
-    path = source_file(source)
     try:
         with open(path, 'rb') as fh:
             st = os.fstat(fh.fileno())
@@ -223,3 +231,7 @@ def read_since(source: str, cursor: str) -> dict | None:
             }
     except OSError:
         return None
+
+
+def read_since(source: str, cursor: str) -> dict | None:
+    return read_since_path(source_file(source), cursor)

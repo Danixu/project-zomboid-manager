@@ -20,12 +20,21 @@ from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
+from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from ProjectZomboidManager.database import build_databases
 
-from . import audit, db_backup, metrics, metrics_sampler, pz_profiles, pz_server
+from . import (
+    audit,
+    db_backup,
+    metrics,
+    metrics_sampler,
+    pz_config,
+    pz_profiles,
+    pz_server,
+)
 from .models import AppSetting, AuditLog, SystemMetricSample
 
 # ---------------------------------------------------------------------------
@@ -559,6 +568,35 @@ class LoginBruteForceTests(TestCase):
             HTTP_X_FORWARDED_FOR='198.51.100.4',
         )
         self.assertEqual(response.status_code, 200)
+
+
+class PzConfigErrorLoggingTests(TestCase):
+    def test_app_setting_falls_back_and_logs_database_errors(self):
+        with mock.patch(
+            'server.models.AppSetting.objects.filter',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='WARNING') as logs:
+            self.assertEqual(
+                pz_config.app_setting('LOGIN_MAX_FAILURES', 'fallback'),
+                'fallback',
+            )
+        self.assertIn('LOGIN_MAX_FAILURES', '\n'.join(logs.output))
+
+    def test_set_app_setting_logs_database_errors_without_raising(self):
+        with mock.patch(
+            'server.models.AppSetting.objects.get_or_create',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='ERROR') as logs:
+            pz_config.set_app_setting('SOME_KEY', 'value')
+        self.assertIn('SOME_KEY', '\n'.join(logs.output))
+
+    def test_selected_profile_falls_back_and_logs_database_errors(self):
+        with mock.patch(
+            'server.models.ServerProfile.objects.filter',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='WARNING') as logs:
+            self.assertIsNone(pz_config.selected_profile_name())
+        self.assertIn('selected server profile', '\n'.join(logs.output))
 
 
 # ---------------------------------------------------------------------------
@@ -3373,6 +3411,65 @@ class ServerLogsViewTests(TestCase):
         read_since.assert_called_once_with('console', '1:2:9')
 
 
+class ApplicationLogsViewTests(TestCase):
+    def _user(self, name, permission='view_application_logs'):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        if permission:
+            user.user_permissions.add(Permission.objects.get(codename=permission))
+        return user
+
+    def test_page_renders_manager_log_without_source_selector(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('one application line\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs1'))
+                response = self.client.get(reverse('server:app-logs'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'one application line')
+        self.assertContains(response, reverse('server:app-logs-download'))
+        self.assertNotContains(response, 'id="logs-source"')
+
+    def test_page_requires_its_own_permission(self):
+        self.client.force_login(self._user('applogs2', permission=''))
+        self.assertEqual(
+            self.client.get(reverse('server:app-logs')).status_code, 403
+        )
+
+    def test_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('raw application log\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs3'))
+                response = self.client.get(reverse('server:app-logs-download'))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                b''.join(response.streaming_content),
+                b'raw application log\n',
+            )
+            self.assertIn('manager.log', response['Content-Disposition'])
+
+    def test_feed_tail_and_incremental_cursor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('first\nsecond\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs4'))
+                first = self.client.get(reverse('server:app-logs-feed')).json()
+                log.write_text('first\nsecond\nthird\n', encoding='utf-8')
+                second = self.client.get(
+                    reverse('server:app-logs-feed'),
+                    {'cursor': first['cursor']},
+                ).json()
+
+        self.assertEqual(first['lines'], ['first', 'second'])
+        self.assertTrue(first['reset'])
+        self.assertEqual(second['lines'], ['third'])
+        self.assertFalse(second['reset'])
+
+
 # ---------------------------------------------------------------------------
 # Home dashboard
 # ---------------------------------------------------------------------------
@@ -5107,7 +5204,7 @@ class PzModsTests(TestCase):
 # Phase 3: full INI editor, Sandbox editor, content browser, Prometheus
 # ---------------------------------------------------------------------------
 
-from . import pz_config, pz_content, pz_ini_editor, pz_prometheus, pz_sandbox  # noqa: E402
+from . import pz_content, pz_ini_editor, pz_prometheus, pz_sandbox  # noqa: E402
 
 
 class IniEditorTests(TestCase):

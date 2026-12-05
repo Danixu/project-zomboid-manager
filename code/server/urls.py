@@ -64,6 +64,9 @@ urlpatterns = [
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
     path('logs/download/', views.pz_logs_download, name='pz-logs-download'),
+    path('app-logs/', views.app_logs, name='app-logs'),
+    path('app-logs/feed/', views.app_logs_feed, name='app-logs-feed'),
+    path('app-logs/download/', views.app_logs_download, name='app-logs-download'),
     # PZ live statistics + runtime options.
     path('pz-status/', views.pz_status, name='pz-status'),
     path('pz-status/data/', views.pz_status_data, name='pz-status-data'),
