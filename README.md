@@ -491,8 +491,8 @@ Entries are kept for **90 days** by default. Change
 `AUDIT_LOG_RETENTION_DAYS` in **Application settings → Audit**; the minimum is
 1 day. Old entries are pruned automatically as new ones are written.
 
-Manager logs (the Python/Django loggers, including the errors reviewed in
-IMP-015) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
+Manager logs (the Python/Django loggers, including the errors shown in the
+Application logs view) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
 keeping 5 files** by default. The size and number of rotated files are editable
 in **Application settings → Logs** and apply immediately. They are available
 under **Application logs**, with its own `server.view_application_logs`
