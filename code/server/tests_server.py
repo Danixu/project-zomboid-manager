@@ -1451,6 +1451,18 @@ class PzLocaleOptionsTests(TestCase):
                          ['en_US.UTF-8', 'es_ES.UTF-8'])
         self.assertEqual([o['label'] for o in options], ['English', 'Español'])
 
+    def test_argentina_spanish_is_exposed(self):
+        with mock.patch.object(
+            pz_config, 'list_locales',
+            return_value=['en_US.UTF-8', 'es_AR.UTF-8'],
+        ), mock.patch.object(
+            pz_config, 'list_pz_languages', return_value=['AR', 'EN'],
+        ):
+            options = pz_config.list_locale_options()
+        ar = next(item for item in options if item['code'] == 'AR')
+        self.assertEqual(ar['value'], 'es_AR.UTF-8')
+        self.assertEqual(ar['label'], 'Español (Argentina)')
+
     def test_generated_locale_not_shipped_by_pz_is_omitted(self):
         with mock.patch.object(pz_config, 'list_locales',
                                return_value=['en_US.UTF-8', 'fr_FR.UTF-8']), \

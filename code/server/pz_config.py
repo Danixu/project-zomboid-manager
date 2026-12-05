@@ -1410,7 +1410,7 @@ def list_locales() -> list[str]:
 # Only languages PZ actually ships are offered, and only when the locale is
 # generated in the image (glibc silently ignores missing locales).
 PZ_LANGUAGES: dict[str, tuple[str, str]] = {
-    'AR': ('ar_SA.UTF-8', 'العربية'),
+    'AR': ('es_AR.UTF-8', 'Español (Argentina)'),
     'CA': ('ca_ES.UTF-8', 'Català'),
     'CH': ('zh_TW.UTF-8', '中文（繁體）'),
     'CN': ('zh_CN.UTF-8', '中文（简体）'),
