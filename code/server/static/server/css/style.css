@@ -214,9 +214,14 @@ body::before {
 }
 .btn-primary { background: linear-gradient(180deg, var(--accent-2), var(--accent)); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { border-color: var(--accent-2); background: linear-gradient(180deg, #b8d84a, var(--accent-2)); }
-.btn-ghost { background: transparent; }
-.btn-danger { background: transparent; border-color: var(--danger-line); color: var(--danger-2); }
-.btn-danger:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+.btn-ghost { background: var(--panel-2); }
+.btn-ghost:hover { background: var(--panel-3); }
+.btn-danger { background: var(--panel-2); border-color: var(--danger-line); color: var(--danger-2); }
+.btn-danger:hover {
+  border-color: var(--danger-line);
+  background-color: var(--panel-2);
+  background-image: linear-gradient(var(--danger-soft), var(--danger-soft));
+}
 .btn-block { width: 100%; }
 
 /* Forms */
@@ -522,6 +527,20 @@ dialog.modal .stack { max-width: none; width: 100%; }
   --danger-soft: rgba(181, 35, 31, .10);
 }
 [data-theme="light"] body { color-scheme: light; }
+/* Light theme: ghost/transparent buttons need a visible surface. */
+[data-theme="light"] .btn-ghost {
+  background: #e8e8dd;
+  border-color: #b4b4a4;
+}
+[data-theme="light"] .btn-ghost:hover {
+  background: #dcdccf;
+  border-color: var(--accent);
+}
+[data-theme="light"] .btn-primary { color: #17220a; }
+[data-theme="light"] .btn-danger { background: #f8ebe9; }
+[data-theme="light"] .btn-danger:hover { background: #f3dedb; }
+[data-theme="light"] .btn-danger-ghost { background: #f6e9e7; border-color: #e0b4ae; }
+[data-theme="light"] .btn-danger-ghost:hover { background: #f1dbd7; }
 [data-theme="light"] .topbar { background: rgba(243, 243, 238, .8); }
 [data-theme="light"] .settings-savebar { background: rgba(243, 243, 238, .94); }
 [data-theme="light"] dialog.modal::backdrop { background: rgba(20, 22, 18, .45); }
@@ -1317,8 +1336,12 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-recipe-detail-row td { background: var(--panel); padding: .65rem .8rem; }
 .cfg-delete-profile { color: var(--danger-2); }
 .cfg-delete-profile:hover { background: var(--danger-soft); border-color: var(--danger-line); }
-.btn-danger-ghost { background: transparent; border-color: transparent; color: var(--danger-2); }
-.btn-danger-ghost:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+.btn-danger-ghost { background: var(--panel-2); border-color: transparent; color: var(--danger-2); }
+.btn-danger-ghost:hover {
+  border-color: var(--danger-line);
+  background-color: var(--panel-2);
+  background-image: linear-gradient(var(--danger-soft), var(--danger-soft));
+}
 #pz-compare-dialog { max-width: min(72rem, 96vw); }
 .pz-compare-table td { vertical-align: top; }
 .pz-compare-table .badge { white-space: nowrap; }
