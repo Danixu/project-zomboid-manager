@@ -1165,6 +1165,28 @@ class HeaderRestartButtonTests(TestCase):
             response = self.client.get(reverse('server:profile'))
         self.assertNotContains(response, 'id="pz-restart-btn" disabled')
 
+    def test_restart_is_disabled_while_stopping(self):
+        self.client.force_login(self._user('header3'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=True), \
+             mock.patch('server.pz_server.get_pz_version', return_value='42.22.2'):
+            response = self.client.get(reverse('server:profile'))
+        self.assertContains(response, 'id="pz-restart-btn" disabled')
+
+
+class ToastMessageTests(TestCase):
+    def test_django_messages_render_as_toast(self):
+        user = get_user_model().objects.create_user(username='toast1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_status'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_server.is_running', return_value=True):
+            response = self.client.post(reverse('server:pz-start'), follow=True)
+        self.assertContains(response, 'id="toast-stack"')
+        self.assertContains(response, 'toast toast-info')
+        self.assertContains(response, 'toast-msg')
+        self.assertContains(response, 'data-toast-close')
+
 
 class PresetTranslationTests(TestCase):
     def setUp(self):
@@ -2226,6 +2248,50 @@ class PzStopViewTests(TestCase):
         self.assertEqual(res.status_code, 200)
         restart.assert_called_once()
 
+    def test_ajax_start_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxstart'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.start_server_async') as start:
+            res = self.client.post(
+                reverse('server:pz-start'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Type'], 'application/json')
+        self.assertTrue(res.json()['ok'])
+        self.assertTrue(res.json()['message'])
+        self.assertEqual(res.json()['level'], 'success')
+        start.assert_called_once()
+
+    def test_ajax_stop_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxstop'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.stop_server_async') as stop:
+            res = self.client.post(
+                reverse('server:pz-stop'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['ok'])
+        self.assertEqual(res.json()['level'], 'success')
+        stop.assert_called_once()
+
+    def test_ajax_restart_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxrestart'))
+        with mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.restart_server_async') as restart:
+            res = self.client.post(
+                reverse('server:pz-restart'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['ok'])
+        self.assertEqual(res.json()['level'], 'success')
+        restart.assert_called_once()
+
 
 class PzUserTransportTests(TestCase):
     def setUp(self):
@@ -2820,13 +2886,34 @@ class ServerLogsViewTests(TestCase):
         with mock.patch(
             'server.pz_logs.source_file', return_value=Path('/tmp/pz-server.log'),
         ), mock.patch(
-            'server.pz_logs.read_tail', return_value=(2, ['a', 'b']),
+            'server.pz_logs.read_tail_with_cursor',
+            return_value=(2, ['a', 'b'], '1:2:9'),
         ):
             response = self.client.get(reverse('server:pz-logs-feed'))
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data['lines'], ['a', 'b'])
         self.assertEqual(data['total'], 2)
+        self.assertEqual(data['cursor'], '1:2:9')
+        self.assertTrue(data['reset'])
+
+    def test_logs_feed_with_cursor_returns_only_new_lines(self):
+        self.client.force_login(self._user('logs5'))
+        with mock.patch(
+            'server.pz_logs.source_file', return_value=Path('/tmp/pz-server.log'),
+        ), mock.patch(
+            'server.pz_logs.read_since',
+            return_value={'lines': ['new line'], 'cursor': '1:2:20'},
+        ) as read_since:
+            response = self.client.get(
+                reverse('server:pz-logs-feed'), {'cursor': '1:2:9'},
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['lines'], ['new line'])
+        self.assertEqual(data['cursor'], '1:2:20')
+        self.assertFalse(data['reset'])
+        read_since.assert_called_once_with('console', '1:2:9')
 
 
 # ---------------------------------------------------------------------------
@@ -3481,6 +3568,75 @@ class LogSourceTests(TestCase):
     def test_unknown_source(self):
         with self.assertRaises(pz_logs.LogSourceError):
             pz_logs.source_file('../etc/passwd')
+
+
+class LogIncrementalReadTests(TestCase):
+    def _read(self, path):
+        with mock.patch('server.pz_logs.source_file', return_value=path):
+            return pz_logs.read_tail_with_cursor('console', 10)
+
+    def _since(self, path, cursor):
+        with mock.patch('server.pz_logs.source_file', return_value=path):
+            return pz_logs.read_since('console', cursor)
+
+    def test_reads_only_appended_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\ntwo\n')
+            total, lines, cursor = self._read(path)
+            self.assertEqual((total, lines), (2, ['one', 'two']))
+
+            with path.open('a') as fh:
+                fh.write('three\n')
+            data = self._since(path, cursor)
+        self.assertIsNotNone(data)
+        self.assertEqual(data['lines'], ['three'])
+
+    def test_leaves_incomplete_last_line_for_next_poll(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\n')
+            _total, _lines, cursor = self._read(path)
+
+            with path.open('a') as fh:
+                fh.write('partial')
+            first = self._since(path, cursor)
+            self.assertEqual(first['lines'], [])
+
+            with path.open('a') as fh:
+                fh.write(' done\n')
+            second = self._since(path, first['cursor'])
+        self.assertEqual(second['lines'], ['partial done'])
+
+    def test_stale_cursor_after_truncation_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\ntwo\n')
+            _total, _lines, cursor = self._read(path)
+
+            path.write_text('new\n')
+            self.assertIsNone(self._since(path, cursor))
+
+    def test_stale_cursor_after_rotation_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / 'console.txt'
+            old.write_text('one\n')
+            _total, _lines, cursor = self._read(old)
+
+            rotated = Path(tmp) / 'console-2026.txt'
+            rotated.write_text('replaced\n')
+            self.assertIsNone(self._since(rotated, cursor))
+
+    def test_invalid_cursor_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\n')
+            self.assertIsNone(self._since(path, 'not-a-cursor'))
+
+    def test_missing_file_returns_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'missing.txt'
+            self.assertEqual(self._read(path), (0, [], ''))
 
 
 class BackupsTests(TestCase):

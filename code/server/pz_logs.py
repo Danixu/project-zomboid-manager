@@ -17,6 +17,8 @@ Only these known sources can be read/downloaded; arbitrary paths are rejected.
 
 from __future__ import annotations
 
+import os
+from collections import deque
 from pathlib import Path
 
 from . import pz_config, pz_server
@@ -137,3 +139,87 @@ def list_sources() -> list[dict]:
 def read_tail(source: str, max_lines: int = 300) -> tuple[int, list[str]]:
     path = source_file(source)
     return pz_server.read_log_tail(max_lines, log_path=path)
+
+
+# Maximum bytes read per incremental poll. A burst larger than this is
+# returned over several polls instead of loading the whole file at once.
+LOG_READ_CHUNK = 512 * 1024
+
+
+def _cursor_token(st: os.stat_result, offset: int) -> str:
+    """Opaque cursor: file identity + byte offset."""
+    return f'{st.st_dev:x}:{st.st_ino:x}:{offset:d}'
+
+
+def _parse_cursor(value: str | None) -> tuple[int, int, int] | None:
+    try:
+        dev, ino, offset = str(value or '').split(':', 2)
+        parsed = (int(dev, 16), int(ino, 16), int(offset))
+    except (TypeError, ValueError):
+        return None
+    if parsed[2] < 0:
+        return None
+    return parsed
+
+
+def read_tail_with_cursor(
+    source: str, max_lines: int = 300
+) -> tuple[int, list[str], str]:
+    """Return ``(total, tail, cursor)`` for the current log file.
+
+    The cursor is opaque and includes the file identity (device + inode), so a
+    rotated/replaced log triggers a reset on the next incremental read.
+    """
+    path = source_file(source)
+    try:
+        max_lines = max(1, int(max_lines))
+    except (TypeError, ValueError):
+        max_lines = 300
+    tail: deque[str] = deque(maxlen=max_lines)
+    total = 0
+    offset = 0
+    try:
+        with open(path, 'rb') as fh:
+            st = os.fstat(fh.fileno())
+            for raw in fh:
+                total += 1
+                tail.append(raw.rstrip(b'\r\n').decode('utf-8', errors='replace'))
+            offset = fh.tell()
+    except OSError:
+        return 0, [], ''
+    return total, list(tail), _cursor_token(st, offset)
+
+
+def read_since(source: str, cursor: str) -> dict | None:
+    """Read only the bytes appended after ``cursor``.
+
+    Returns ``None`` when the cursor is invalid or stale (the file was
+    truncated or rotated); the caller should then fall back to a tail read.
+    Lines without a trailing newline are left for the next poll so a
+    half-written line is not displayed twice.
+    """
+    parsed = _parse_cursor(cursor)
+    if parsed is None:
+        return None
+    dev, ino, offset = parsed
+    path = source_file(source)
+    try:
+        with open(path, 'rb') as fh:
+            st = os.fstat(fh.fileno())
+            if (st.st_dev, st.st_ino) != (dev, ino) or st.st_size < offset:
+                return None
+            fh.seek(offset)
+            data = fh.read(LOG_READ_CHUNK)
+            if not data:
+                return {'lines': [], 'cursor': _cursor_token(st, offset)}
+            last_newline = data.rfind(b'\n')
+            if last_newline < 0:
+                return {'lines': [], 'cursor': _cursor_token(st, offset)}
+            complete = data[:last_newline + 1]
+            lines = complete.decode('utf-8', errors='replace').splitlines()
+            return {
+                'lines': lines,
+                'cursor': _cursor_token(st, offset + len(complete)),
+            }
+    except OSError:
+        return None

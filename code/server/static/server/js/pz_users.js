@@ -50,6 +50,7 @@
     consoleReady: ds.i18nConsoleReady || 'Console ready',
     noTransport: ds.i18nNoTransport || 'No RCON or console transport available.',
     sentConsole: ds.i18nSentConsole || 'Sent via console (no RCON confirmation).',
+    actionDone: ds.i18nActionDone || 'Action completed.',
     notRunning: ds.i18nNotRunning || 'Project Zomboid server is not running.',
     unknownActive: ds.i18nUnknownActive || 'Cannot determine which profile the server is using.',
     lockedGeneric: ds.i18nLockedGeneric || 'User management is locked.',
@@ -103,6 +104,12 @@
     var item = box.querySelector('li');
     if (item) { item.textContent = text || ''; item.className = kind || 'error'; }
     box.hidden = !text;
+  }
+  function notify(text, type) {
+    if (!text) return;
+    if (window.pzToast) { window.pzToast(text, type); return; }
+    if (type === 'error') setMsg('pzu-error', text, 'error');
+    else setMsg('pzu-notice', text, 'success');
   }
 
   // ---------- action dialog ----------
@@ -609,16 +616,20 @@
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: T.error }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
         if (d.lock) { renderLock(d.lock, d.transport); scheduleRetry(d.lock); }
-        if (!d.ok) { setMsg('pzu-error', d.error || T.error, 'error'); setMsg('pzu-notice', '', 'success'); }
-        else {
+        if (!d.ok) {
+          setMsg('pzu-error', '', 'error'); setMsg('pzu-notice', '', 'success');
+          notify(d.error || T.error, 'error');
+        } else {
           setMsg('pzu-error', '', 'error');
-          setMsg('pzu-notice', d.transport === 'console' ? T.sentConsole : '', 'success');
+          setMsg('pzu-notice', '', 'success');
+          notify(d.transport === 'console' ? T.sentConsole : T.actionDone,
+                 d.transport === 'console' ? 'warning' : 'success');
           if (d.bans) renderBans(d.bans);
           if (d.allowed_steamids) renderAllowed(d.allowed_steamids);
           if (d.users) renderUsers(d.users); else refresh();
         }
       })
-      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
+      .catch(function (e) { notify(String(e), 'error'); });
   }
 
   // ---------- load ----------

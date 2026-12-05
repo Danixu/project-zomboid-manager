@@ -52,7 +52,7 @@
     follow: true,
     filter: '',
     level: '',
-    lastKey: null
+    cursor: ''
   };
 
   var LEVEL_PATTERNS = {
@@ -116,11 +116,13 @@
     if (pauseBtn) pauseBtn.textContent = state.live ? T.pause : T.resume;
   }
 
-  async function loadFeed(force) {
-    if (!force && (!state.live || document.hidden)) return;
+  async function loadFeed(mode) {
+    if (mode !== 'tail' && (!state.live || document.hidden)) return;
+    var useCursor = mode !== 'tail' && !!state.cursor;
     try {
       var url = feedUrl + '?lines=' + encodeURIComponent(state.linesTarget) +
         '&source=' + encodeURIComponent(state.source);
+      if (useCursor) url += '&cursor=' + encodeURIComponent(state.cursor);
       var res = await fetch(url, {
         credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -128,16 +130,22 @@
       if (!res.ok) throw new Error('http ' + res.status);
       var data = await res.json();
       var lines = data.lines || [];
-      var key = String(data.total || 0) + '|' + lines.length + '|' +
-        (lines.length ? lines[lines.length - 1] : '');
       state.connected = true;
-      state.total = Number(data.total) || 0;
-      state.hasMore = !!data.has_more;
-      if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+      if (data.cursor) state.cursor = data.cursor;
       if (logPathEl && data.log_path !== undefined) logPathEl.textContent = data.log_path || '—';
-      if (key !== state.lastKey || force) {
+      if (data.reset || !useCursor) {
         state.lines = lines;
-        state.lastKey = key;
+        state.total = Number(data.total) || 0;
+        state.hasMore = !!data.has_more;
+        if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+        render(false);
+      } else if (lines.length) {
+        state.lines = state.lines.concat(lines);
+        if (state.lines.length > state.maxLines) {
+          state.lines = state.lines.slice(-state.maxLines);
+        }
+        state.total += lines.length;
+        state.hasMore = state.total > state.linesTarget;
         render(false);
       }
       setLiveBadge();
@@ -150,11 +158,11 @@
   pauseBtn.addEventListener('click', function () {
     state.live = !state.live;
     setLiveBadge();
-    if (state.live) loadFeed(true);
+    if (state.live) loadFeed();
   });
 
   refreshBtn.addEventListener('click', function () {
-    loadFeed(true);
+    loadFeed('tail');
   });
 
   copyBtn.addEventListener('click', function () {
@@ -188,7 +196,7 @@
       state.maxLines,
       Math.max(state.linesTarget + state.step, state.nextLines)
     );
-    loadFeed(true).finally(function () { moreBtn.disabled = false; });
+    loadFeed('tail').finally(function () { moreBtn.disabled = false; });
   });
 
   if (sourceSelect) {
@@ -199,7 +207,7 @@
       state.hasMore = false;
       state.linesTarget = Number(ds.lines) || 300;
       state.nextLines = state.linesTarget;
-      state.lastKey = null;
+      state.cursor = '';
       pre.textContent = '';
       if (downloadLink && downloadUrl) {
         downloadLink.href = downloadUrl + '?source=' + encodeURIComponent(state.source);
@@ -209,7 +217,7 @@
         url.searchParams.set('source', state.source);
         window.history.replaceState({}, '', url.toString());
       } catch (e) { /* ignore */ }
-      loadFeed(true);
+      loadFeed('tail');
     });
   }
 
@@ -261,7 +269,7 @@
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) loadFeed(false);
+    if (!document.hidden) loadFeed();
   });
 
   document.addEventListener('keydown', function (event) {
@@ -275,6 +283,6 @@
   if (wrapCheckbox) wrapCheckbox.checked = !pre.classList.contains('nowrap');
   render(false);
   setLiveBadge();
-  loadFeed(true);
-  window.setInterval(function () { loadFeed(false); }, 1000);
+  loadFeed('tail');
+  window.setInterval(function () { loadFeed(); }, 1000);
 })();

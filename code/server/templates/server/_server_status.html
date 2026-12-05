@@ -35,7 +35,7 @@
   <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if not pz_running %} disabled{% endif %}>{% trans "Restart" %}</button>
+    <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if not pz_running or pz_stopping or pz_starting %} disabled{% endif %}>{% trans "Restart" %}</button>
   </form>
   {% endif %}
 </div>

@@ -70,19 +70,41 @@ def _redirect_after(request):
         return redirect(next_url)
     return redirect(reverse('server:home'))
 
+
+def _is_ajax(request) -> bool:
+    """True for the header controls' fetch() requests (JSON response)."""
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+
+def _action_response(request, message: str, level: str = 'info'):
+    """Return JSON for AJAX controls, or the normal message + redirect."""
+    if _is_ajax(request):
+        return JsonResponse({'ok': True, 'message': str(message), 'level': level})
+    if level == 'success':
+        messages.success(request, message)
+    elif level == 'error':
+        messages.error(request, message)
+    else:
+        messages.info(request, message)
+    return _redirect_after(request)
+
+
 @login_required
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_start(request):
     if pz_server.is_running():
-        messages.info(request, _('The server is already running.'))
+        message = _('The server is already running.')
+        level = 'info'
     elif pz_server.is_starting():
-        messages.info(request, _('The server is already starting.'))
+        message = _('The server is already starting.')
+        level = 'info'
     else:
         # Non-blocking: kick off start_server (with retries) in the background.
         pz_server.start_server_async()
-        messages.info(request, _('Starting server...'))
-    return _redirect_after(request)
+        message = _('Starting server...')
+        level = 'success'
+    return _action_response(request, message, level)
 
 
 @login_required
@@ -92,13 +114,16 @@ def pz_stop(request):
     # Graceful stop can wait up to 60s for the world save; do it in the
     # background so the HTTP request returns immediately.
     if pz_server.is_stopping():
-        messages.info(request, _('The server is already stopping.'))
+        message = _('The server is already stopping.')
+        level = 'info'
     elif not (pz_server.is_running() or pz_server.is_starting()):
-        messages.info(request, _('The server was not running.'))
+        message = _('The server was not running.')
+        level = 'info'
     else:
         pz_server.stop_server_async()
-        messages.info(request, _('Stopping server (saving world)...'))
-    return _redirect_after(request)
+        message = _('Stopping server (saving world)...')
+        level = 'success'
+    return _action_response(request, message, level)
 
 
 @login_required
@@ -106,11 +131,13 @@ def pz_stop(request):
 @require_POST
 def pz_restart(request):
     if pz_server.is_stopping():
-        messages.info(request, _('The server is already stopping.'))
+        message = _('The server is already stopping.')
+        level = 'info'
     else:
         pz_server.restart_server_async()
-        messages.info(request, _('Restarting server...'))
-    return _redirect_after(request)
+        message = _('Restarting server...')
+        level = 'success'
+    return _action_response(request, message, level)
 
 
 _LOG_SOURCE_LABELS = {
@@ -141,10 +168,10 @@ def _read_log_source(source: str, lines: int):
 
     try:
         path = pz_logs.source_file(source)
-        total, log_lines = pz_logs.read_tail(source, lines)
-        return path, total, log_lines
+        total, log_lines, cursor = pz_logs.read_tail_with_cursor(source, lines)
+        return path, total, log_lines, cursor
     except pz_logs.LogSourceError:
-        return None, 0, []
+        return None, 0, [], ''
 
 
 @login_required
@@ -165,7 +192,7 @@ def pz_logs(request):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    path, total, log_lines = _read_log_source(source, lines)
+    path, total, log_lines, _cursor = _read_log_source(source, lines)
     context = {
         'log_lines': log_lines,
         'lines': lines,
@@ -202,9 +229,12 @@ def pz_logs_download(request):
 @login_required
 @permission_required('server.view_server_logs', raise_exception=False)
 def pz_logs_feed(request):
-    """JSON feed of the current PZ log tail for real-time updates.
+    """JSON feed of the current PZ log.
 
-    GET + login (same clamping as `pz_logs`). Returns the last N lines.
+    Without ``cursor`` it returns the last N lines plus an opaque cursor.
+    With ``cursor`` it returns only the lines appended since then. If the
+    cursor is stale (log rotated/truncated) the response falls back to a tail
+    with ``reset=true`` so the client can replace its buffer.
     """
     from . import pz_logs
 
@@ -215,13 +245,37 @@ def pz_logs_feed(request):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    path, total, log_lines = _read_log_source(source, lines)
+    cursor = (request.GET.get('cursor') or '').strip()
+    if cursor:
+        try:
+            incremental = pz_logs.read_since(source, cursor)
+            log_path = str(pz_logs.source_file(source))
+        except pz_logs.LogSourceError:
+            incremental = None
+            log_path = ''
+        if incremental is not None:
+            return JsonResponse({
+                'lines': incremental['lines'],
+                'cursor': incremental['cursor'],
+                'reset': False,
+                'total': None,
+                'shown': len(incremental['lines']),
+                'log_path': log_path,
+                'source': source,
+                'available': bool(log_path),
+                'pz_running': pz_server.is_running(),
+                'pz_version': pz_server.get_pz_version(),
+            })
+
+    path, total, log_lines, cursor = _read_log_source(source, lines)
     return JsonResponse({
         'lines': log_lines,
         'total': total,
         'shown': len(log_lines),
         'has_more': total > lines,
         'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'cursor': cursor,
+        'reset': True,
         'log_path': str(path) if path else '',
         'source': source,
         'available': path is not None,

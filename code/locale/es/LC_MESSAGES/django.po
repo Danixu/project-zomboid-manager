@@ -3129,3 +3129,12 @@ msgstr "Solo hay una ejecución registrada. El diff estará disponible tras el p
 
 msgid "No world registry log found."
 msgstr "No se encontró el registro de objetos del mundo."
+
+msgid "Action failed. Check the server status."
+msgstr "La acción falló. Comprueba el estado del servidor."
+
+msgid "Dismiss"
+msgstr "Cerrar"
+
+msgid "Action completed."
+msgstr "Acción completada."
