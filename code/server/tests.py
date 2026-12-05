@@ -1540,7 +1540,7 @@ class SelfManagedModsIniTests(TestCase):
         path = self._seed('Mods=Old\nWorkshopItems=111\n')
         self._write({'SELF_MANAGED_MODS': '0', 'MOD_IDS': 'newmod', 'WORKSHOP_IDS': '222'})
         text = path.read_text()
-        self.assertIn('Mods=newmod', text)
+        self.assertIn('Mods=\\newmod', text)
         self.assertIn('WorkshopItems=222', text)
         self.assertNotIn('Mods=Old', text)
 
@@ -2625,7 +2625,7 @@ class AddModsTests(TestCase):
             self.assertTrue(ini.is_file())
             text = ini.read_text()
             self.assertIn('WorkshopItems=111', text)
-            self.assertIn('Mods=A;B', text)
+            self.assertIn('Mods=\\A;\\B', text)
         self.assertEqual(result['workshop_ids'], ['111'])
         self.assertEqual(result['mod_ids'], ['A', 'B'])
         profile = ServerProfile.objects.get(name='servertest')
@@ -2655,13 +2655,83 @@ class RemoveModsTests(TestCase):
             ini = cache / 'Server' / 'servertest.ini'
             text = ini.read_text()
             self.assertIn('WorkshopItems=222', text)
-            self.assertIn('Mods=B', text)
+            self.assertIn('Mods=\\B', text)
             self.assertNotIn('WorkshopItems=111', text)
         self.assertEqual(result['workshop_ids'], ['222'])
         self.assertEqual(result['mod_ids'], ['B'])
         profile = ServerProfile.objects.get(name='servertest')
         self.assertEqual(profile.settings['WORKSHOP_IDS'], '222')
         self.assertEqual(profile.settings['MOD_IDS'], 'B')
+
+
+class ModIdFormatTests(TestCase):
+    """B42 requires ``\\Mod`` entries in the INI, but stores plain IDs."""
+
+    def test_normalize_and_format(self):
+        from . import pz_config
+        self.assertEqual(pz_config.normalize_mod_ids('\\A;B;\\A'), ['A', 'B'])
+        self.assertEqual(pz_config.format_mod_ids(['A', '\\B']), '\\A;\\B')
+
+    def test_env_uses_b42_prefix(self):
+        from . import pz_config
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'MOD_IDS': 'A;B', 'WORKSHOP_IDS': '1'},
+        ):
+            env = pz_config.env()
+        self.assertEqual(env['MOD_IDS'], '\\A;\\B')
+        self.assertEqual(env['WORKSHOP_IDS'], '1')
+
+    def test_write_server_ini_prefixes_every_mod_once(self):
+        from . import pz_config
+        from .models import ServerProfile
+        ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={'SELF_MANAGED_MODS': '0'},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                path = pz_config.write_server_ini(
+                    {'MOD_IDS': '\\A;B', 'WORKSHOP_IDS': '111'},
+                    servername='servertest',
+                )
+            text = path.read_text()
+        self.assertIn('Mods=\\A;\\B', text)
+        self.assertIn('WorkshopItems=111', text)
+
+    def test_ini_prefixed_mods_are_read_without_prefix(self):
+        from . import pz_config
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            (cache / 'Server').mkdir(parents=True)
+            (cache / 'Server' / 'servertest.ini').write_text(
+                'Mods=\\A;\\B\n', encoding='utf-8',
+            )
+            with mock.patch('server.pz_config._cache_dir', return_value=cache):
+                self.assertEqual(pz_config._from_ini('servertest')['MOD_IDS'], 'A;B')
+
+    def test_remove_mods_matches_legacy_prefixed_ids(self):
+        from . import pz_config
+        from .models import ServerProfile
+        ServerProfile.objects.create(
+            name='servertest', is_selected=True,
+            settings={
+                'WORKSHOP_IDS': '111',
+                'MOD_IDS': '\\A;\\B',
+                'SELF_MANAGED_MODS': '0',
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 mock.patch('server.pz_config.read_server_ini', return_value={}):
+                result = pz_config.remove_mods(
+                    [], ['A'], servername='servertest',
+                )
+            text = (cache / 'Server' / 'servertest.ini').read_text()
+        self.assertEqual(result['mod_ids'], ['B'])
+        self.assertIn('Mods=\\B', text)
 
 
 class WorkshopRemoveViewTests(TestCase):
@@ -4183,6 +4253,16 @@ class IniEditorTests(TestCase):
             text = path.read_text(encoding='utf-8')
         self.assertIn('Mods=A;', text)
         self.assertIn('WorkshopItems=1;', text)
+
+    def test_mods_get_b42_backslash_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'servertest.ini'
+            path.write_text('Mods=A;B\nWorkshopItems=1\n', encoding='utf-8')
+            with mock.patch('server.pz_config.server_ini_path', return_value=path):
+                pz_ini_editor.write_values({'Mods': '\\A;B'})
+            text = path.read_text(encoding='utf-8')
+        self.assertIn('Mods=\\A;\\B', text)
+        self.assertIn('WorkshopItems=1', text)
 
 
 class AdvancedOptionsViewTests(TestCase):

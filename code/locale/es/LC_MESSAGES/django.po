@@ -1658,8 +1658,8 @@ msgstr "Carpetas de mods a cargar, p. ej. workshop,steam,mods."
 msgid ";-separated Steam Workshop item IDs; empty clears."
 msgstr "IDs de elementos de Steam Workshop separados por «;»; vacío los borra."
 
-msgid ";-separated mod IDs; B42 entries prefixed with backslashes; empty clears."
-msgstr "IDs de mods separados por «;»; las entradas de B42 llevan barra invertida; vacío los borra."
+msgid ";-separated mod IDs; B42 backslashes are added automatically; empty clears."
+msgstr "IDs de mods separados por «;»; las barras invertidas de B42 se añaden automáticamente; vacío los borra."
 
 msgid "Steam update branch; empty = public, or a pre-release branch (e.g. pre-release)."
 msgstr "Rama de actualización de Steam; vacío = pública, o una rama pre-release (p. ej. pre-release)."

@@ -112,7 +112,7 @@ SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
    {'name': 'MOD_IDS',
     'label': 'Mod IDs',
     'kind': 'text',
-    'help': ';-separated mod IDs; B42 entries prefixed with backslashes; empty clears.'}]),
+    'help': ';-separated mod IDs; B42 backslashes are added automatically; empty clears.'}]),
  ('Updates',
   [{'name': 'STEAMAPPBRANCH',
     'label': 'Update branch',
@@ -346,6 +346,8 @@ def save(post) -> dict[str, str]:
                 out[name] = '1' if (post.get(name) in ('1', 'on', 'true', 'True')) else '0'
             else:
                 val = (post.get(name) or '').strip()
+                if name == 'MOD_IDS' and val:
+                    val = ';'.join(normalize_mod_ids(val))
                 if val:
                     out[name] = val
     # All options are tied to this server profile (keyed by SERVERNAME).
@@ -372,7 +374,10 @@ def env() -> dict[str, str]:
     """Env overrides for the PZ subprocess (only set keys)."""
     data = load()
     # booleans: pass explicit 1/0 only if user set them; '0' still meaningful
-    return {k: v for k, v in data.items() if v != ''}
+    out = {k: v for k, v in data.items() if v != ''}
+    if out.get('MOD_IDS'):
+        out['MOD_IDS'] = format_mod_ids(out['MOD_IDS'])
+    return out
 
 
 def jvm_args(servername: str | None = None) -> list[str]:
@@ -491,6 +496,8 @@ def _from_ini(servername: str | None = None) -> dict[str, str]:
             out[field] = '1' if value.strip().lower() == 'true' else '0'
         elif field == 'PUBLICDESCRIPTION':
             out[field] = value.replace('\\n', '\n')  # PZ `\n` -> show as multi-line in UI
+        elif field == 'MOD_IDS':
+            out[field] = ';'.join(normalize_mod_ids(value))
         else:
             out[field] = value
     return out
@@ -913,6 +920,31 @@ def _clean_id_list(values) -> list[str]:
     return out
 
 
+def normalize_mod_ids(values) -> list[str]:
+    """Normalize mod IDs for storage/display (no ``;`` or B42 ``\\`` prefix).
+
+    B42 requires ``Mods=\\ModA;\\ModB`` in the server INI, but the backslash is
+    only a serialization detail: profiles, comparisons and the UI keep the
+    plain mod ID.
+    """
+    if isinstance(values, str):
+        values = values.split(';')
+    out: list[str] = []
+    for value in values or []:
+        for item in str(value or '').split(';'):
+            text = item.strip().lstrip('\\').strip()
+            if not text or any(ch in text for ch in (';', '\r', '\n')):
+                continue
+            if text not in out:
+                out.append(text)
+    return out
+
+
+def format_mod_ids(values) -> str:
+    """Serialize mod IDs in the B42 INI format: ``\\ModA;\\ModB``."""
+    return ';'.join(f'\\{item}' for item in normalize_mod_ids(values))
+
+
 def _mod_list_state(name: str) -> tuple[list[str], list[str]]:
     """Current Workshop/mod IDs from the profile and its INI (merged)."""
     data = load(name)
@@ -926,8 +958,8 @@ def _mod_list_state(name: str) -> tuple[list[str], list[str]]:
         + (profile_data.get('WORKSHOP_IDS') or '').split(';')
     )
     current_mods = _clean_id_list(
-        (data.get('MOD_IDS') or '').split(';')
-        + (profile_data.get('MOD_IDS') or '').split(';')
+        normalize_mod_ids(data.get('MOD_IDS'))
+        + normalize_mod_ids(profile_data.get('MOD_IDS'))
     )
     return current_workshop, current_mods
 
@@ -935,6 +967,8 @@ def _mod_list_state(name: str) -> tuple[list[str], list[str]]:
 def _save_mod_ids(
     name: str, workshop_ids: list[str], mod_ids: list[str]
 ) -> dict:
+    workshop_ids = _clean_id_list(workshop_ids)
+    mod_ids = normalize_mod_ids(mod_ids)
     updates = {
         'WORKSHOP_IDS': ';'.join(workshop_ids),
         'MOD_IDS': ';'.join(mod_ids),
@@ -959,7 +993,7 @@ def add_mods(workshop_ids, mod_ids, servername: str | None = None) -> dict:
         item for item in _clean_id_list(workshop_ids) if item not in current_workshop
     ]
     new_mods = current_mods + [
-        item for item in _clean_id_list(mod_ids) if item not in current_mods
+        item for item in normalize_mod_ids(mod_ids) if item not in current_mods
     ]
     return _save_mod_ids(name, new_workshop, new_mods)
 
@@ -969,7 +1003,7 @@ def remove_mods(workshop_ids, mod_ids, servername: str | None = None) -> dict:
     name = servername or selected_profile_name() or 'servertest'
     current_workshop, current_mods = _mod_list_state(name)
     drop_workshop = set(_clean_id_list(workshop_ids))
-    drop_mods = set(_clean_id_list(mod_ids))
+    drop_mods = set(normalize_mod_ids(mod_ids))
     return _save_mod_ids(
         name,
         [item for item in current_workshop if item not in drop_workshop],
@@ -1178,6 +1212,9 @@ def write_server_ini(values: dict[str, str], servername: str | None = None) -> P
         if raw == '':
             updates[key] = None
             continue
+        if field == 'MOD_IDS':
+            # B42 wants a backslash before every mod ID: Mods=\ModA;\ModB.
+            raw = format_mod_ids(raw)
         raw = raw.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\\n')
         updates[key] = _ini_bool(field, raw) if key in _INI_BOOL_KEYS else raw
 

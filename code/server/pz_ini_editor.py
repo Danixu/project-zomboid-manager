@@ -84,6 +84,9 @@ def write_values(
         if self_managed and key in ('Mods', 'WorkshopItems'):
             continue
         value = (value or '').replace('\r\n', '\n').replace('\r', '\n')
+        if key == 'Mods':
+            # B42 wants a backslash before every mod ID: Mods=\ModA;\ModB.
+            value = pz_config.format_mod_ids(value)
         value = value.replace('\n', '\\n')
         cleaned[key] = value
 

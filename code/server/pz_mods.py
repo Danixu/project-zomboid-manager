@@ -14,7 +14,12 @@ _MOD_INFO_KEYS = ('id', 'name', 'version', 'author', 'description')
 
 
 def _split_ids(value: str) -> list[str]:
-    return [item.strip() for item in (value or '').split(';') if item.strip()]
+    # Accept both legacy (`Mod`) and B42 (`\Mod`) entries.
+    return [
+        item.strip().lstrip('\\')
+        for item in (value or '').split(';')
+        if item.strip()
+    ]
 
 
 def _merge_ids(*values: str) -> list[str]:
