@@ -575,6 +575,13 @@ The image includes:
 | `MAP_TILES_MAX_WIDTH` | Maximum generated map width, default `10240` |
 | `MAP_TILES_MAX_ZOOM` | Maximum client zoom, default `12` |
 
+Pregenerate the map tile pyramid manually (avoids the first-start CPU spike):
+
+```bash
+docker compose exec web python manage.py generate_map_tiles
+docker compose exec web python manage.py generate_map_tiles --map "Muldraugh, KY" --force
+```
+
 Plain HTTP deployments (including `http://localhost:8000`) keep the secure
 cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set
 `DJANGO_USE_X_FORWARDED_PROTO=1` and, once HTTPS is confirmed, enable HSTS with

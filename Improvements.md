@@ -160,9 +160,9 @@ Flujo propuesto:
 | IMP-093 | Servir tiles con permisos y `Cache-Control: immutable`, con versión en la URL | Alta | S | Hecho | Vista con permiso `view_live_map`, versión en URL y cache inmutable |
 | IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Hecho | Pillow, procesado nivel a nivel, WebP calidad 80 y ancho máximo configurable (10240 por defecto). `libvips` queda como optimización futura opcional |
 | IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Hecho | Capa propia de tiles por nivel, solo tiles visibles, sobre el preview; marcadores y herramientas existentes se mantienen |
-| IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Pendiente | Útil para evitar el pico en el primer arranque |
+| IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Hecho | `manage.py generate_map_tiles [--map NOMBRE] [--force]`; genera de forma síncrona y devuelve estado por mapa |
 | IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Hecho | `MAP_TILES_TILE_SIZE`, `MAP_TILES_MAX_WIDTH` (10240), `MAP_TILES_MAX_ZOOM` (12) y `MAP_TILES_DIR`, editables en **Ajustes de aplicación → Map**; WebP calidad 80 |
-| IMP-098 | Soportar varios mapas/perfiles y limpiar los que ya no se usan | Baja | M | Pendiente | Hoy `map_name()` usa el primer mapa de `Map=` |
+| IMP-098 | Soportar varios mapas/perfiles y limpiar los que ya no se usan | Baja | M | Hecho | Un directorio y estado por mapa (`maps/<key>/<version>`); descubre los mapas de todos los perfiles y limpia mapas/versiones no usados |
 
 **Decisión recomendada:**
 
@@ -336,3 +336,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | Corregida la orientación de los tiles (se guardaban como `z/y/x` en vez de `z/x/y`) y ampliado el zoom máximo del mapa a 12x con tiles hasta 8192 px. |
 | 2026-12-05 | Añadidos ajustes de mapa en Ajustes de aplicación: tiles activos, tamaño, ancho máximo (10240) y zoom máximo configurable. |
 | 2026-12-05 | Actualizado el estado del backlog: IMP-082, IMP-083, IMP-084, IMP-085 e IMP-094 reflejan la pirámide de tiles ya implementada. |
+| 2026-12-05 | Implementadas IMP-096 e IMP-098: comando `generate_map_tiles`, pirámides por mapa y limpieza de mapas/versiones no usados. |

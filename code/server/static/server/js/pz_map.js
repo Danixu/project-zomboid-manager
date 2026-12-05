@@ -425,7 +425,9 @@
     if (key === state.tileKey) return;
     state.tileKey = key;
     while (tileLayer.firstChild) tileLayer.removeChild(tileLayer.firstChild);
-    var base = (tiles.base_url || '') + encodeURIComponent(tiles.version || '');
+    var base = (tiles.base_url || '') +
+      encodeURIComponent(tiles.key || '') + '/' +
+      encodeURIComponent(tiles.version || '');
     for (var y = y0; y <= y1; y++) {
       for (var x = x0; x <= x1; x++) {
         var tile = document.createElement('img');

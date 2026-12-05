@@ -138,7 +138,7 @@ NON_SERVER_COMMANDS = frozenset({
     'collectstatic', 'shell', 'dbshell', 'createsuperuser', 'changepassword',
     'test', 'testserver', 'makemessages', 'compilemessages', 'diffsettings',
     'startproject', 'startapp', 'sendtestemail', 'clearsessions',
-    'backup_manager_db',
+    'backup_manager_db', 'generate_map_tiles',
     'remove_stale_contenttypes', 'createcachetable', 'optimizemigration',
 })
 

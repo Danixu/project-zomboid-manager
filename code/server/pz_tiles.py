@@ -1,10 +1,11 @@
-"""Persistent WebP tile pyramid for the live map.
+"""Persistent WebP tile pyramids for every configured map.
 
-The map is generated once per map version into ``MAP_TILES_DIR``. A version
-key is derived from the map name, image/XML paths, mtime_ns, sizes and tile
-configuration; no content hash is computed. Generation happens in a daemon
-thread with low priority and writes to a temporary directory before atomically
-publishing ``current.json``.
+Each map gets its own versioned directory under ``MAP_TILES_DIR/maps/<key>``.
+A version key is derived from map name, image/XML paths, mtime_ns, sizes and
+tile configuration; no content hash is computed. Generation happens in one
+daemon thread with low priority and writes to a temporary directory before
+atomically publishing ``current.json``. Unused maps and old versions are
+pruned.
 """
 
 from __future__ import annotations
@@ -32,17 +33,19 @@ DEFAULT_MAX_ZOOM = 12
 _FALSY = {'0', 'false', 'no', 'off'}
 _LOCK = threading.Lock()
 _THREAD: threading.Thread | None = None
-_STATE = {
-    'status': 'pending',
-    'version': '',
-    'error': '',
-    'started_at': None,
-    'finished_at': None,
-}
+_STATES: dict[str, dict] = {}
 
 
 def tiles_root() -> Path:
     return Path(getattr(settings, 'MAP_TILES_DIR', settings.MEDIA_ROOT / 'map-tiles'))
+
+
+def map_key(name: str) -> str:
+    return hashlib.sha1((name or '').encode('utf-8')).hexdigest()[:12]
+
+
+def map_root(name: str) -> Path:
+    return tiles_root() / 'maps' / map_key(name)
 
 
 def _setting(name: str, default):
@@ -95,42 +98,104 @@ def enabled() -> bool:
     return pz_config.app_flag('MAP_TILES_ENABLED', default=default)
 
 
-def status() -> dict:
-    with _LOCK:
-        return dict(_STATE)
+def configured_maps() -> list[str]:
+    """Every first map referenced by a configured server profile."""
+    from . import pz_map
 
-
-def _set_state(**values) -> None:
-    with _LOCK:
-        _STATE.update(values)
-
-
-def current_version() -> str:
+    names: list[str] = []
     try:
-        data = json.loads((tiles_root() / 'current.json').read_text(encoding='utf-8'))
+        names.append(pz_map.map_name())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for profile in pz_config.list_server_inis():
+            ini = pz_config.read_server_ini(profile)
+            maps = [part.strip() for part in (ini.get('Map') or '').split(';') if part.strip()]
+            if maps and maps[0] not in names:
+                names.append(maps[0])
+    except Exception:  # noqa: BLE001 - discovery is best-effort
+        logger.debug('Could not enumerate configured maps', exc_info=True)
+    return [name for name in names if pz_map.map_image_path(name) is not None]
+
+
+def _new_state(name: str) -> dict:
+    return {
+        'map': name,
+        'key': map_key(name),
+        'status': 'pending',
+        'version': '',
+        'error': '',
+        'started_at': None,
+        'finished_at': None,
+    }
+
+
+def _state(name: str) -> dict:
+    key = map_key(name)
+    state = _STATES.get(key)
+    if state is None:
+        state = _new_state(name)
+        _STATES[key] = state
+    return state
+
+
+def _set_state(name: str, **values) -> None:
+    with _LOCK:
+        _state(name).update(values)
+
+
+def status(name: str | None = None) -> dict:
+    from . import pz_map
+
+    target = name or pz_map.map_name()
+    with _LOCK:
+        return dict(_state(target))
+
+
+def current_version(name: str | None = None) -> str:
+    from . import pz_map
+
+    target = name or pz_map.map_name()
+    try:
+        data = json.loads((map_root(target) / 'current.json').read_text(encoding='utf-8'))
         return str(data.get('version') or '')
     except (OSError, ValueError):
         return ''
 
 
-def manifest(version: str | None = None) -> dict | None:
-    version = version or current_version()
+def manifest(
+    name: str | None = None,
+    version: str | None = None,
+) -> dict | None:
+    from . import pz_map
+
+    target = name or pz_map.map_name()
+    version = version or current_version(target)
     if not version:
         return None
     try:
         return json.loads(
-            (tiles_root() / version / 'manifest.json').read_text(encoding='utf-8')
+            (map_root(target) / version / 'manifest.json').read_text(encoding='utf-8')
         )
     except (OSError, ValueError):
         return None
 
 
-def tile_path(version: str, z: int, x: int, y: int) -> Path | None:
+def tile_path(
+    key: str,
+    version: str,
+    z: int,
+    x: int,
+    y: int,
+) -> Path | None:
     if not version or version.startswith('.') or '/' in version or '\\' in version:
         return None
-    path = tiles_root() / version / str(z) / str(x) / f'{y}.webp'
+    if not key or any(char not in '0123456789abcdef' for char in key):
+        return None
+    root = tiles_root() / 'maps' / key
+    path = root / version / str(z) / str(x) / f'{y}.webp'
     try:
-        path.resolve().relative_to((tiles_root() / version).resolve())
+        path.resolve().relative_to((root / version).resolve())
     except (OSError, ValueError):
         return None
     return path if path.is_file() else None
@@ -148,7 +213,7 @@ def _version_key(name: str, source: Path, xml: Path | None) -> str:
 def _generate(name: str, source: Path, xml: Path | None, version: str) -> None:
     from PIL import Image
 
-    root = tiles_root()
+    root = map_root(name)
     root.mkdir(parents=True, exist_ok=True)
     temp = root / f'.tmp-{version}'
     if temp.exists():
@@ -196,11 +261,12 @@ def _generate(name: str, source: Path, xml: Path | None, version: str) -> None:
                 'width': cols * size,
                 'height': rows * size,
             })
-            logger.info('Map tiles: generated level %s/%s', z, max_level)
+            logger.info('Map tiles [%s]: generated level %s/%s', name, z, max_level)
 
         manifest_data = {
             'version': version,
             'map_name': name,
+            'key': map_key(name),
             'tile_size': size,
             'max_level': max_level,
             'width': target_width,
@@ -221,25 +287,27 @@ def _generate(name: str, source: Path, xml: Path | None, version: str) -> None:
             json.dumps({'version': version}), encoding='utf-8'
         )
         os.replace(pointer_temp, pointer)
-        _prune(root, version)
+        _prune_versions(root, version)
         _set_state(
+            name,
             status='ready',
             version=version,
             error='',
             finished_at=time.time(),
         )
-        logger.info('Map tiles ready: %s', version)
+        logger.info('Map tiles ready [%s]: %s', name, version)
     except Exception as exc:  # noqa: BLE001 - background generation must not crash
-        logger.exception('Map tile generation failed')
+        logger.exception('Map tile generation failed [%s]', name)
         shutil.rmtree(temp, ignore_errors=True)
         _set_state(
+            name,
             status='error',
             error=str(exc),
             finished_at=time.time(),
         )
 
 
-def _prune(root: Path, keep: str) -> None:
+def _prune_versions(root: Path, keep: str) -> None:
     try:
         for path in root.iterdir():
             if path.name == keep or path.name.startswith('.'):
@@ -250,7 +318,52 @@ def _prune(root: Path, keep: str) -> None:
         pass
 
 
-def _run() -> None:
+def _prune_maps(keep_keys: set[str]) -> None:
+    directory = tiles_root() / 'maps'
+    try:
+        for path in directory.iterdir():
+            if path.name not in keep_keys and path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+    except OSError:
+        pass
+
+
+def generate_one(name: str, force: bool = False) -> dict:
+    """Generate one map synchronously and return its state."""
+    from . import pz_map
+
+    source = pz_map.map_image_path(name)
+    if source is None:
+        _set_state(name, status='error', error='map-not-found')
+        return status(name)
+    xml = source.parent / 'worldmap.xml'
+    version = _version_key(name, source, xml)
+    if not force and manifest(name, version) is not None:
+        _set_state(name, status='ready', version=version, error='')
+        return status(name)
+    _set_state(
+        name,
+        status='generating',
+        version=version,
+        error='',
+        started_at=time.time(),
+    )
+    _generate(name, source, xml, version)
+    return status(name)
+
+
+def generate_sync(names: list[str] | None = None, force: bool = False) -> list[dict]:
+    """Generate the requested maps synchronously (used by the CLI command)."""
+    names = names or configured_maps()
+    results = []
+    for name in names:
+        results.append(generate_one(name, force=force))
+    keep_names = set(configured_maps()) | set(names)
+    _prune_maps({map_key(name) for name in keep_names})
+    return results
+
+
+def _run(names: list[str]) -> None:
     # Do not compete with PZ while it is starting or stopping.
     while pz_server.is_starting() or pz_server.is_stopping():
         time.sleep(5)
@@ -258,22 +371,46 @@ def _run() -> None:
         os.nice(10)
     except (AttributeError, OSError):
         pass
-    name = pz_map_name()
-    if not name:
-        _set_state(status='error', error='map-not-found', finished_at=time.time())
+    for name in names:
+        try:
+            generate_one(name)
+        except Exception:  # noqa: BLE001
+            logger.exception('Map tile generation failed [%s]', name)
+    _prune_maps({map_key(name) for name in names})
+
+
+def ensure_async() -> None:
+    """Start generation if enabled, needed and not already running."""
+    global _THREAD
+    if not enabled():
+        with _LOCK:
+            _state(pz_map_name())['status'] = 'disabled'
         return
-    source = pz_map_source(name)
-    if source is None:
-        _set_state(status='error', error='map-not-found', finished_at=time.time())
+    argv = sys.argv or []
+    if 'test' in argv or 'testserver' in argv:
         return
-    xml = None
-    try:
+    if pz_server.NON_SERVER_COMMANDS.intersection(argv[1:]):
+        return
+    if pz_server._is_dev_reloader_parent():
+        return
+    names = configured_maps()
+    if not names:
+        _set_state(pz_map_name(), status='error', error='map-not-found')
+        return
+    for name in names:
+        source = pz_map_source(name)
+        if source is None:
+            _set_state(name, status='error', error='map-not-found')
+            continue
         xml = source.parent / 'worldmap.xml'
-    except Exception:  # noqa: BLE001
-        xml = None
-    version = _version_key(name, source, xml)
-    _set_state(status='generating', version=version, error='', started_at=time.time())
-    _generate(name, source, xml, version)
+        version = _version_key(name, source, xml)
+        if manifest(name, version) is not None:
+            _set_state(name, status='ready', version=version, error='')
+    with _LOCK:
+        if _THREAD is not None and _THREAD.is_alive():
+            return
+        _THREAD = threading.Thread(target=_run, args=(names,), name='map-tiles', daemon=True)
+        _THREAD.start()
 
 
 def pz_map_name() -> str:
@@ -286,36 +423,6 @@ def pz_map_source(name: str) -> Path | None:
     from . import pz_map
 
     return pz_map.map_image_path(name)
-
-
-def ensure_async() -> None:
-    """Start generation if enabled, needed and not already running."""
-    global _THREAD
-    if not enabled():
-        _set_state(status='disabled')
-        return
-    argv = sys.argv or []
-    if 'test' in argv or 'testserver' in argv:
-        return
-    if pz_server.NON_SERVER_COMMANDS.intersection(argv[1:]):
-        return
-    if pz_server._is_dev_reloader_parent():
-        return
-    name = pz_map_name()
-    source = pz_map_source(name) if name else None
-    if not name or source is None:
-        _set_state(status='error', error='map-not-found')
-        return
-    xml = source.parent / 'worldmap.xml'
-    version = _version_key(name, source, xml)
-    if manifest(version) and (tiles_root() / version / 'manifest.json').is_file():
-        _set_state(status='ready', version=version, error='')
-        return
-    with _LOCK:
-        if _THREAD is not None and _THREAD.is_alive():
-            return
-        _THREAD = threading.Thread(target=_run, name='map-tiles', daemon=True)
-        _THREAD.start()
 
 
 def stop() -> None:

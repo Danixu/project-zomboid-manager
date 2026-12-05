@@ -373,33 +373,58 @@ class PzMapTests(TestCase):
                 MAP_TILES_MAX_WIDTH=512,
                 MAP_TILES_TILE_SIZE=256,
             ):
-                version = pz_tiles._version_key('Muldraugh, KY', source, None)
-                pz_tiles._generate('Muldraugh, KY', source, None, version)
-                manifest = pz_tiles.manifest(version)
+                name = 'Muldraugh, KY'
+                version = pz_tiles._version_key(name, source, None)
+                pz_tiles._generate(name, source, None, version)
+                manifest = pz_tiles.manifest(name, version)
+                key = pz_tiles.map_key(name)
                 tile = pz_tiles.tile_path(
-                    version, manifest['max_level'], 0, 0,
+                    key, version, manifest['max_level'], 0, 0,
                 )
                 tile_x = pz_tiles.tile_path(
-                    version, manifest['max_level'], 1, 0,
+                    key, version, manifest['max_level'], 1, 0,
                 )
-                current = pz_tiles.current_version()
+                current = pz_tiles.current_version(name)
 
         self.assertEqual(current, version)
         self.assertGreaterEqual(manifest['max_level'], 1)
         self.assertTrue(tile is not None)
         self.assertTrue(tile_x is not None)
 
+    def test_configured_maps_covers_all_profiles(self):
+        from . import pz_tiles
+
+        def ini(profile):
+            return {'Map': 'Muldraugh, KY' if profile == 'p1' else 'Raven Creek'}
+
+        with mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+             mock.patch('server.pz_config.list_server_inis', return_value=['p1', 'p2']), \
+             mock.patch('server.pz_config.read_server_ini', side_effect=ini), \
+             mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
+            maps = pz_tiles.configured_maps()
+        self.assertEqual(maps, ['Muldraugh, KY', 'Raven Creek'])
+
+    def test_generate_map_tiles_command(self):
+        from . import pz_tiles
+
+        result = {'map': 'Muldraugh, KY', 'status': 'ready', 'version': 'v1', 'error': ''}
+        with mock.patch('server.pz_tiles.configured_maps', return_value=['Muldraugh, KY']), \
+             mock.patch('server.pz_tiles.generate_sync', return_value=[result]) as generate:
+            call_command('generate_map_tiles', '--map', 'Muldraugh, KY', verbosity=0)
+        generate.assert_called_once_with(['Muldraugh, KY'], force=False)
+
     def test_tile_endpoint_serves_immutable_tile(self):
         user = get_user_model().objects.create_user(username='maptile', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
         self.client.force_login(user)
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'version' / '1' / '0'
+            path = Path(tmp) / 'maps' / 'abcdef012345' / 'version' / '1' / '0'
             path.mkdir(parents=True)
             (path / '0.webp').write_bytes(b'webp')
             with override_settings(MAP_TILES_DIR=Path(tmp)):
                 response = self.client.get(reverse(
-                    'server:pz-map-tile', args=['version', 1, 0, 0],
+                    'server:pz-map-tile',
+                    args=['abcdef012345', 'version', 1, 0, 0],
                 ))
         self.assertEqual(response.status_code, 200)
         self.assertIn('immutable', response['Cache-Control'])

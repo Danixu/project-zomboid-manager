@@ -93,7 +93,7 @@ urlpatterns = [
     path('pz-map/image/', views.pz_map_image, name='pz-map-image'),
     path('pz-map/tiles/', views.pz_map_tiles_status, name='pz-map-tiles-status'),
     path(
-        'pz-map/tiles/<str:version>/<int:z>/<int:x>/<int:y>.webp',
+        'pz-map/tiles/<str:key>/<str:version>/<int:z>/<int:x>/<int:y>.webp',
         views.pz_map_tile,
         name='pz-map-tile',
     ),

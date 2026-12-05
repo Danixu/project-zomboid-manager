@@ -340,13 +340,15 @@ def pz_map_data(request):
         mtime = '0-webp'
     from . import pz_tiles
 
-    tile_state = pz_tiles.status()
+    tile_state = pz_tiles.status(data['map_name'])
     data['tiles'] = {
         **tile_state,
         'tile_size': pz_tiles.tile_size(),
         'max_zoom': pz_tiles.max_zoom(),
         'base_url': reverse('server:pz-map-tiles-status'),
-        'manifest': pz_tiles.manifest(tile_state.get('version')),
+        'manifest': pz_tiles.manifest(
+            data['map_name'], tile_state.get('version')
+        ),
     }
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
@@ -387,24 +389,27 @@ def pz_map_image(request):
 @permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map_tiles_status(request):
     """Current map tile generation state and manifest."""
+    from . import pz_map as pz_map_module
     from . import pz_tiles
 
-    state = pz_tiles.status()
+    name = (request.GET.get('map') or pz_map_module.map_name()).strip()
+    state = pz_tiles.status(name)
     return JsonResponse({
         **state,
         'tile_size': pz_tiles.tile_size(),
         'max_zoom': pz_tiles.max_zoom(),
-        'manifest': pz_tiles.manifest(state.get('version')),
+        'manifest': pz_tiles.manifest(name, state.get('version')),
+        'maps': pz_tiles.configured_maps(),
     })
 
 
 @login_required
 @permission_required(PZ_MAP_PERM, raise_exception=True)
-def pz_map_tile(request, version: str, z: int, x: int, y: int):
+def pz_map_tile(request, key: str, version: str, z: int, x: int, y: int):
     """Serve one immutable WebP tile."""
     from . import pz_tiles
 
-    path = pz_tiles.tile_path(version, z, x, y)
+    path = pz_tiles.tile_path(key, version, z, x, y)
     if path is None:
         raise Http404(_('Map tile not found.'))
     try:
