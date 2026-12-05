@@ -2481,6 +2481,7 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'id="home-workshop-count"')
         self.assertContains(response, 'id="home-status-badge" role="status" aria-live="polite"')
         self.assertContains(response, 'prefs.js')
+        self.assertContains(response, 'sse_lifecycle.js')
         self.assertContains(response, 'dialog_focus.js')
         self.assertContains(response, 'Alice')
 
