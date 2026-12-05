@@ -27,7 +27,7 @@ from . import pz_server
 logger = logging.getLogger(__name__)
 
 DEFAULT_TILE_SIZE = 256
-DEFAULT_MAX_WIDTH = 4096
+DEFAULT_MAX_WIDTH = 8192
 _FALSY = {'0', 'false', 'no', 'off'}
 _LOCK = threading.Lock()
 _THREAD: threading.Thread | None = None
@@ -156,14 +156,14 @@ def _generate(name: str, source: Path, xml: Path | None, version: str) -> None:
                 (cols * size, rows * size), Image.Resampling.LANCZOS
             )
             level_dir = temp / str(z)
-            for y in range(rows):
-                row_dir = level_dir / str(y)
-                row_dir.mkdir(parents=True, exist_ok=True)
-                for x in range(cols):
+            for x in range(cols):
+                column_dir = level_dir / str(x)
+                column_dir.mkdir(parents=True, exist_ok=True)
+                for y in range(rows):
                     tile = level_image.crop((
                         x * size, y * size, (x + 1) * size, (y + 1) * size,
                     ))
-                    tile.save(row_dir / f'{x}.webp', 'WEBP', quality=80, method=4)
+                    tile.save(column_dir / f'{y}.webp', 'WEBP', quality=80, method=4)
             levels.append({
                 'z': z,
                 'cols': cols,

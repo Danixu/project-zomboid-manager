@@ -9,6 +9,7 @@
 
   var POLL_MS = 5000;
   var MAX_VEHICLE_MARKERS = 800;
+  var MAX_ZOOM = 12;
   var CELL_SIZE = 300;
   var TRAIL_LIMIT = 24;
   var CLUSTER_ZOOM = 1.8;
@@ -178,7 +179,7 @@
   }
 
   function setZoom(value, clientX, clientY) {
-    var next = clamp(value, 1, 6);
+    var next = clamp(value, 1, MAX_ZOOM);
     if (Math.abs(next - state.zoom) < 0.001) return;
     var vpRect = viewport.getBoundingClientRect();
     var px = clientX === undefined ? vpRect.width / 2 : clientX - vpRect.left;
@@ -859,7 +860,7 @@
     var saved = prefs.get('map.state', {});
     var hash = parseHash();
     var merged = Object.assign({}, saved, hash);
-    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, 6);
+    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, MAX_ZOOM);
     state.showPlayers = boolValue(merged.players, true);
     state.showVehicles = boolValue(merged.vehicles, true);
     state.onlineOnly = boolValue(merged.online, false);

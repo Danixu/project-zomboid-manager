@@ -378,11 +378,15 @@ class PzMapTests(TestCase):
                 tile = pz_tiles.tile_path(
                     version, manifest['max_level'], 0, 0,
                 )
+                tile_x = pz_tiles.tile_path(
+                    version, manifest['max_level'], 1, 0,
+                )
                 current = pz_tiles.current_version()
 
         self.assertEqual(current, version)
         self.assertGreaterEqual(manifest['max_level'], 1)
         self.assertTrue(tile is not None)
+        self.assertTrue(tile_x is not None)
 
     def test_tile_endpoint_serves_immutable_tile(self):
         user = get_user_model().objects.create_user(username='maptile', password='x')
