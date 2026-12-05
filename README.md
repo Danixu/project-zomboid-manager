@@ -89,11 +89,14 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The first time, create a Django administrator:
+Migrations create a default administrator account for the first access:
 
-```bash
-docker compose exec web python manage.py createsuperuser
-```
+| Username | Password |
+|---|---|
+| `pjadmin` | `pjadmin` |
+
+> [!CAUTION]
+> **Change the default `pjadmin` password immediately after your first login.** You can do it from **Users** in the web interface or with `docker compose exec web python manage.py changepassword pjadmin`.
 
 Open:
 
@@ -120,7 +123,7 @@ PZ listens inside the container; the manager talks to it over `127.0.0.1`.
 
 ## First steps
 
-1. Log in with the Django superuser.
+1. Log in with the default administrator `pjadmin` / `pjadmin` and change that password immediately in **Users**.
 2. Open **Server settings**.
 3. Check the profile and ports.
 4. Check the **Admin** and **RCON** passwords. They are generated automatically; use the eye button to reveal them.
@@ -375,9 +378,10 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py createsuperuser
 python manage.py runserver 0.0.0.0:8000
 ```
+
+The migrations also create the default `pjadmin` / `pjadmin` administrator; change its password before exposing the app.
 
 During development, data is stored in:
 

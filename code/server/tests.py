@@ -3049,6 +3049,16 @@ class UsersPageTests(TestCase):
         self.assertContains(response, 'testgroup')
 
 
+class DefaultAdminTests(TestCase):
+    def test_default_admin_is_created_by_a_migration(self):
+        user = get_user_model().objects.get(username='pjadmin')
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password('pjadmin'))
+        self.assertTrue(hasattr(user, 'profile'))
+
+
 class ProfilePageTests(TestCase):
     def test_profile_page_renders_new_layout(self):
         user = get_user_model().objects.create_user(username='profile1', password='x')
