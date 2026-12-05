@@ -84,6 +84,26 @@ WSGI_APPLICATION = 'ProjectZomboidManager.wsgi.application'
 
 DATABASES = build_databases(BASE_DIR)
 
+# Automatic manager database backups (see server/db_backup.py). The directory
+# lives inside the persistent /app/data volume. SQLite uses the sqlite3 backup
+# API, PostgreSQL uses pg_dump and MariaDB/MySQL uses mysqldump/mariadb-dump.
+DB_BACKUPS_DIR = Path(
+    os.environ.get('DB_BACKUPS_DIR') or (BASE_DIR / 'data' / 'db-backups')
+)
+DB_BACKUP_ENABLED = os.environ.get(
+    'DB_BACKUP_ENABLED', '1'
+).strip().lower() not in ('0', 'false', 'no', 'off')
+DB_BACKUP_INTERVAL = int(os.environ.get('DB_BACKUP_INTERVAL', '86400'))
+DB_BACKUP_KEEP = int(os.environ.get('DB_BACKUP_KEEP', '7'))
+DB_BACKUP_PG_DUMP = os.environ.get('DB_BACKUP_PG_DUMP', '') or 'pg_dump'
+DB_BACKUP_MYSQL_DUMP = os.environ.get('DB_BACKUP_MYSQL_DUMP', '')
+
+# Retention for PZ ZIPs created/uploaded from the manager. PZ's automatic
+# backups (startup/version/period) are already limited by BackupsCount in the
+# server INI. 0 disables retention for the corresponding kind.
+PZ_BACKUP_MANUAL_KEEP = int(os.environ.get('PZ_BACKUP_MANUAL_KEEP', '10'))
+PZ_BACKUP_UPLOADED_KEEP = int(os.environ.get('PZ_BACKUP_UPLOADED_KEEP', '10'))
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

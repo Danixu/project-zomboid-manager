@@ -240,7 +240,7 @@ While PZ is starting, user management stays locked and retries automatically. It
 |---|---|---|
 | `./data` | `/home/steam/Zomboid` | World, INIs, PZ database, logs and PZ backups |
 | `./workshop-mods` | `/home/steam/pz-dedicated/steamapps/workshop` | Steam Workshop mods |
-| `./app-data` | `/app/data` | Manager SQLite database and public media (`media/`: avatars, map tiles) |
+| `./app-data` | `/app/data` | Manager database, automatic DB backups (`db-backups/`) and public media (`media/`: avatars, map tiles) |
 
 Do not delete these folders if you want to keep the world, users or backups.
 
@@ -251,6 +251,7 @@ Do not delete these folders if you want to keep the world, users or backups.
 ./data/Server/servertest.ini           Server configuration
 ./data/db/servertest.db                PZ users, roles and bans
 ./app-data/db.sqlite3                  Manager database
+./app-data/db-backups/                 Automatic manager database backups
 ./app-data/media/avatars/              User avatars
 ./app-data/media/map-tiles/            Generated map tile cache
 ```
@@ -327,6 +328,62 @@ DB_CONN_MAX_AGE=60
 | `SQLITE_TIMEOUT` | `20` | SQLite busy timeout |
 
 If you are upgrading from an older version with `code/db.sqlite3`, move it to `code/data/db.sqlite3` or point `SQLITE_PATH` at the old file.
+
+### Automatic manager database backups
+
+The app creates a scheduled backup of its own database (users, groups, user
+profiles, server profiles and app settings). The mechanism depends on the
+configured engine:
+
+| Engine | Method | Output |
+|---|---|---|
+| SQLite | Python's online backup API (consistent even with WAL) | `manager_db_*.sqlite3` |
+| PostgreSQL | `pg_dump --format=custom` | `manager_db_*.dump` |
+| MariaDB/MySQL | `mysqldump`/`mariadb-dump` + gzip | `manager_db_*.sql.gz` |
+
+Backups are written to `DB_BACKUPS_DIR` (default `/app/data/db-backups` inside
+the container, so they persist in the `./app-data` volume). The Docker image
+includes `pg_dump` and `mysqldump`; for non-Docker deployments install the
+matching client or point `DB_BACKUP_PG_DUMP`/`DB_BACKUP_MYSQL_DUMP` at it.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_BACKUP_ENABLED` | `1` | Set to `0` to disable automatic backups |
+| `DB_BACKUP_INTERVAL` | `86400` | Seconds between backups (daily by default) |
+| `DB_BACKUP_KEEP` | `7` | Number of backups to keep; older ones are deleted |
+| `DB_BACKUPS_DIR` | `<BASE_DIR>/data/db-backups` | Backup directory |
+| `DB_BACKUP_PG_DUMP` | `pg_dump` | PostgreSQL dump executable |
+| `DB_BACKUP_MYSQL_DUMP` | auto-detect | MariaDB/MySQL dump executable |
+
+The enable flag, interval and keep count are also editable from
+**Application settings → Backups** (persisted in the app database). The
+environment variables above are only the initial defaults; the directory and
+dump-tool paths remain environment-only because they are deployment details.
+
+You can also create one manually:
+
+```bash
+docker compose exec web python manage.py backup_manager_db
+docker compose exec web python manage.py backup_manager_db --list
+```
+
+Restore notes:
+
+- **SQLite:** stop the container and replace `/app/data/db.sqlite3` with the
+  backup file (keep a copy of the current database first).
+- **PostgreSQL:** `pg_restore --clean --if-exists -d <db> manager_db_*.dump`.
+- **MariaDB/MySQL:** `gunzip -c manager_db_*.sql.gz | mysql <db>`.
+
+This retention applies only to the manager database. Project Zomboid already
+limits its own automatic ZIPs (`startup`, `version`, `period`) through
+`BackupsCount` in the server INI, which defaults to 5.
+
+Manual and uploaded PZ ZIPs created from the manager have their own retention:
+the newest **10** of each kind are kept and older ones are removed when a new
+backup is created or the Backups page is loaded. Change the counts in
+**Application settings → Backups** (`0` keeps them forever). The
+`PZ_BACKUP_MANUAL_KEEP` / `PZ_BACKUP_UPLOADED_KEEP` environment variables are
+only the initial defaults.
 
 ---
 
@@ -576,7 +633,8 @@ python manage.py compilemessages
         ├── pz_users.py         Users, roles and bans
         ├── pz_map.py           Live map
         ├── pz_content.py       Items and recipes
-        ├── backups.py          Backups
+        ├── backups.py          PZ world backups
+        ├── db_backup.py        Manager DB backups (SQLite/PostgreSQL/MariaDB)
         ├── rcon.py             RCON client
         └── templates/ static/  Web interface
 ```

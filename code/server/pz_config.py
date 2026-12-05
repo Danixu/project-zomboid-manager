@@ -1418,6 +1418,14 @@ def set_app_setting(key: str, value: str) -> None:
         pass
 
 
+def app_int(key: str, default: int) -> int:
+    """Read an app-level integer setting from `AppSetting` (DB)."""
+    try:
+        return int(app_setting(key, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
 def app_flag(key: str, default: bool = False) -> bool:
     """Read an app-level boolean from `AppSetting` (DB), independent of profile."""
     try:
@@ -1470,6 +1478,11 @@ APP_DEFAULTS: dict[str, str] = {
     'PZ_PROMETHEUS_PORT': '9000',
     'PZ_PROMETHEUS_HOST': '127.0.0.1',
     'STEAM_API_KEY': '',
+    'DB_BACKUP_ENABLED': '1' if settings.DB_BACKUP_ENABLED else '0',
+    'DB_BACKUP_INTERVAL': str(settings.DB_BACKUP_INTERVAL),
+    'DB_BACKUP_KEEP': str(settings.DB_BACKUP_KEEP),
+    'PZ_BACKUP_MANUAL_KEEP': str(settings.PZ_BACKUP_MANUAL_KEEP),
+    'PZ_BACKUP_UPLOADED_KEEP': str(settings.PZ_BACKUP_UPLOADED_KEEP),
 }
 
 
@@ -1524,7 +1537,28 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
    {'name': 'PZ_PROMETHEUS_HOST',
     'label': 'Prometheus bind host',
     'kind': 'text',
-    'help': 'Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only).'}])]
+    'help': 'Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only).'}]),
+ ('Backups',
+  [{'name': 'DB_BACKUP_ENABLED',
+    'label': 'Enable automatic manager database backups',
+    'kind': 'bool',
+    'help': 'Create scheduled backups of the manager database (users, groups, profiles and settings) with the native tool for SQLite, PostgreSQL or MariaDB/MySQL.'},
+   {'name': 'DB_BACKUP_INTERVAL',
+    'label': 'Database backup interval (seconds)',
+    'kind': 'text',
+    'help': 'Seconds between automatic database backups. Default: 86400 (daily). Changing it takes effect without restarting the app.'},
+   {'name': 'DB_BACKUP_KEEP',
+    'label': 'Database backups to keep',
+    'kind': 'text',
+    'help': 'Number of manager database backups to keep. Older ones are deleted after a new backup is created. Minimum: 1.'},
+   {'name': 'PZ_BACKUP_MANUAL_KEEP',
+    'label': 'Manual PZ backups to keep',
+    'kind': 'text',
+    'help': 'Number of manual Project Zomboid ZIP backups created from this page to keep. 0 keeps all of them.'},
+   {'name': 'PZ_BACKUP_UPLOADED_KEEP',
+    'label': 'Uploaded PZ backups to keep',
+    'kind': 'text',
+    'help': 'Number of uploaded Project Zomboid ZIP backups to keep. 0 keeps all of them.'}])]
 
 
 def app_keys() -> set[str]:

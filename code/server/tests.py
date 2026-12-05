@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import signal
+import sqlite3
 import stat
 import tempfile
 import time
@@ -18,13 +19,14 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from ProjectZomboidManager.database import build_databases
 
-from . import metrics, metrics_sampler, pz_profiles, pz_server
-from .models import SystemMetricSample
+from . import db_backup, metrics, metrics_sampler, pz_profiles, pz_server
+from .models import AppSetting, SystemMetricSample
 
 # ---------------------------------------------------------------------------
 # Database configuration
@@ -104,6 +106,151 @@ class DatabaseSettingsTests(TestCase):
             })
         with self.assertRaises(ImproperlyConfigured):
             build_databases(self.base, {'SQLITE_TIMEOUT': 'nope'})
+
+
+# ---------------------------------------------------------------------------
+# Manager database backups
+# ---------------------------------------------------------------------------
+
+
+class _FakeDbConnection:
+    def __init__(self, vendor, settings_dict):
+        self.vendor = vendor
+        self.settings_dict = settings_dict
+
+
+class DbBackupTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = Path(self.tmp.name) / 'db-backups'
+        self.settings_override = override_settings(
+            DB_BACKUPS_DIR=self.directory,
+            DB_BACKUP_KEEP=2,
+            DB_BACKUP_INTERVAL=3600,
+        )
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+
+    def _sqlite_source(self) -> Path:
+        path = Path(self.tmp.name) / 'source.sqlite3'
+        connection = sqlite3.connect(path)
+        try:
+            connection.execute('CREATE TABLE samples (value TEXT)')
+            connection.execute("INSERT INTO samples VALUES ('kept')")
+            connection.commit()
+        finally:
+            connection.close()
+        return path
+
+    def test_sqlite_backup_is_a_readable_database(self):
+        source = self._sqlite_source()
+        fake = _FakeDbConnection('sqlite', {'NAME': str(source)})
+        with mock.patch.object(db_backup, 'connections', {'default': fake}):
+            result = db_backup.create_backup()
+
+        self.assertEqual(result['engine'], 'sqlite')
+        destination = Path(result['path'])
+        self.assertTrue(destination.name.startswith('manager_db_'))
+        self.assertEqual(destination.suffix, '.sqlite3')
+        copy = sqlite3.connect(destination)
+        try:
+            value = copy.execute('SELECT value FROM samples').fetchone()[0]
+        finally:
+            copy.close()
+        self.assertEqual(value, 'kept')
+
+    def test_retention_keeps_newest_backups(self):
+        self.directory.mkdir(parents=True)
+        now = time.time()
+        for index in range(4):
+            path = self.directory / f'manager_db_{index}.sqlite3'
+            path.write_bytes(b'x')
+            os.utime(path, (now - index * 10, now - index * 10))
+
+        self.assertEqual(db_backup.prune(), 2)
+        remaining = {path.name for path in db_backup.backup_files()}
+        self.assertEqual(
+            remaining, {'manager_db_0.sqlite3', 'manager_db_1.sqlite3'}
+        )
+
+    def test_is_due_uses_newest_backup_age(self):
+        self.assertTrue(db_backup.is_due())
+        self.directory.mkdir(parents=True)
+        path = self.directory / 'manager_db_now.sqlite3'
+        path.write_bytes(b'x')
+        now = time.time()
+        os.utime(path, (now, now))
+        self.assertFalse(db_backup.is_due())
+        os.utime(path, (now - 7200, now - 7200))
+        self.assertTrue(db_backup.is_due())
+
+    def test_postgresql_command_uses_pg_dump_and_env(self):
+        command, env = db_backup._postgresql_command({
+            'NAME': 'pzmanager',
+            'USER': 'pz',
+            'PASSWORD': 'secret',
+            'HOST': 'db',
+            'PORT': '5433',
+        })
+        self.assertEqual(command[0], 'pg_dump')
+        self.assertIn('--format=custom', command)
+        self.assertIn('--dbname=pzmanager', command)
+        self.assertEqual(env['PGHOST'], 'db')
+        self.assertEqual(env['PGPORT'], '5433')
+        self.assertEqual(env['PGUSER'], 'pz')
+        self.assertEqual(env['PGPASSWORD'], 'secret')
+
+    def test_mysql_command_uses_mysqldump_and_env(self):
+        with override_settings(DB_BACKUP_MYSQL_DUMP='mysqldump'):
+            command, env = db_backup._mysql_command({
+                'NAME': 'pzmanager',
+                'USER': 'pz',
+                'PASSWORD': 'secret',
+                'HOST': 'db',
+                'PORT': '3307',
+                'OPTIONS': {'charset': 'utf8mb4'},
+            })
+        self.assertEqual(command[0], 'mysqldump')
+        self.assertIn('--single-transaction', command)
+        self.assertIn('--no-tablespaces', command)
+        self.assertIn('--host', command)
+        self.assertIn('--port', command)
+        self.assertEqual(command[-1], 'pzmanager')
+        self.assertEqual(env['MYSQL_PWD'], 'secret')
+
+    def test_unsupported_engine_is_rejected(self):
+        fake = _FakeDbConnection('oracle', {'NAME': 'x'})
+        with mock.patch.object(db_backup, 'connections', {'default': fake}):
+            with self.assertRaises(db_backup.DbBackupError):
+                db_backup.create_backup()
+
+    def test_settings_come_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_ENABLED', defaults={'value': '0'}
+        )
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_INTERVAL', defaults={'value': '120'}
+        )
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_KEEP', defaults={'value': '3'}
+        )
+        self.assertFalse(db_backup.backup_enabled())
+        self.assertEqual(db_backup._interval_seconds(), 120)
+        self.assertEqual(db_backup._keep_count(), 3)
+
+    def test_management_command_is_registered(self):
+        with mock.patch.object(
+            db_backup,
+            'create_backup',
+            return_value={
+                'name': 'manager_db_test.sqlite3',
+                'size': 123,
+                'engine': 'sqlite',
+                'pruned': 0,
+            },
+        ):
+            call_command('backup_manager_db', verbosity=0)
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +383,38 @@ class LoginBruteForceTests(TestCase):
             self.url,
             {'username': username, 'password': password},
             **extra,
+        )
+
+    def _lockout_message(self, response):
+        return str(response.context['lockout_message'])
+
+    def test_lockout_replaces_generic_invalid_credentials_message(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        response = self._post()
+
+        self.assertEqual(response.status_code, 429)
+        message = self._lockout_message(response)
+        self.assertIn('Demasiados intentos', message)
+        self.assertNotIn('Por favor, introduzca', message)
+
+    def test_locked_response_is_identical_for_correct_and_wrong_password(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        threshold = self._post()
+
+        wrong = self._post(password='still-wrong')
+        correct = self._post(password='correct-horse')
+
+        self.assertEqual(wrong.status_code, 429)
+        self.assertEqual(correct.status_code, 429)
+        self.assertEqual(
+            self._lockout_message(wrong),
+            self._lockout_message(threshold),
+        )
+        self.assertEqual(
+            self._lockout_message(correct),
+            self._lockout_message(threshold),
         )
 
     def test_failed_logins_lock_the_pair_and_return_429(self):
@@ -3286,6 +3465,42 @@ class AppSettingsViewTests(TestCase):
         self.assertContains(response, 'settings_dirty.js')
         self.assertContains(response, 'id="cfg-startup"')
         self.assertContains(response, 'id="cfg-application"')
+        self.assertContains(response, 'id="cfg-backups"')
+        self.assertContains(response, 'cfg-section backups')
+        self.assertContains(response, 'DB_BACKUP_ENABLED')
+        self.assertContains(response, 'PZ_BACKUP_MANUAL_KEEP')
+
+    def test_backup_settings_are_persisted_from_the_page(self):
+        self.client.force_login(self._user('app-backups'))
+        response = self.client.post(
+            reverse('server:app-settings-update'),
+            {
+                'DB_BACKUP_ENABLED': '1',
+                'DB_BACKUP_INTERVAL': '3600',
+                'DB_BACKUP_KEEP': '4',
+                'PZ_BACKUP_MANUAL_KEEP': '2',
+                'PZ_BACKUP_UPLOADED_KEEP': '3',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        values = dict(
+            AppSetting.objects.filter(
+                key__in=[
+                    'DB_BACKUP_ENABLED',
+                    'DB_BACKUP_INTERVAL',
+                    'DB_BACKUP_KEEP',
+                    'PZ_BACKUP_MANUAL_KEEP',
+                    'PZ_BACKUP_UPLOADED_KEEP',
+                ]
+            ).values_list('key', 'value')
+        )
+        self.assertEqual(values, {
+            'DB_BACKUP_ENABLED': '1',
+            'DB_BACKUP_INTERVAL': '3600',
+            'DB_BACKUP_KEEP': '4',
+            'PZ_BACKUP_MANUAL_KEEP': '2',
+            'PZ_BACKUP_UPLOADED_KEEP': '3',
+        })
 
 
 class UsersPageTests(TestCase):
@@ -3914,6 +4129,94 @@ class BackupsTests(TestCase):
             with mock.patch('server.pz_config._cache_dir', return_value=cache):
                 backups.delete_backup('manual', path.name)
             self.assertFalse(path.exists())
+
+    def test_manual_retention_keeps_newest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            now = time.time()
+            for index in range(4):
+                path = manual / f'manual_2026010{index}_000000.zip'
+                path.write_bytes(b'x')
+                os.utime(path, (now + index, now + index))
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=2):
+                removed = backups.prune_backups('manual')
+
+            self.assertEqual(removed, 2)
+            remaining = {path.name for path in manual.glob('*.zip')}
+            self.assertEqual(
+                remaining,
+                {
+                    'manual_20260102_000000.zip',
+                    'manual_20260103_000000.zip',
+                },
+            )
+
+    def test_uploaded_retention_and_startup_are_independent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            uploaded = cache / 'backups' / 'uploaded'
+            startup = cache / 'backups' / 'startup'
+            uploaded.mkdir(parents=True)
+            startup.mkdir(parents=True)
+            for index in range(3):
+                (uploaded / f'upload_2026010{index}_file.zip').write_bytes(b'x')
+                (startup / f'backup_{index}.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(
+                     PZ_BACKUP_UPLOADED_KEEP=1,
+                     PZ_BACKUP_MANUAL_KEEP=1,
+                 ):
+                removed = backups.prune_all_backups()
+
+            self.assertEqual(removed, 2)
+            self.assertEqual(len(list(uploaded.glob('*.zip'))), 1)
+            # PZ automatic backups are rotated by PZ itself (BackupsCount).
+            self.assertEqual(len(list(startup.glob('*.zip'))), 3)
+
+    def test_retention_zero_keeps_all(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            for index in range(3):
+                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=0):
+                self.assertEqual(backups.prune_backups('manual'), 0)
+
+            self.assertEqual(len(list(manual.glob('*.zip'))), 3)
+
+    def test_retention_comes_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_BACKUP_MANUAL_KEEP', defaults={'value': '0'}
+        )
+        AppSetting.objects.update_or_create(
+            key='PZ_BACKUP_UPLOADED_KEEP', defaults={'value': '4'}
+        )
+        self.assertEqual(backups._keep_limit('manual'), 0)
+        self.assertEqual(backups._keep_limit('uploaded'), 4)
+
+    def test_list_backups_applies_manual_retention(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            for index in range(3):
+                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=1):
+                items = backups.list_backups()
+
+            self.assertEqual(
+                len([item for item in items if item['kind'] == 'manual']), 1
+            )
 
     def test_upload_valid_backup(self):
         import io

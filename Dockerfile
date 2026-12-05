@@ -35,6 +35,8 @@ LABEL org.opencontainers.image.title="Project Zomboid Manager" \
 # ---------------------------------------------------------------------------
 ARG DEBIAN_FRONTEND=noninteractive
 
+# postgresql-client/default-mysql-client provide pg_dump and mysqldump for the
+# automatic manager database backups (SQLite uses Python's sqlite3 module).
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -45,6 +47,8 @@ RUN set -eux; \
         build-essential \
         pkg-config \
         default-libmysqlclient-dev \
+        postgresql-client \
+        default-mysql-client \
         libjpeg-dev \
         zlib1g-dev \
         ca-certificates; \

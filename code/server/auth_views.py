@@ -23,10 +23,14 @@ class RateLimitedLoginView(LoginView):
         ) % {'minutes': minutes}
 
     def _locked_response(self, seconds: int, form):
-        response = self.render_to_response(
-            self.get_context_data(form=form),
-            status=429,
-        )
+        # Pass the lockout message as a separate context variable instead of
+        # adding it to the form: calling Form.add_error() on a bound form
+        # validates it, and AuthenticationForm.clean() would authenticate the
+        # submitted password. That would make the response depend on whether
+        # the password was correct even while the IP/user is locked.
+        context = self.get_context_data(form=form)
+        context['lockout_message'] = self._lockout_message(seconds)
+        response = self.render_to_response(context, status=429)
         response['Retry-After'] = str(seconds)
         return response
 
@@ -34,9 +38,7 @@ class RateLimitedLoginView(LoginView):
         username = request.POST.get('username')
         seconds = brute_force.lockout_seconds(request, username)
         if seconds:
-            form = self.get_form()
-            form.add_error(None, self._lockout_message(seconds))
-            return self._locked_response(seconds, form)
+            return self._locked_response(seconds, self.get_form())
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
@@ -52,9 +54,5 @@ class RateLimitedLoginView(LoginView):
             form.data.get('username'),
         )
         if seconds:
-            form.add_error(None, self._lockout_message(seconds))
-        response = super().form_invalid(form)
-        if seconds:
-            response.status_code = 429
-            response['Retry-After'] = str(seconds)
-        return response
+            return self._locked_response(seconds, form)
+        return super().form_invalid(form)

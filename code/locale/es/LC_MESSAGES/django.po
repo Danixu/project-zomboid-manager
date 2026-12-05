@@ -1937,6 +1937,36 @@ msgstr "Copia restaurada (%(count)s archivos). Reinicia el servidor para cargarl
 msgid "Backups"
 msgstr "Copias de seguridad"
 
+msgid "Create scheduled backups of the manager database (users, groups, profiles and settings) with the native tool for SQLite, PostgreSQL or MariaDB/MySQL."
+msgstr "Crea copias programadas de la base de datos del gestor (usuarios, grupos, perfiles y ajustes) con la herramienta nativa de SQLite, PostgreSQL o MariaDB/MySQL."
+
+msgid "Database backup interval (seconds)"
+msgstr "Intervalo de copia de la base de datos (segundos)"
+
+msgid "Database backups to keep"
+msgstr "Copias de la base de datos a conservar"
+
+msgid "Enable automatic manager database backups"
+msgstr "Activar copias automáticas de la base de datos del gestor"
+
+msgid "Manual PZ backups to keep"
+msgstr "Copias manuales de PZ a conservar"
+
+msgid "Number of manual Project Zomboid ZIP backups created from this page to keep. 0 keeps all of them."
+msgstr "Número de copias ZIP manuales de Project Zomboid creadas desde esta página que se conservan. 0 las conserva todas."
+
+msgid "Number of manager database backups to keep. Older ones are deleted after a new backup is created. Minimum: 1."
+msgstr "Número de copias de la base de datos del gestor que se conservan. Las más antiguas se eliminan al crear una nueva. Mínimo: 1."
+
+msgid "Number of uploaded Project Zomboid ZIP backups to keep. 0 keeps all of them."
+msgstr "Número de copias ZIP de Project Zomboid subidas que se conservan. 0 las conserva todas."
+
+msgid "Seconds between automatic database backups. Default: 86400 (daily). Changing it takes effect without restarting the app."
+msgstr "Segundos entre copias automáticas de la base de datos. Por defecto: 86400 (diario). El cambio se aplica sin reiniciar la aplicación."
+
+msgid "Uploaded PZ backups to keep"
+msgstr "Copias subidas de PZ a conservar"
+
 msgid "Burned corpses today"
 msgstr "Cadáveres quemados hoy"
 

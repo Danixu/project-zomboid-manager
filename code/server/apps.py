@@ -32,6 +32,18 @@ class ServerConfig(AppConfig):
 
             logging.getLogger(__name__).exception('metrics sampler failed to start')
 
+        # Start automatic manager database backups (SQLite/pg_dump/mysqldump).
+        from . import db_backup_scheduler
+
+        try:
+            db_backup_scheduler.start()
+        except Exception:  # noqa: BLE001 - backups must never block startup
+            import logging
+
+            logging.getLogger(__name__).exception(
+                'DB backup scheduler failed to start'
+            )
+
         # Start the Project Zomboid stats sampler (players/zombies/FPS/...).
         from . import pz_stats_sampler
 
