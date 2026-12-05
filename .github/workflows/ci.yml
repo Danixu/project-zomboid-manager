@@ -1,8 +1,10 @@
 name: CI
 
 on:
-  push:
+  # Run when a PR is created or updated; no automatic runs on every push.
   pull_request:
+    types: [opened, synchronize, reopened]
+  # Manual escape hatch for on-demand runs/builds.
   workflow_dispatch:
 
 permissions:
@@ -74,8 +76,8 @@ jobs:
 
   docker:
     name: Docker image build
-    # The PZ base image is large; build it only on demand or for tags.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    # The PZ base image is large; build it only manually.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
