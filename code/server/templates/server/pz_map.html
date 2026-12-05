@@ -87,11 +87,7 @@
       <div class="pz-map-viewport" id="pz-map-viewport">
         <div class="pz-map-canvas" id="pz-map-canvas">
           <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
-               {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=768"
-               srcset="{% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=768 768w,
-                       {% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=1600 1600w,
-                       {% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=2200 2200w"
-               sizes="100vw"{% else %}hidden{% endif %}>
+               {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=768"{% else %}hidden{% endif %}>
           <div class="pz-map-grid" id="pz-map-grid" hidden></div>
           <svg class="pz-map-trails" id="pz-map-trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="pz-map-markers" id="pz-map-markers"></div>
