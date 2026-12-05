@@ -7,7 +7,11 @@ same snapshot; the template renders an initial version server-side.
 
 from __future__ import annotations
 
+import logging
+
 from . import pz_config, pz_server, pz_stats, pz_users, rcon, rcon_config
+
+logger = logging.getLogger(__name__)
 
 RCON_DASHBOARD_TIMEOUT = 2.0
 
@@ -69,6 +73,11 @@ def _online_players(servername: str | None) -> dict:
     try:
         config = rcon_config.resolve_rcon_config(servername=servername)
     except Exception:  # noqa: BLE001
+        logger.debug(
+            'Could not resolve RCON config for dashboard (%s)',
+            servername,
+            exc_info=True,
+        )
         return {'count': None, 'names': [], 'error': 'rcon'}
     if not config.rcon_enabled:
         return {'count': None, 'names': [], 'error': 'disabled'}
@@ -106,12 +115,18 @@ def _config_counts(servername: str | None) -> tuple[int | None, int | None, int 
         workshop = _count_ids(config.get('WORKSHOP_IDS', ''))
         mods = _count_ids(config.get('MOD_IDS', ''))
     except Exception:  # noqa: BLE001
-        pass
+        logger.warning(
+            'Could not read Workshop/mod counts for %s',
+            servername,
+            exc_info=True,
+        )
     try:
         ini = pz_config.read_server_ini(servername)
         maps = _count_ids(ini.get('Map', ''))
     except Exception:  # noqa: BLE001
-        pass
+        logger.warning(
+            'Could not read map count for %s', servername, exc_info=True
+        )
     return workshop, mods, maps
 
 

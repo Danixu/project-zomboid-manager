@@ -8,6 +8,14 @@
 
   function el(id) { return document.getElementById(id); }
   function setText(id, text) { var node = el(id); if (node) node.textContent = text; }
+
+  var busyCount = 0;
+  function setBusy(delta) {
+    var root = el('pz-status');
+    if (!root) return;
+    busyCount = Math.max(0, busyCount + delta);
+    root.setAttribute('aria-busy', busyCount ? 'true' : 'false');
+  }
   function fmtNum(value) {
     if (value === null || value === undefined || isNaN(value)) return '—';
     return Number(value).toLocaleString();
@@ -187,9 +195,10 @@
   function refreshCurrent() {
     var root = el('pz-status');
     if (!root || document.hidden) return;
+    setBusy(1);
     fetchJSON(root.dataset.dataUrl).then(renderCurrent).catch(function () {
       setBadge('danger', T.error);
-    });
+    }).finally(function () { setBusy(-1); });
   }
 
   function refreshHistory() {
@@ -197,9 +206,11 @@
     if (!root) return;
     var range = el('pz-history-range');
     var minutes = range ? (parseInt(range.value, 10) || 60) : 60;
+    setBusy(1);
     fetchJSON(root.dataset.historyUrl + '?minutes=' + minutes + '&points=180')
       .then(renderHistory)
-      .catch(function () { /* keep last graph */ });
+      .catch(function () { /* keep last graph */ })
+      .finally(function () { setBusy(-1); });
   }
 
   // ---------- options dialog ----------
@@ -397,8 +408,20 @@
     var root = el('pz-status');
     if (!root) return;
     loadText();
+    var prefs = window.pzPrefs || { get: function (_k, d) { return d; }, set: function () {} };
     var range = el('pz-history-range');
-    if (range) range.addEventListener('change', refreshHistory);
+    if (range) {
+      var savedRange = prefs.get('pz.status.range', '');
+      var hasRange = Array.prototype.some.call(
+        range.options,
+        function (option) { return option.value === savedRange; }
+      );
+      if (hasRange) range.value = savedRange;
+      range.addEventListener('change', function () {
+        prefs.set('pz.status.range', range.value);
+        refreshHistory();
+      });
+    }
     var optionsBtn = el('pz-show-options');
     if (optionsBtn) optionsBtn.addEventListener('click', openOptions);
     var compareBtn = el('pz-compare-options');

@@ -13,7 +13,7 @@
         <p class="muted small">{% trans "ZIP backups of the world, database and server configuration." %}</p>
         <code class="log-path">{{ backups_root }}</code>
       </div>
-      <a class="btn btn-ghost btn-sm" href="{% url 'server:backups' %}"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'server:backups' %}?refreshed=1"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
     </header>
 
     <div class="backups-actions">

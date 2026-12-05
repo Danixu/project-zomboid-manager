@@ -4,13 +4,13 @@
 <div class="server-status" id="server-status" aria-label="{% trans 'Server status' %}">
   {# pz_stopping -> warn "Stopping"; pz_starting -> warn "Starting"; pz_running -> ok "Running"; else danger "Stopped" #}
   {% if pz_stopping %}
-    <span class="badge warn" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopping" %}</span></span>
+    <span class="badge warn" id="pz-status-badge" role="status" aria-live="polite" aria-atomic="true" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopping" %}</span></span>
   {% elif pz_starting %}
-    <span class="badge warn" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Starting" %}</span></span>
+    <span class="badge warn" id="pz-status-badge" role="status" aria-live="polite" aria-atomic="true" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Starting" %}</span></span>
   {% elif pz_running %}
-    <span class="badge ok" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Running" %}</span></span>
+    <span class="badge ok" id="pz-status-badge" role="status" aria-live="polite" aria-atomic="true" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Running" %}</span></span>
   {% else %}
-    <span class="badge danger" id="pz-status-badge" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopped" %}</span></span>
+    <span class="badge danger" id="pz-status-badge" role="status" aria-live="polite" aria-atomic="true" title="{% trans 'Status' %}"><span class="dot"></span><span id="pz-status-label">{% trans "Stopped" %}</span></span>
   {% endif %}
   <span class="badge server-version" id="pz-version-badge" title="{% trans 'Version' %}"><span id="pz-version-label">{{ pz_version }}</span></span>
   <span class="badge" id="pz-update-badge" title="{% trans 'Server update' %}" hidden><span class="dot"></span><span id="pz-update-label">…</span></span>
@@ -19,7 +19,8 @@
      and allow CANCELLING the in-progress start + retries -> pz-stop. While
      stopping, disable both actions until PZ has saved and exited.{% endcomment %}
   {% if perms.server.change_server_status %}
-  <form id="pz-toggle-form" method="post"
+  <form id="pz-toggle-form" method="post" data-managed-loading
+        {% if pz_stopping or pz_running or pz_starting %}data-confirm="{% trans 'Stop the server? The world will be saved first.' %}"{% endif %}
         action="{% if pz_stopping or pz_running or pz_starting %}{% url 'server:pz-stop' %}{% else %}{% url 'server:pz-start' %}{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -32,10 +33,11 @@
     {% endif %}
   </form>
 
-  <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}">
+  <form id="pz-restart-form" method="post" action="{% url 'server:pz-restart' %}" data-managed-loading
+        data-confirm="{% trans 'Restart the server? Players will be disconnected.' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if not pz_running %} disabled{% endif %}>{% trans "Restart" %}</button>
+    <button type="submit" class="btn btn-ghost" id="pz-restart-btn"{% if not pz_running or pz_stopping or pz_starting %} disabled{% endif %}>{% trans "Restart" %}</button>
   </form>
   {% endif %}
 </div>

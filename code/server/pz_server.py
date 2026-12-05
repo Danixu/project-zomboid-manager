@@ -36,15 +36,15 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections import deque
 import shlex
 import shutil
 import signal
 import stat
 import subprocess
-import threading
 import sys
+import threading
 import time
+from collections import deque
 from pathlib import Path
 
 from django.conf import settings
@@ -117,13 +117,10 @@ def _setting(name, default=None):
     `PZ_RETRY_DELAY`,`PZ_RUN_DIR`,`PZ_VERSION`); `PZ_AUTOSTART` uses
     `app_flag`, not here. `_ENV_NAMES` PZ keys come from app-DB/INI, not env;
     `_start_attempts` pops `_ENV_NAMES` + `CACHEDIR` + `PZ_*`."""
-    try:
-        from . import pz_config
-        v = pz_config.app_setting(name, None)
-        if v not in (None, ''):
-            return v
-    except Exception:  # noqa: BLE001 - DB not ready / unknown key
-        pass
+    from . import pz_config
+    v = pz_config.app_setting(name, None)
+    if v not in (None, ''):
+        return v
     env = os.environ.get(name)
     if env is not None and env != '':
         return env
@@ -141,6 +138,7 @@ NON_SERVER_COMMANDS = frozenset({
     'collectstatic', 'shell', 'dbshell', 'createsuperuser', 'changepassword',
     'test', 'testserver', 'makemessages', 'compilemessages', 'diffsettings',
     'startproject', 'startapp', 'sendtestemail', 'clearsessions',
+    'backup_manager_db',
     'remove_stale_contenttypes', 'createcachetable', 'optimizemigration',
 })
 
@@ -149,11 +147,8 @@ def autostart_enabled() -> bool:
     """Whether PZ should be launched automatically when Django starts."""
     # App-level DB setting (server-config UI), persisted independently of any
     # server profile; DEFAULT OFF (first run can configure before starting).
-    try:
-        from . import pz_config
-        enabled = pz_config.app_flag('PZ_AUTOSTART', default=False)
-    except Exception:  # noqa: BLE001 - startup must not crash if DB not ready
-        enabled = False
+    from . import pz_config
+    enabled = pz_config.app_flag('PZ_AUTOSTART', default=False)
     if not enabled:
         return False
     argv = sys.argv or []
@@ -431,21 +426,18 @@ def _start_attempts(*, binary, pidfile, run_dir, max_retries, delay):
         env['USER'] = run_as.pw_name
         env['LOGNAME'] = run_as.pw_name
     # page-configured options come only from the DB (panel); don't leak env
-    try:
-        from . import pz_config as _cfg
-        for _k in (_cfg.page_keys() | {'CACHEDIR', 'PZ_SERVER_BINARY', 'PZ_SERVER_DIR', 'PZ_SERVER_ARGS', 'PZ_AUTOSTART'}):
-            env.pop(_k, None)
-    except Exception:
-        pass
+    from . import pz_config as _cfg
+    for _k in (
+        _cfg.page_keys()
+        | {'CACHEDIR', 'PZ_SERVER_BINARY', 'PZ_SERVER_DIR',
+           'PZ_SERVER_ARGS', 'PZ_AUTOSTART'}
+    ):
+        env.pop(_k, None)
     env.update(_config_env())              # structured config -> env (wins)
     # app-level data dir (not env): re-apply from DB + match CLI -cachedir
-    try:
-        from . import pz_config as _cfg2
-        cache = _cfg2.app_setting('CACHEDIR', '').strip()
-        if cache:
-            env['CACHEDIR'] = cache
-    except Exception:
-        pass
+    cache = _cfg.app_setting('CACHEDIR', '').strip()
+    if cache:
+        env['CACHEDIR'] = cache
     if os.name != 'nt':
         # PZ ships native libraries next to the binary + bundled JRE; help the
         # loader find them. Preserve any inherited LD_LIBRARY_PATH.
@@ -855,8 +847,8 @@ def _terminate_quietly(child: subprocess.Popen[bytes]) -> None:
             except subprocess.TimeoutExpired:
                 _signal_process(child.pid, getattr(signal, 'SIGKILL', signal.SIGTERM))
                 child.wait(timeout=2)
-    except Exception:  # noqa: BLE001 - cleanup must not raise
-        pass
+    except (OSError, subprocess.TimeoutExpired):
+        logger.debug('Could not fully clean up a half-started PZ child', exc_info=True)
 
 
 def _write_pidfile(pidfile: Path, pid: int) -> None:
@@ -1157,8 +1149,8 @@ def stop_server(timeout: float | None = None) -> bool:
         if process is not None:
             try:
                 process.wait(timeout=2.0)
-            except Exception:  # noqa: BLE001 - never let cleanup raise
-                pass
+            except subprocess.TimeoutExpired:
+                logger.debug('PZ child did not exit after SIGKILL', exc_info=True)
         process = None
         _clear_pidfile()
         logger.info('Stopped PZ server (pid=%s).', pid)
@@ -1243,8 +1235,11 @@ def _handle_shutdown_signal(signum, _frame) -> None:
         try:
             signal.signal(signum, signal.SIG_DFL)
             os.kill(os.getpid(), signum)
-        except Exception:  # noqa: BLE001 - shutdown must not raise
-            pass
+        except (OSError, ValueError):
+            logger.debug(
+                'Could not restore signal %s before exiting', signum,
+                exc_info=True,
+            )
 
 
 def _clear_pidfile() -> None:
@@ -1267,6 +1262,7 @@ def _config_args(extra: list[str] | None = None, servername: str | None = None) 
         from . import pz_config
         return pz_config.cli_args(servername=servername, extra=extra)
     except Exception:
+        logger.exception('Could not build the PZ launch arguments')
         return []
 
 
@@ -1305,6 +1301,7 @@ def launch_command(servername: str | None = None, redact: bool = True) -> str:
     try:
         binary = find_binary()
     except Exception:  # noqa: BLE001 - display must never break the page
+        logger.debug('Could not resolve the PZ binary for display', exc_info=True)
         binary = None
     try:
         extra = shlex.split(str(_setting('PZ_SERVER_ARGS', '') or ''))
@@ -1333,4 +1330,5 @@ def _config_env() -> dict[str, str]:
         from . import pz_config
         return pz_config.env()
     except Exception:
+        logger.warning('Could not build PZ environment overrides', exc_info=True)
         return {}

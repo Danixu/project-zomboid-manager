@@ -50,6 +50,9 @@
     consoleReady: ds.i18nConsoleReady || 'Console ready',
     noTransport: ds.i18nNoTransport || 'No RCON or console transport available.',
     sentConsole: ds.i18nSentConsole || 'Sent via console (no RCON confirmation).',
+    actionDone: ds.i18nActionDone || 'Action completed.',
+    refreshed: ds.i18nRefreshed || 'Users refreshed.',
+    refreshFailed: ds.i18nRefreshFailed || 'Could not refresh users.',
     notRunning: ds.i18nNotRunning || 'Project Zomboid server is not running.',
     unknownActive: ds.i18nUnknownActive || 'Cannot determine which profile the server is using.',
     lockedGeneric: ds.i18nLockedGeneric || 'User management is locked.',
@@ -103,6 +106,12 @@
     var item = box.querySelector('li');
     if (item) { item.textContent = text || ''; item.className = kind || 'error'; }
     box.hidden = !text;
+  }
+  function notify(text, type) {
+    if (!text) return;
+    if (window.pzToast) { window.pzToast(text, type); return; }
+    if (type === 'error') setMsg('pzu-error', text, 'error');
+    else setMsg('pzu-notice', text, 'success');
   }
 
   // ---------- action dialog ----------
@@ -600,8 +609,11 @@
   }
 
   // ---------- actions ----------
-  function doAction(action, fields) {
-    if (locked) return;
+  var actionBusy = false;
+  function doAction(action, fields, button) {
+    if (locked || actionBusy) return;
+    actionBusy = true;
+    if (button && window.pzLoading) window.pzLoading.set(button, true);
     var bodyParams = new URLSearchParams(); bodyParams.set('action', action);
     Object.keys(fields || {}).forEach(function (k) { if (fields[k] !== null && fields[k] !== undefined) bodyParams.set(k, fields[k]); });
     bodyParams.set('csrfmiddlewaretoken', csrfToken());
@@ -609,20 +621,28 @@
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: T.error }; }).then(function (d) { d._status = res.status; return d; }); })
       .then(function (d) {
         if (d.lock) { renderLock(d.lock, d.transport); scheduleRetry(d.lock); }
-        if (!d.ok) { setMsg('pzu-error', d.error || T.error, 'error'); setMsg('pzu-notice', '', 'success'); }
-        else {
+        if (!d.ok) {
+          setMsg('pzu-error', '', 'error'); setMsg('pzu-notice', '', 'success');
+          notify(d.error || T.error, 'error');
+        } else {
           setMsg('pzu-error', '', 'error');
-          setMsg('pzu-notice', d.transport === 'console' ? T.sentConsole : '', 'success');
+          setMsg('pzu-notice', '', 'success');
+          notify(d.transport === 'console' ? T.sentConsole : T.actionDone,
+                 d.transport === 'console' ? 'warning' : 'success');
           if (d.bans) renderBans(d.bans);
           if (d.allowed_steamids) renderAllowed(d.allowed_steamids);
           if (d.users) renderUsers(d.users); else refresh();
         }
       })
-      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
+      .catch(function (e) { notify(String(e), 'error'); })
+      .finally(function () {
+        actionBusy = false;
+        if (button && window.pzLoading) window.pzLoading.set(button, false);
+      });
   }
 
   // ---------- load ----------
-  function refresh() {
+  function refresh(notifyUser) {
     fetch(dataUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
       .then(function (d) {
@@ -637,8 +657,15 @@
         renderAllowed(d.allowed_steamids || []);
         renderRoleMatrix(d.role_matrix);
         renderUsers(d.users || []);
+        if (notifyUser) {
+          if (d.error) notify(d.error, 'error');
+          else notify(T.refreshed, 'success');
+        }
       })
-      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
+      .catch(function (e) {
+        setMsg('pzu-error', String(e), 'error');
+        if (notifyUser) notify(T.refreshFailed, 'error');
+      });
   }
 
   function init() {
@@ -654,7 +681,7 @@
         onConfirm: function (values) { doAction('adduser', { username: values.username.trim(), password: values.password }); }
       });
     });
-    if (refreshBtn) refreshBtn.addEventListener('click', refresh);
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { refresh(true); });
     if (filterInput) filterInput.addEventListener('input', applyFilter);
     if (addSteamBtn) addSteamBtn.addEventListener('click', function () {
       openDialog({

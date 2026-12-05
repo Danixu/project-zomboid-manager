@@ -5,13 +5,13 @@
 
 {% block body_class %}page-logs{% endblock %}
 
-{% block title %}{% trans "Server Logs" %} · Project Zomboid Manager{% endblock %}
-{% block topbar_title %}{% trans "Server Logs" %}{% endblock %}
+{% block title %}{{ page_title }} · Project Zomboid Manager{% endblock %}
+{% block topbar_title %}{{ page_title }}{% endblock %}
 
 {% block content %}
   <div class="card logs-card" id="logs-page"
-       data-feed-url="{% url 'server:pz-logs-feed' %}"
-       data-download-url="{% url 'server:pz-logs-download' %}"
+       data-feed-url="{{ feed_url }}"
+       data-download-url="{{ download_url }}"
        data-source="{{ source }}"
        data-lines="{{ lines }}"
        data-max-lines="{{ max_lines }}"
@@ -26,13 +26,15 @@
        data-i18n-copy="{% trans 'Copy' %}"
        data-i18n-copied="{% trans 'Copied' %}"
        data-i18n-no-output="{% trans 'No log output yet.' %}"
-       data-i18n-no-matches="{% trans 'No log output matches the filter.' %}">
+       data-i18n-no-matches="{% trans 'No log output matches the filter.' %}"
+       data-i18n-refreshed="{% trans 'Logs refreshed.' %}"
+       data-i18n-refresh-failed="{% trans 'Could not refresh logs.' %}">
 
     <header class="logs-head">
       <div class="logs-title">
-        <h1><span class="card-title-ico" aria-hidden="true">{% icon 'logs' %}</span>{% trans "Server Logs" %}</h1>
+        <h1><span class="card-title-ico" aria-hidden="true">{% icon 'logs' %}</span>{{ page_title }}</h1>
         <p class="muted small">
-          {% blocktrans %}Project Zomboid log output, appended to{% endblocktrans %}
+          {{ log_description }}
           <code class="log-path" id="log-path">{{ log_path }}</code>.
         </p>
       </div>
@@ -45,11 +47,13 @@
     </header>
 
     <div class="logs-toolbar" role="toolbar" aria-label="{% trans 'Log controls' %}">
+      {% if sources %}
       <select id="logs-source" class="logs-source" aria-label="{% trans 'Log source' %}">
         {% for item in sources %}
           <option value="{{ item.key }}" {% if item.key == source %}selected{% endif %}>{{ item.label }}</option>
         {% endfor %}
       </select>
+      {% endif %}
       <div class="logs-search">
         <input type="search" id="logs-search" placeholder="{% trans 'Filter lines…' %}"
                aria-label="{% trans 'Filter lines' %}" autocomplete="off">
@@ -66,7 +70,7 @@
       <button type="button" class="btn btn-ghost" id="logs-pause">{% trans "Pause" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-copy">{% trans "Copy" %}</button>
       <button type="button" class="btn btn-ghost" id="logs-refresh">{% trans "Refresh" %}</button>
-      <a class="btn btn-ghost" id="logs-download" href="{% url 'server:pz-logs-download' %}?source={{ source }}"
+      <a class="btn btn-ghost" id="logs-download" href="{{ download_url }}{% if sources %}?source={{ source }}{% endif %}"
          title="{% trans 'Download the raw log file' %}">{% trans "Download" %}</a>
       <button type="button" class="btn btn-ghost" id="logs-more" {% if not has_more %}hidden{% endif %}>
         {% trans "Load more" %}
@@ -74,7 +78,7 @@
     </div>
 
     <div class="logs-viewport" id="logs-viewport">
-      <pre id="logs" class="logs" tabindex="0" aria-label="{% trans 'Server Logs' %}">{% for line in log_lines %}{{ line }}
+      <pre id="logs" class="logs" tabindex="0" aria-label="{{ page_title }}">{% for line in log_lines %}{{ line }}
 {% endfor %}</pre>
       <button type="button" class="btn btn-primary logs-jump" id="logs-jump" hidden>
         {% trans "Jump to latest" %}

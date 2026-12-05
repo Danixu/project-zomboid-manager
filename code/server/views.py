@@ -7,6 +7,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db import DatabaseError
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -14,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
-from . import pz_server
+from . import audit, pz_server
 from .models import UserProfile
 
 logger = logging.getLogger(__name__)
@@ -70,19 +71,42 @@ def _redirect_after(request):
         return redirect(next_url)
     return redirect(reverse('server:home'))
 
+
+def _is_ajax(request) -> bool:
+    """True for the header controls' fetch() requests (JSON response)."""
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+
+def _action_response(request, message: str, level: str = 'info'):
+    """Return JSON for AJAX controls, or the normal message + redirect."""
+    if _is_ajax(request):
+        return JsonResponse({'ok': True, 'message': str(message), 'level': level})
+    if level == 'success':
+        messages.success(request, message)
+    elif level == 'error':
+        messages.error(request, message)
+    else:
+        messages.info(request, message)
+    return _redirect_after(request)
+
+
 @login_required
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_start(request):
     if pz_server.is_running():
-        messages.info(request, _('The server is already running.'))
+        message = _('The server is already running.')
+        level = 'info'
     elif pz_server.is_starting():
-        messages.info(request, _('The server is already starting.'))
+        message = _('The server is already starting.')
+        level = 'info'
     else:
         # Non-blocking: kick off start_server (with retries) in the background.
         pz_server.start_server_async()
-        messages.info(request, _('Starting server...'))
-    return _redirect_after(request)
+        message = _('Starting server...')
+        level = 'success'
+        audit.record(request, 'server.start', target='Project Zomboid')
+    return _action_response(request, message, level)
 
 
 @login_required
@@ -92,13 +116,17 @@ def pz_stop(request):
     # Graceful stop can wait up to 60s for the world save; do it in the
     # background so the HTTP request returns immediately.
     if pz_server.is_stopping():
-        messages.info(request, _('The server is already stopping.'))
+        message = _('The server is already stopping.')
+        level = 'info'
     elif not (pz_server.is_running() or pz_server.is_starting()):
-        messages.info(request, _('The server was not running.'))
+        message = _('The server was not running.')
+        level = 'info'
     else:
         pz_server.stop_server_async()
-        messages.info(request, _('Stopping server (saving world)...'))
-    return _redirect_after(request)
+        message = _('Stopping server (saving world)...')
+        level = 'success'
+        audit.record(request, 'server.stop', target='Project Zomboid')
+    return _action_response(request, message, level)
 
 
 @login_required
@@ -106,11 +134,14 @@ def pz_stop(request):
 @require_POST
 def pz_restart(request):
     if pz_server.is_stopping():
-        messages.info(request, _('The server is already stopping.'))
+        message = _('The server is already stopping.')
+        level = 'info'
     else:
         pz_server.restart_server_async()
-        messages.info(request, _('Restarting server...'))
-    return _redirect_after(request)
+        message = _('Restarting server...')
+        level = 'success'
+        audit.record(request, 'server.restart', target='Project Zomboid')
+    return _action_response(request, message, level)
 
 
 _LOG_SOURCE_LABELS = {
@@ -141,10 +172,10 @@ def _read_log_source(source: str, lines: int):
 
     try:
         path = pz_logs.source_file(source)
-        total, log_lines = pz_logs.read_tail(source, lines)
-        return path, total, log_lines
+        total, log_lines, cursor = pz_logs.read_tail_with_cursor(source, lines)
+        return path, total, log_lines, cursor
     except pz_logs.LogSourceError:
-        return None, 0, []
+        return None, 0, [], ''
 
 
 @login_required
@@ -165,7 +196,7 @@ def pz_logs(request):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    path, total, log_lines = _read_log_source(source, lines)
+    path, total, log_lines, _cursor = _read_log_source(source, lines)
     context = {
         'log_lines': log_lines,
         'lines': lines,
@@ -178,6 +209,10 @@ def pz_logs(request):
         'log_path': str(path) if path else '',
         'source': source,
         'sources': _log_sources(),
+        'page_title': _('Server Logs'),
+        'log_description': _('Project Zomboid log output, appended to'),
+        'feed_url': reverse('server:pz-logs-feed'),
+        'download_url': reverse('server:pz-logs-download'),
     }
     return render(request, 'server/logs.html', context)
 
@@ -202,9 +237,12 @@ def pz_logs_download(request):
 @login_required
 @permission_required('server.view_server_logs', raise_exception=False)
 def pz_logs_feed(request):
-    """JSON feed of the current PZ log tail for real-time updates.
+    """JSON feed of the current PZ log.
 
-    GET + login (same clamping as `pz_logs`). Returns the last N lines.
+    Without ``cursor`` it returns the last N lines plus an opaque cursor.
+    With ``cursor`` it returns only the lines appended since then. If the
+    cursor is stale (log rotated/truncated) the response falls back to a tail
+    with ``reset=true`` so the client can replace its buffer.
     """
     from . import pz_logs
 
@@ -215,18 +253,133 @@ def pz_logs_feed(request):
         lines = pz_server.DEFAULT_LOG_LINES
     lines = max(1, min(lines, pz_server.MAX_LOG_LINES))
 
-    path, total, log_lines = _read_log_source(source, lines)
+    cursor = (request.GET.get('cursor') or '').strip()
+    if cursor:
+        try:
+            incremental = pz_logs.read_since(source, cursor)
+            log_path = str(pz_logs.source_file(source))
+        except pz_logs.LogSourceError:
+            incremental = None
+            log_path = ''
+        if incremental is not None:
+            return JsonResponse({
+                'lines': incremental['lines'],
+                'cursor': incremental['cursor'],
+                'reset': False,
+                'total': None,
+                'shown': len(incremental['lines']),
+                'log_path': log_path,
+                'source': source,
+                'available': bool(log_path),
+                'pz_running': pz_server.is_running(),
+                'pz_version': pz_server.get_pz_version(),
+            })
+
+    path, total, log_lines, cursor = _read_log_source(source, lines)
     return JsonResponse({
         'lines': log_lines,
         'total': total,
         'shown': len(log_lines),
         'has_more': total > lines,
         'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'cursor': cursor,
+        'reset': True,
         'log_path': str(path) if path else '',
         'source': source,
         'available': path is not None,
         'pz_running': pz_server.is_running(),
         'pz_version': pz_server.get_pz_version(),
+    })
+
+
+APP_LOG_PERM = 'server.view_application_logs'
+
+
+def _app_log_lines(request) -> int:
+    try:
+        lines = int(request.GET.get('lines', pz_server.DEFAULT_LOG_LINES))
+    except (TypeError, ValueError):
+        lines = pz_server.DEFAULT_LOG_LINES
+    return max(1, min(lines, pz_server.MAX_LOG_LINES))
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs(request):
+    """Show the rotating log file written by the manager's Python logger."""
+    from . import app_logs as app_logs_module
+
+    lines = _app_log_lines(request)
+    total, log_lines, _cursor = app_logs_module.read_tail(lines)
+    path = app_logs_module.log_file()
+    return render(request, 'server/logs.html', {
+        'log_lines': log_lines,
+        'lines': lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'step': pz_server.LOG_STEP,
+        'max_lines': pz_server.MAX_LOG_LINES,
+        'log_path': str(path) if path.is_file() else '',
+        'source': 'manager',
+        'sources': [],
+        'page_title': _('Application logs'),
+        'log_description': _('Application log output, appended to'),
+        'feed_url': reverse('server:app-logs-feed'),
+        'download_url': reverse('server:app-logs-download'),
+    })
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs_download(request):
+    from . import app_logs as app_logs_module
+
+    path = app_logs_module.log_file()
+    if not path.is_file():
+        raise Http404(_('No log file yet.'))
+    return FileResponse(
+        open(path, 'rb'), as_attachment=True, filename=path.name,
+    )
+
+
+@login_required
+@permission_required(APP_LOG_PERM, raise_exception=True)
+def app_logs_feed(request):
+    """Incremental JSON feed for the manager application log."""
+    from . import app_logs as app_logs_module
+
+    lines = _app_log_lines(request)
+    cursor = (request.GET.get('cursor') or '').strip()
+    path = app_logs_module.log_file()
+    available = path.is_file()
+    if cursor:
+        incremental = app_logs_module.read_since(cursor)
+        if incremental is not None:
+            return JsonResponse({
+                'lines': incremental['lines'],
+                'cursor': incremental['cursor'],
+                'reset': False,
+                'total': None,
+                'shown': len(incremental['lines']),
+                'log_path': str(path) if available else '',
+                'source': 'manager',
+                'available': available,
+            })
+
+    total, log_lines, cursor = app_logs_module.read_tail(lines)
+    return JsonResponse({
+        'lines': log_lines,
+        'total': total,
+        'shown': len(log_lines),
+        'has_more': total > lines,
+        'next_lines': min(lines + pz_server.LOG_STEP, pz_server.MAX_LOG_LINES),
+        'cursor': cursor,
+        'reset': True,
+        'log_path': str(path) if available else '',
+        'source': 'manager',
+        'available': available,
     })
 
 
@@ -304,6 +457,7 @@ def profile_update(request):
         profile.language = language
 
     profile.save()
+    audit.record(request, 'profile.update', target=user.get_username())
     messages.success(request, _('Profile updated.'))
 
     response = redirect(reverse('server:profile'))
@@ -415,6 +569,11 @@ def server_config_update(request):
         return render(request, 'server/server_config.html', context)
 
     pz_config.save(request.POST)
+    audit.record(
+        request,
+        'settings.server_update',
+        target=pz_config.selected_profile_name() or '',
+    )
     messages.success(request, _('Server settings saved. Restart the server to apply.'))
     return redirect(reverse('server:server-config'))
 
@@ -455,6 +614,12 @@ def advanced_options_update(request):
         if value is not None:
             updates[option['key']] = value
     pz_ini_editor.write_values(updates, self_managed=self_managed)
+    audit.record(
+        request,
+        'settings.advanced_update',
+        target=pz_config.selected_profile_name() or '',
+        details=f'{len(updates)} option(s)',
+    )
     messages.success(request, _('Advanced server options saved. Some changes require a restart.'))
 
     if request.POST.get('save_reload') and pz_server.is_running():
@@ -503,6 +668,12 @@ def sandbox_update(request):
             continue
         updates[row] = value
     pz_sandbox.write_values(updates)
+    audit.record(
+        request,
+        'settings.sandbox_update',
+        target='SandboxVars.lua',
+        details=f'{len(updates)} option(s)',
+    )
     messages.success(request, _('Sandbox settings saved. Restart the server to apply them.'))
     return redirect(reverse('server:sandbox'))
 
@@ -587,8 +758,42 @@ def app_settings_update(request):
                 pz_config.set_app_flag(name, request.POST.get(name) in ('1', 'on', 'true', 'True'))
             else:
                 pz_config.set_app_setting(name, (request.POST.get(name) or '').strip())
+    from . import logging_setup
+
+    logging_setup.configure()
+    audit.record(request, 'settings.app_update', target='Application settings')
     messages.success(request, _('Application settings saved.'))
     return redirect(reverse('server:app-settings'))
+
+
+@login_required
+@permission_required('server.view_audit_log', raise_exception=True)
+def audit_log_page(request):
+    """Paginated, filterable audit trail with automatic retention."""
+    from django.core.paginator import Paginator
+
+    from .models import AuditLog
+
+    audit.prune_if_needed()
+    entries = AuditLog.objects.select_related('user').order_by('-timestamp')
+    action = (request.GET.get('action') or '').strip()
+    username = (request.GET.get('user') or '').strip()
+    if action:
+        entries = entries.filter(action=action)
+    if username:
+        entries = entries.filter(username__icontains=username)
+
+    page = Paginator(entries, 100).get_page(request.GET.get('page'))
+    for entry in page.object_list:
+        entry.action_label = audit.action_label(entry.action)
+    return render(request, 'server/audit.html', {
+        'page_obj': page,
+        'entries': page.object_list,
+        'action': action,
+        'username': username,
+        'actions': audit.action_choices(),
+        'retention_days': audit.retention_days(),
+    })
 
 
 # --- System performance metrics (home-page card) -----------------------
@@ -694,7 +899,8 @@ def system_metrics(request):
     latest = None
     try:
         latest = SystemMetricSample.objects.order_by('-timestamp').first()
-    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+    except DatabaseError:  # e.g. table not migrated yet
+        logger.debug('Could not read the latest system metric', exc_info=True)
         latest = None
     fresh = latest is not None and (now - latest.timestamp).total_seconds() <= max(2 * interval + 5, 15)
 
@@ -753,7 +959,8 @@ def system_metrics_history(request):
             }
             for row in qs.iterator()
         ]
-    except Exception:  # noqa: BLE001 - e.g. table not migrated yet
+    except DatabaseError:  # e.g. table not migrated yet
+        logger.debug('Could not read system metric history', exc_info=True)
         raw = []
     return JsonResponse({
         'minutes': minutes,
@@ -784,6 +991,7 @@ def rcon_console(request):
         from . import pz_server
         cfg = rcon_config.resolve_rcon_config(servername=pz_server.active_server_name()).safe_dict()
     except Exception:  # noqa: BLE001
+        logger.warning('Could not resolve RCON config for the console', exc_info=True)
         cfg = {'host': '127.0.0.1', 'port': 27015, 'endpoint': '127.0.0.1:27015', 'rcon_enabled': False}
     return render(request, 'server/rcon.html', {'rcon': cfg})
 
@@ -1112,7 +1320,8 @@ def pz_status_history(request):
             }
             for row in qs.order_by('timestamp').iterator()
         ]
-    except Exception:  # noqa: BLE001 - table not migrated yet
+    except DatabaseError:  # table not migrated yet
+        logger.debug('Could not read PZ metric history', exc_info=True)
         raw = []
     from . import pz_stats_sampler
 
@@ -1256,9 +1465,9 @@ def pz_map(request):
     name = pz_map_module.map_name()
     source = pz_map_module.map_image_path(name)
     try:
-        image_mtime = int(source.stat().st_mtime) if source else 0
+        image_mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
-        image_mtime = 0
+        image_mtime = '0-webp'
     return render(request, 'server/pz_map.html', {
         'map_name': name,
         'image_available': source is not None,
@@ -1276,9 +1485,9 @@ def pz_map_data(request):
     data = pz_map_module.snapshot()
     source = pz_map_module.map_image_path(data['map_name'])
     try:
-        mtime = int(source.stat().st_mtime) if source else 0
+        mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
-        mtime = 0
+        mtime = '0-webp'
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
     return JsonResponse(data)
@@ -1297,7 +1506,7 @@ def pz_map_image(request):
         handle = open(path, 'rb')
     except OSError:
         raise Http404(_('Map preview not available.'))
-    response = FileResponse(handle, content_type='image/jpeg')
+    response = FileResponse(handle, content_type='image/webp')
     response['Cache-Control'] = 'public, max-age=3600'
     return response
 
@@ -1320,6 +1529,15 @@ def pz_moderation(request):
         bans = pz_users.list_bans(servername=servername)
     except pz_users.PzDbError as exc:
         error = str(exc)
+
+    if request.GET.get('refreshed'):
+        if error:
+            messages.error(
+                request,
+                _('Could not refresh moderation: %(error)s') % {'error': error},
+            )
+        else:
+            messages.success(request, _('Moderation refreshed.'))
 
     if summary:
         labels = {
@@ -1436,6 +1654,14 @@ def backups_page(request):
         logger.exception('Could not list backups')
         items = []
         error = _('Could not read the backup folder.')
+    if request.GET.get('refreshed'):
+        if error:
+            messages.error(
+                request,
+                _('Could not refresh backups: %(error)s') % {'error': error},
+            )
+        else:
+            messages.success(request, _('Backups refreshed.'))
     return render(request, 'server/backups.html', {
         'backups': items,
         'error': error,
@@ -1460,6 +1686,12 @@ def backups_create(request):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(
+            request,
+            'backup.create',
+            target=result['name'],
+            details=f"{result['files']} file(s)",
+        )
         messages.success(
             request,
             _('Backup created: %(name)s (%(files)s files).')
@@ -1484,6 +1716,12 @@ def backups_upload(request):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(
+            request,
+            'backup.upload',
+            target=result['name'],
+            details=f"{result['files']} file(s)",
+        )
         messages.success(
             request,
             _('Backup uploaded: %(name)s (%(files)s files).')
@@ -1504,6 +1742,7 @@ def backups_delete(request, kind: str, name: str):
     except backups.BackupError as exc:
         messages.error(request, str(exc))
     else:
+        audit.record(request, 'backup.delete', target=f'{kind}/{name}')
         messages.success(request, _('Backup deleted: %(name)s.') % {'name': name})
     return redirect(reverse('server:backups'))
 
@@ -1547,6 +1786,18 @@ def backups_restore(request, kind: str, name: str):
             )
             % {'count': result['restored'], 'profile': result['target_profile'] or target},
         )
+        audit.record(
+            request,
+            'backup.restore',
+            target=f'{kind}/{name}',
+            details=f"profile {result['target_profile'] or target}",
+        )
+        if result.get('pre_restore'):
+            messages.info(
+                request,
+                gettext('Pre-restore snapshot created: %(name)s.')
+                % {'name': result['pre_restore']},
+            )
     return redirect(reverse('server:backups'))
 
 

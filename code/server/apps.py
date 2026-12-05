@@ -6,6 +6,11 @@ class ServerConfig(AppConfig):
     name = 'server'
 
     def ready(self) -> None:
+        # Apply DB-backed log rotation settings before the rest of the app logs.
+        from . import logging_setup
+
+        logging_setup.configure()
+
         # First feature: launch the Project Zomboid server binary at startup.
         from . import pz_config, pz_server
 
@@ -18,11 +23,12 @@ class ServerConfig(AppConfig):
         pz_server.install_shutdown_handlers()
         pz_server.autostart()
 
-        # Register signals (auto-create UserProfile, etc.).
-        from . import signals  # noqa: F401
-
-        # Start the system-metrics sampler (CPU/RAM/disk/network history).
-        from . import metrics_sampler
+        # Start the system-metrics sampler (CPU/RAM/disk/network history) and
+        # register signals (auto-create UserProfile, etc.).
+        from . import (
+            metrics_sampler,
+            signals,  # noqa: F401
+        )
 
         try:
             metrics_sampler.start()
@@ -30,6 +36,18 @@ class ServerConfig(AppConfig):
             import logging
 
             logging.getLogger(__name__).exception('metrics sampler failed to start')
+
+        # Start automatic manager database backups (SQLite/pg_dump/mysqldump).
+        from . import db_backup_scheduler
+
+        try:
+            db_backup_scheduler.start()
+        except Exception:  # noqa: BLE001 - backups must never block startup
+            import logging
+
+            logging.getLogger(__name__).exception(
+                'DB backup scheduler failed to start'
+            )
 
         # Start the Project Zomboid stats sampler (players/zombies/FPS/...).
         from . import pz_stats_sampler

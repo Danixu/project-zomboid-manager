@@ -15,6 +15,14 @@
   function root() { return document.getElementById('system-metrics'); }
   function el(id) { return document.getElementById(id); }
 
+  var busyCount = 0;
+  function setBusy(delta) {
+    var r = root();
+    if (!r) return;
+    busyCount = Math.max(0, busyCount + delta);
+    r.setAttribute('aria-busy', busyCount ? 'true' : 'false');
+  }
+
   // ---------- formatting ----------
   function fmtPct(v) { return (Math.round((v || 0) * 10) / 10).toString(); }
 
@@ -275,16 +283,20 @@
   function refreshCurrent() {
     var r = root(); if (!r) return;
     if (document.hidden) return;
-    fetchJSON(r.dataset.currentUrl).then(renderCurrent).catch(function () { /* keep last values */ });
+    setBusy(1);
+    fetchJSON(r.dataset.currentUrl).then(renderCurrent).catch(function () { /* keep last values */ })
+      .finally(function () { setBusy(-1); });
   }
 
   function refreshHistory() {
     var r = root(); if (!r) return;
     var range = el('metrics-range');
     var minutes = range ? (parseInt(range.value, 10) || 60) : 60;
+    setBusy(1);
     fetchJSON(r.dataset.historyUrl + '?minutes=' + minutes + '&points=' + HISTORY_POINTS)
       .then(renderHistory)
-      .catch(function () { /* keep last graphs */ });
+      .catch(function () { /* keep last graphs */ })
+      .finally(function () { setBusy(-1); });
   }
 
   // ---------- init ----------
@@ -321,8 +333,20 @@
       net: ds.i18nNet || 'Network'
     };
 
+    var prefs = window.pzPrefs || { get: function (_k, d) { return d; }, set: function () {} };
     var range = el('metrics-range');
-    if (range) range.addEventListener('change', refreshHistory);
+    if (range) {
+      var savedRange = prefs.get('metrics.range', '');
+      var hasRange = Array.prototype.some.call(
+        range.options,
+        function (option) { return option.value === savedRange; }
+      );
+      if (hasRange) range.value = savedRange;
+      range.addEventListener('change', function () {
+        prefs.set('metrics.range', range.value);
+        refreshHistory();
+      });
+    }
     attachHover(el('metric-cpu-spark'), 'cpu');
     attachHover(el('metric-mem-spark'), 'mem');
     attachHover(el('metric-disk-spark'), 'disk');

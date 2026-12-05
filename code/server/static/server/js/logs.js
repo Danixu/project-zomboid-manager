@@ -15,7 +15,9 @@
     copy: ds.i18nCopy || 'Copy',
     copied: ds.i18nCopied || 'Copied',
     noOutput: ds.i18nNoOutput || 'No log output yet.',
-    noMatches: ds.i18nNoMatches || 'No log output matches the filter.'
+    noMatches: ds.i18nNoMatches || 'No log output matches the filter.',
+    refreshed: ds.i18nRefreshed || 'Logs refreshed.',
+    refreshFailed: ds.i18nRefreshFailed || 'Could not refresh logs.'
   };
 
   var feedUrl = ds.feedUrl;
@@ -52,8 +54,39 @@
     follow: true,
     filter: '',
     level: '',
-    lastKey: null
+    cursor: ''
   };
+
+  var prefs = window.pzPrefs || {
+    get: function (_key, fallback) { return fallback; },
+    set: function () {}
+  };
+  var savedFilter = prefs.get('logs.filter', '');
+  var savedLevel = prefs.get('logs.level', '');
+  var savedWrap = prefs.get('logs.wrap', true);
+  var savedFollow = prefs.get('logs.follow', true);
+  state.filter = String(savedFilter || '');
+  state.level = String(savedLevel || '');
+  state.follow = savedFollow !== false;
+  if (searchInput) searchInput.value = state.filter;
+  if (levelSelect) levelSelect.value = state.level;
+  if (wrapCheckbox) wrapCheckbox.checked = savedWrap !== false;
+  if (followCheckbox) followCheckbox.checked = state.follow;
+  pre.classList.toggle('nowrap', savedWrap === false);
+  if (sourceSelect && !new URLSearchParams(window.location.search).has('source')) {
+    var savedSource = prefs.get('logs.source', '');
+    var hasSavedSource = Array.prototype.some.call(
+      sourceSelect.options,
+      function (option) { return option.value === savedSource; }
+    );
+    if (hasSavedSource) {
+      sourceSelect.value = savedSource;
+      state.source = savedSource;
+      if (downloadLink && downloadUrl) {
+        downloadLink.href = downloadUrl + '?source=' + encodeURIComponent(state.source);
+      }
+    }
+  }
 
   var LEVEL_PATTERNS = {
     error: /(error|exception|fatal|failed|failure|stacktrace)/i,
@@ -116,11 +149,17 @@
     if (pauseBtn) pauseBtn.textContent = state.live ? T.pause : T.resume;
   }
 
-  async function loadFeed(force) {
-    if (!force && (!state.live || document.hidden)) return;
+  function notify(text, type) {
+    if (text && window.pzToast) window.pzToast(text, type);
+  }
+
+  async function loadFeed(mode, notifyUser) {
+    if (mode !== 'tail' && (!state.live || document.hidden)) return;
+    var useCursor = mode !== 'tail' && !!state.cursor;
     try {
       var url = feedUrl + '?lines=' + encodeURIComponent(state.linesTarget) +
         '&source=' + encodeURIComponent(state.source);
+      if (useCursor) url += '&cursor=' + encodeURIComponent(state.cursor);
       var res = await fetch(url, {
         credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -128,33 +167,41 @@
       if (!res.ok) throw new Error('http ' + res.status);
       var data = await res.json();
       var lines = data.lines || [];
-      var key = String(data.total || 0) + '|' + lines.length + '|' +
-        (lines.length ? lines[lines.length - 1] : '');
       state.connected = true;
-      state.total = Number(data.total) || 0;
-      state.hasMore = !!data.has_more;
-      if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+      if (data.cursor) state.cursor = data.cursor;
       if (logPathEl && data.log_path !== undefined) logPathEl.textContent = data.log_path || '—';
-      if (key !== state.lastKey || force) {
+      if (data.reset || !useCursor) {
         state.lines = lines;
-        state.lastKey = key;
+        state.total = Number(data.total) || 0;
+        state.hasMore = !!data.has_more;
+        if (data.next_lines) state.nextLines = Number(data.next_lines) || state.nextLines;
+        render(false);
+      } else if (lines.length) {
+        state.lines = state.lines.concat(lines);
+        if (state.lines.length > state.maxLines) {
+          state.lines = state.lines.slice(-state.maxLines);
+        }
+        state.total += lines.length;
+        state.hasMore = state.total > state.linesTarget;
         render(false);
       }
       setLiveBadge();
+      if (notifyUser) notify(T.refreshed, 'success');
     } catch (e) {
       state.connected = false;
       setLiveBadge();
+      if (notifyUser) notify(T.refreshFailed, 'error');
     }
   }
 
   pauseBtn.addEventListener('click', function () {
     state.live = !state.live;
     setLiveBadge();
-    if (state.live) loadFeed(true);
+    if (state.live) loadFeed();
   });
 
   refreshBtn.addEventListener('click', function () {
-    loadFeed(true);
+    loadFeed('tail', true);
   });
 
   copyBtn.addEventListener('click', function () {
@@ -188,18 +235,19 @@
       state.maxLines,
       Math.max(state.linesTarget + state.step, state.nextLines)
     );
-    loadFeed(true).finally(function () { moreBtn.disabled = false; });
+    loadFeed('tail').finally(function () { moreBtn.disabled = false; });
   });
 
   if (sourceSelect) {
     sourceSelect.addEventListener('change', function () {
       state.source = sourceSelect.value;
+      prefs.set('logs.source', state.source);
       state.lines = [];
       state.total = 0;
       state.hasMore = false;
       state.linesTarget = Number(ds.lines) || 300;
       state.nextLines = state.linesTarget;
-      state.lastKey = null;
+      state.cursor = '';
       pre.textContent = '';
       if (downloadLink && downloadUrl) {
         downloadLink.href = downloadUrl + '?source=' + encodeURIComponent(state.source);
@@ -209,7 +257,7 @@
         url.searchParams.set('source', state.source);
         window.history.replaceState({}, '', url.toString());
       } catch (e) { /* ignore */ }
-      loadFeed(true);
+      loadFeed('tail');
     });
   }
 
@@ -218,21 +266,25 @@
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(function () {
       state.filter = searchInput.value.trim();
+      prefs.set('logs.filter', state.filter);
       render(true);
     }, 150);
   });
 
   levelSelect.addEventListener('change', function () {
     state.level = levelSelect.value;
+    prefs.set('logs.level', state.level);
     render(true);
   });
 
   wrapCheckbox.addEventListener('change', function () {
     pre.classList.toggle('nowrap', !wrapCheckbox.checked);
+    prefs.set('logs.wrap', wrapCheckbox.checked);
   });
 
   followCheckbox.addEventListener('change', function () {
     state.follow = followCheckbox.checked;
+    prefs.set('logs.follow', state.follow);
     if (state.follow) {
       pre.scrollTop = pre.scrollHeight;
       updateJump();
@@ -242,6 +294,7 @@
   jumpBtn.addEventListener('click', function () {
     state.follow = true;
     if (followCheckbox) followCheckbox.checked = true;
+    prefs.set('logs.follow', true);
     pre.scrollTop = pre.scrollHeight;
     updateJump();
   });
@@ -252,16 +305,18 @@
       if (!state.follow) {
         state.follow = true;
         if (followCheckbox) followCheckbox.checked = true;
+        prefs.set('logs.follow', true);
       }
     } else if (state.follow) {
       state.follow = false;
       if (followCheckbox) followCheckbox.checked = false;
+      prefs.set('logs.follow', false);
     }
     updateJump();
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) loadFeed(false);
+    if (!document.hidden) loadFeed();
   });
 
   document.addEventListener('keydown', function (event) {
@@ -272,9 +327,8 @@
     searchInput.focus();
   });
 
-  if (wrapCheckbox) wrapCheckbox.checked = !pre.classList.contains('nowrap');
   render(false);
   setLiveBadge();
-  loadFeed(true);
-  window.setInterval(function () { loadFeed(false); }, 1000);
+  loadFeed('tail');
+  window.setInterval(function () { loadFeed(); }, 1000);
 })();

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import signal
+import sqlite3
 import stat
 import tempfile
 import time
@@ -12,17 +14,29 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
+from django.core.management import call_command
+from django.db import DatabaseError
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-
 from ProjectZomboidManager.database import build_databases
 
-from . import metrics, metrics_sampler, pz_profiles, pz_server
-from .models import SystemMetricSample
+from . import (
+    audit,
+    db_backup,
+    logging_setup,
+    metrics,
+    metrics_sampler,
+    pz_config,
+    pz_profiles,
+    pz_server,
+)
+from .models import AppSetting, AuditLog, SystemMetricSample
 
 # ---------------------------------------------------------------------------
 # Database configuration
@@ -102,6 +116,488 @@ class DatabaseSettingsTests(TestCase):
             })
         with self.assertRaises(ImproperlyConfigured):
             build_databases(self.base, {'SQLITE_TIMEOUT': 'nope'})
+
+
+# ---------------------------------------------------------------------------
+# Manager database backups
+# ---------------------------------------------------------------------------
+
+
+class _FakeDbConnection:
+    def __init__(self, vendor, settings_dict):
+        self.vendor = vendor
+        self.settings_dict = settings_dict
+
+
+class DbBackupTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = Path(self.tmp.name) / 'db-backups'
+        self.settings_override = override_settings(
+            DB_BACKUPS_DIR=self.directory,
+            DB_BACKUP_KEEP=2,
+            DB_BACKUP_INTERVAL=3600,
+        )
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+
+    def _sqlite_source(self) -> Path:
+        path = Path(self.tmp.name) / 'source.sqlite3'
+        connection = sqlite3.connect(path)
+        try:
+            connection.execute('CREATE TABLE samples (value TEXT)')
+            connection.execute("INSERT INTO samples VALUES ('kept')")
+            connection.commit()
+        finally:
+            connection.close()
+        return path
+
+    def test_sqlite_backup_is_a_readable_database(self):
+        source = self._sqlite_source()
+        fake = _FakeDbConnection('sqlite', {'NAME': str(source)})
+        with mock.patch.object(db_backup, 'connections', {'default': fake}):
+            result = db_backup.create_backup()
+
+        self.assertEqual(result['engine'], 'sqlite')
+        destination = Path(result['path'])
+        self.assertTrue(destination.name.startswith('manager_db_'))
+        self.assertEqual(destination.suffix, '.sqlite3')
+        copy = sqlite3.connect(destination)
+        try:
+            value = copy.execute('SELECT value FROM samples').fetchone()[0]
+        finally:
+            copy.close()
+        self.assertEqual(value, 'kept')
+
+    def test_retention_keeps_newest_backups(self):
+        self.directory.mkdir(parents=True)
+        now = time.time()
+        for index in range(4):
+            path = self.directory / f'manager_db_{index}.sqlite3'
+            path.write_bytes(b'x')
+            os.utime(path, (now - index * 10, now - index * 10))
+
+        self.assertEqual(db_backup.prune(), 2)
+        remaining = {path.name for path in db_backup.backup_files()}
+        self.assertEqual(
+            remaining, {'manager_db_0.sqlite3', 'manager_db_1.sqlite3'}
+        )
+
+    def test_is_due_uses_newest_backup_age(self):
+        self.assertTrue(db_backup.is_due())
+        self.directory.mkdir(parents=True)
+        path = self.directory / 'manager_db_now.sqlite3'
+        path.write_bytes(b'x')
+        now = time.time()
+        os.utime(path, (now, now))
+        self.assertFalse(db_backup.is_due())
+        os.utime(path, (now - 7200, now - 7200))
+        self.assertTrue(db_backup.is_due())
+
+    def test_postgresql_command_uses_pg_dump_and_env(self):
+        command, env = db_backup._postgresql_command({
+            'NAME': 'pzmanager',
+            'USER': 'pz',
+            'PASSWORD': 'secret',
+            'HOST': 'db',
+            'PORT': '5433',
+        })
+        self.assertEqual(command[0], 'pg_dump')
+        self.assertIn('--format=custom', command)
+        self.assertIn('--dbname=pzmanager', command)
+        self.assertEqual(env['PGHOST'], 'db')
+        self.assertEqual(env['PGPORT'], '5433')
+        self.assertEqual(env['PGUSER'], 'pz')
+        self.assertEqual(env['PGPASSWORD'], 'secret')
+
+    def test_mysql_command_uses_mysqldump_and_env(self):
+        with override_settings(DB_BACKUP_MYSQL_DUMP='mysqldump'):
+            command, env = db_backup._mysql_command({
+                'NAME': 'pzmanager',
+                'USER': 'pz',
+                'PASSWORD': 'secret',
+                'HOST': 'db',
+                'PORT': '3307',
+                'OPTIONS': {'charset': 'utf8mb4'},
+            })
+        self.assertEqual(command[0], 'mysqldump')
+        self.assertIn('--single-transaction', command)
+        self.assertIn('--no-tablespaces', command)
+        self.assertIn('--host', command)
+        self.assertIn('--port', command)
+        self.assertEqual(command[-1], 'pzmanager')
+        self.assertEqual(env['MYSQL_PWD'], 'secret')
+
+    def test_unsupported_engine_is_rejected(self):
+        fake = _FakeDbConnection('oracle', {'NAME': 'x'})
+        with mock.patch.object(db_backup, 'connections', {'default': fake}):
+            with self.assertRaises(db_backup.DbBackupError):
+                db_backup.create_backup()
+
+    def test_settings_come_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_ENABLED', defaults={'value': '0'}
+        )
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_INTERVAL', defaults={'value': '120'}
+        )
+        AppSetting.objects.update_or_create(
+            key='DB_BACKUP_KEEP', defaults={'value': '3'}
+        )
+        self.assertFalse(db_backup.backup_enabled())
+        self.assertEqual(db_backup._interval_seconds(), 120)
+        self.assertEqual(db_backup._keep_count(), 3)
+
+    def test_management_command_is_registered(self):
+        with mock.patch.object(
+            db_backup,
+            'create_backup',
+            return_value={
+                'name': 'manager_db_test.sqlite3',
+                'size': 123,
+                'engine': 'sqlite',
+                'pruned': 0,
+            },
+        ):
+            call_command('backup_manager_db', verbosity=0)
+
+
+# ---------------------------------------------------------------------------
+# Audit log
+# ---------------------------------------------------------------------------
+
+
+class AuditLogTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.user = get_user_model().objects.create_user(
+            username='auditor', password='x'
+        )
+
+    def _request(self, ip='203.0.113.5'):
+        from django.test import RequestFactory
+
+        request = RequestFactory().post('/audit-test/')
+        request.user = self.user
+        request.META['REMOTE_ADDR'] = ip
+        return request
+
+    def test_record_stores_user_action_target_ip_and_details(self):
+        audit.record(
+            self._request(),
+            'backup.delete',
+            target='manual/old.zip',
+            details='deleted from the UI',
+        )
+        entry = AuditLog.objects.get()
+        self.assertEqual(entry.user, self.user)
+        self.assertEqual(entry.username, 'auditor')
+        self.assertEqual(entry.action, 'backup.delete')
+        self.assertEqual(entry.target, 'manual/old.zip')
+        self.assertEqual(entry.details, 'deleted from the UI')
+        self.assertEqual(entry.ip_address, '203.0.113.5')
+        self.assertTrue(entry.success)
+
+    def test_retention_days_comes_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        self.assertEqual(audit.retention_days(), 30)
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '0'}
+        )
+        self.assertEqual(audit.retention_days(), 1)
+
+    def test_prune_removes_only_expired_entries(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        old = AuditLog.objects.create(action='server.start', username='auditor')
+        fresh = AuditLog.objects.create(action='server.stop', username='auditor')
+        AuditLog.objects.filter(pk=old.pk).update(
+            timestamp=timezone.now() - timedelta(days=31)
+        )
+
+        self.assertEqual(audit.prune(), 1)
+        self.assertFalse(AuditLog.objects.filter(pk=old.pk).exists())
+        self.assertTrue(AuditLog.objects.filter(pk=fresh.pk).exists())
+
+    def test_record_prunes_expired_entries(self):
+        AppSetting.objects.update_or_create(
+            key='AUDIT_LOG_RETENTION_DAYS', defaults={'value': '30'}
+        )
+        old = AuditLog.objects.create(action='server.start', username='auditor')
+        AuditLog.objects.filter(pk=old.pk).update(
+            timestamp=timezone.now() - timedelta(days=31)
+        )
+        audit.record(self._request(), 'server.stop')
+        self.assertFalse(AuditLog.objects.filter(pk=old.pk).exists())
+
+    def test_audit_page_renders_and_requires_permission(self):
+        AuditLog.objects.create(
+            action='server.start', username='auditor', target='Project Zomboid'
+        )
+        allowed = get_user_model().objects.create_user(
+            username='audit-viewer', password='x'
+        )
+        allowed.user_permissions.add(
+            Permission.objects.get(codename='view_audit_log')
+        )
+        self.client.force_login(allowed)
+        response = self.client.get(reverse('server:audit-log'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Project Zomboid')
+
+        denied = get_user_model().objects.create_user(
+            username='audit-denied', password='x'
+        )
+        self.client.force_login(denied)
+        self.assertEqual(
+            self.client.get(reverse('server:audit-log')).status_code, 403
+        )
+
+
+# ---------------------------------------------------------------------------
+# Production settings hardening
+# ---------------------------------------------------------------------------
+
+
+class ProductionSettingsTests(TestCase):
+    """production_settings must fail closed instead of using insecure defaults."""
+
+    _VALID_ENV = {
+        'DJANGO_SECRET_KEY': 'test-secret-key-0123456789-0123456789-0123456789',
+        'DJANGO_ALLOWED_HOSTS': 'localhost,example.com',
+    }
+
+    def _load(self, env):
+        with mock.patch.dict(os.environ, env, clear=True):
+            module = importlib.import_module(
+                'ProjectZomboidManager.production_settings'
+            )
+            return importlib.reload(module)
+
+    def tearDown(self):
+        # Leave the module importable for any later test or reload.
+        self._load(self._VALID_ENV)
+
+    def test_missing_secret_key_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({'DJANGO_ALLOWED_HOSTS': 'localhost'})
+
+    def test_blank_secret_key_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                'DJANGO_SECRET_KEY': '   ',
+                'DJANGO_ALLOWED_HOSTS': 'localhost',
+            })
+
+    def test_missing_allowed_hosts_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                'DJANGO_SECRET_KEY': self._VALID_ENV['DJANGO_SECRET_KEY'],
+            })
+
+    def test_valid_values_are_used_without_wildcard_fallback(self):
+        module = self._load(self._VALID_ENV)
+        self.assertEqual(
+            module.SECRET_KEY, self._VALID_ENV['DJANGO_SECRET_KEY']
+        )
+        self.assertEqual(module.ALLOWED_HOSTS, ['localhost', 'example.com'])
+
+    def test_staticfiles_use_manifest_storage(self):
+        module = self._load(self._VALID_ENV)
+        self.assertEqual(
+            module.STORAGES['staticfiles']['BACKEND'],
+            'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        )
+
+    def test_security_defaults_keep_plain_http_working(self):
+        module = self._load(self._VALID_ENV)
+        self.assertFalse(module.SESSION_COOKIE_SECURE)
+        self.assertFalse(module.CSRF_COOKIE_SECURE)
+        self.assertFalse(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(module.SECURE_HSTS_SECONDS, 0)
+        self.assertTrue(module.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(module.X_FRAME_OPTIONS, 'DENY')
+
+    def test_https_proxy_enables_secure_defaults(self):
+        module = self._load({
+            **self._VALID_ENV,
+            'DJANGO_USE_X_FORWARDED_PROTO': '1',
+        })
+        self.assertTrue(module.SESSION_COOKIE_SECURE)
+        self.assertTrue(module.CSRF_COOKIE_SECURE)
+        self.assertTrue(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(
+            module.SECURE_PROXY_SSL_HEADER,
+            ('HTTP_X_FORWARDED_PROTO', 'https'),
+        )
+
+    def test_security_flags_can_be_overridden(self):
+        module = self._load({
+            **self._VALID_ENV,
+            'DJANGO_SESSION_COOKIE_SECURE': '1',
+            'DJANGO_CSRF_COOKIE_SECURE': '1',
+            'DJANGO_SECURE_SSL_REDIRECT': '1',
+            'DJANGO_SECURE_HSTS_SECONDS': '31536000',
+            'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS': '1',
+            'DJANGO_SECURE_HSTS_PRELOAD': '1',
+            'DJANGO_SECURE_CONTENT_TYPE_NOSNIFF': '0',
+            'DJANGO_X_FRAME_OPTIONS': 'sameorigin',
+        })
+        self.assertTrue(module.SESSION_COOKIE_SECURE)
+        self.assertTrue(module.CSRF_COOKIE_SECURE)
+        self.assertTrue(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(module.SECURE_HSTS_SECONDS, 31536000)
+        self.assertTrue(module.SECURE_HSTS_INCLUDE_SUBDOMAINS)
+        self.assertTrue(module.SECURE_HSTS_PRELOAD)
+        self.assertFalse(module.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(module.X_FRAME_OPTIONS, 'SAMEORIGIN')
+
+    def test_invalid_security_values_are_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                **self._VALID_ENV,
+                'DJANGO_SECURE_HSTS_SECONDS': 'forever',
+            })
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                **self._VALID_ENV,
+                'DJANGO_X_FRAME_OPTIONS': 'ALLOW',
+            })
+
+
+# ---------------------------------------------------------------------------
+# Login brute-force protection
+# ---------------------------------------------------------------------------
+
+
+class LoginBruteForceTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.url = reverse('server:login')
+        self.user = get_user_model().objects.create_user(
+            username='alice', password='correct-horse'
+        )
+
+    def _post(self, username='alice', password='wrong', **extra):
+        return self.client.post(
+            self.url,
+            {'username': username, 'password': password},
+            **extra,
+        )
+
+    def _lockout_message(self, response):
+        return str(response.context['lockout_message'])
+
+    def test_lockout_replaces_generic_invalid_credentials_message(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        response = self._post()
+
+        self.assertEqual(response.status_code, 429)
+        message = self._lockout_message(response)
+        self.assertIn('Demasiados intentos', message)
+        self.assertNotIn('Por favor, introduzca', message)
+
+    def test_locked_response_is_identical_for_correct_and_wrong_password(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        threshold = self._post()
+
+        wrong = self._post(password='still-wrong')
+        correct = self._post(password='correct-horse')
+
+        self.assertEqual(wrong.status_code, 429)
+        self.assertEqual(correct.status_code, 429)
+        self.assertEqual(
+            self._lockout_message(wrong),
+            self._lockout_message(threshold),
+        )
+        self.assertEqual(
+            self._lockout_message(correct),
+            self._lockout_message(threshold),
+        )
+
+    def test_failed_logins_lock_the_pair_and_return_429(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self.assertEqual(self._post().status_code, 200)
+        response = self._post()
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('Retry-After', response)
+        # Even the right password is rejected while locked.
+        self.assertEqual(
+            self._post(password='correct-horse').status_code, 429
+        )
+
+    def test_successful_login_resets_pair_failures(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        response = self._post(password='correct-horse')
+        self.assertEqual(response.status_code, 302)
+        self.client.logout()
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self.assertEqual(self._post().status_code, 200)
+
+    @override_settings(LOGIN_MAX_FAILURES=99, LOGIN_MAX_IP_FAILURES=3)
+    def test_ip_limit_catches_username_spraying(self):
+        for index in range(2):
+            response = self._post(username=f'user{index}')
+            self.assertEqual(response.status_code, 200)
+        response = self._post(username='user2')
+        self.assertEqual(response.status_code, 429)
+
+    @override_settings(LOGIN_MAX_FAILURES=2, LOGIN_TRUST_X_FORWARDED_FOR=True)
+    def test_forwarded_for_is_used_when_enabled(self):
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='203.0.113.9, 10.0.0.1',
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='203.0.113.9, 10.0.0.1',
+        )
+        self.assertEqual(response.status_code, 429)
+        # A different client IP is not affected by the first lockout.
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='198.51.100.4',
+        )
+        self.assertEqual(response.status_code, 200)
+
+
+class PzConfigErrorLoggingTests(TestCase):
+    def test_app_setting_falls_back_and_logs_database_errors(self):
+        with mock.patch(
+            'server.models.AppSetting.objects.filter',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='WARNING') as logs:
+            self.assertEqual(
+                pz_config.app_setting('LOGIN_MAX_FAILURES', 'fallback'),
+                'fallback',
+            )
+        self.assertIn('LOGIN_MAX_FAILURES', '\n'.join(logs.output))
+
+    def test_set_app_setting_logs_database_errors_without_raising(self):
+        with mock.patch(
+            'server.models.AppSetting.objects.get_or_create',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='ERROR') as logs:
+            pz_config.set_app_setting('SOME_KEY', 'value')
+        self.assertIn('SOME_KEY', '\n'.join(logs.output))
+
+    def test_selected_profile_falls_back_and_logs_database_errors(self):
+        with mock.patch(
+            'server.models.ServerProfile.objects.filter',
+            side_effect=DatabaseError('db down'),
+        ), self.assertLogs('server.pz_config', level='WARNING') as logs:
+            self.assertIsNone(pz_config.selected_profile_name())
+        self.assertIn('selected server profile', '\n'.join(logs.output))
 
 
 # ---------------------------------------------------------------------------
@@ -297,6 +793,21 @@ class SamplerTests(TestCase):
         self.assertIsNotNone(latest)
         self.assertGreaterEqual(latest.mem_total_bytes, 0)
 
+    def test_retention_hours_can_be_changed_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_METRICS_RETENTION_HOURS', defaults={'value': '2'}
+        )
+        self.assertEqual(metrics_sampler.retention_seconds(), 7200.0)
+
+    def test_retention_hours_prunes_old_samples(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_METRICS_RETENTION_HOURS', defaults={'value': '2'}
+        )
+        old = timezone.now() - timedelta(hours=3)
+        SystemMetricSample.objects.create(timestamp=old, cpu_percent=1.0)
+        metrics_sampler.record_once()
+        self.assertFalse(SystemMetricSample.objects.filter(timestamp=old).exists())
+
     def test_sampling_disabled_during_tests(self):
         self.assertFalse(metrics_sampler.sampling_enabled())
 
@@ -454,7 +965,8 @@ class SourceRconProtocolTests(TestCase):
     """Source RCON wire protocol against a live in-process mock server."""
 
     def _start_mock(self, password='secret', response=None):
-        import socket, threading
+        import socket
+        import threading
 
         def recv_exactly(conn, n):
             b = bytearray()
@@ -1000,8 +1512,8 @@ class ProfileSecretsTests(TestCase):
         self.assertIn(f"RCONPassword={profile.settings['RCONPASSWORD']}", ini)
 
     def test_ensure_keeps_existing_passwords(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             ServerProfile.objects.create(
                 name='servertest', is_selected=True,
@@ -1018,8 +1530,8 @@ class ProfileSecretsTests(TestCase):
         self.assertEqual(profile.settings['RCONPASSWORD'], 'ExistingRcon1')
 
     def test_ensure_imports_rcon_from_existing_ini(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             (self.cache / 'Server').mkdir(parents=True)
             (self.cache / 'Server' / 'servertest.ini').write_text(
@@ -1031,15 +1543,15 @@ class ProfileSecretsTests(TestCase):
         self.assertEqual(profile.settings['RCONPASSWORD'], 'FromIniPass1')
 
     def test_default_profile_is_skipped_for_management_commands(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config.sys.argv', ['manage.py', 'test']):
             self.assertIsNone(pz_config.ensure_default_profile())
         self.assertFalse(ServerProfile.objects.exists())
 
     def test_default_profile_created_on_app_startup(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config.sys.argv', ['gunicorn', 'wsgi:application']), \
              mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             result = pz_config.ensure_default_profile()
@@ -1047,7 +1559,6 @@ class ProfileSecretsTests(TestCase):
         self.assertTrue(ServerProfile.objects.filter(name='servertest', is_selected=True).exists())
 
     def test_server_config_create_generates_secrets(self):
-        from . import pz_config
         from .models import ServerProfile
         user = get_user_model().objects.create_user(username='newprof', password='x')
         user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
@@ -1126,7 +1637,6 @@ class ServerConfigValidationTests(TestCase):
         self.assertFalse(ServerProfile.objects.filter(name='test').exists())
 
     def test_save_accepts_valid_payload(self):
-        from . import pz_config
         from .models import ServerProfile
         self.client.force_login(self._user())
         with tempfile.TemporaryDirectory() as tmp, \
@@ -1165,6 +1675,28 @@ class HeaderRestartButtonTests(TestCase):
             response = self.client.get(reverse('server:profile'))
         self.assertNotContains(response, 'id="pz-restart-btn" disabled')
 
+    def test_restart_is_disabled_while_stopping(self):
+        self.client.force_login(self._user('header3'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=True), \
+             mock.patch('server.pz_server.get_pz_version', return_value='42.22.2'):
+            response = self.client.get(reverse('server:profile'))
+        self.assertContains(response, 'id="pz-restart-btn" disabled')
+
+
+class ToastMessageTests(TestCase):
+    def test_django_messages_render_as_toast(self):
+        user = get_user_model().objects.create_user(username='toast1', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_status'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_server.is_running', return_value=True):
+            response = self.client.post(reverse('server:pz-start'), follow=True)
+        self.assertContains(response, 'id="toast-stack"')
+        self.assertContains(response, 'toast toast-info')
+        self.assertContains(response, 'toast-msg')
+        self.assertContains(response, 'data-toast-close')
+
 
 class PresetTranslationTests(TestCase):
     def setUp(self):
@@ -1197,7 +1729,7 @@ class PresetTranslationTests(TestCase):
             (directory / 'UI.json').write_text(json.dumps(data), encoding='utf-8')
 
     def _list(self, lang):
-        from . import pz_config, pz_presets
+        from . import pz_presets
         with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
              mock.patch('server.pz_config.list_server_presets', return_value=[
                  'Apocalypse', 'SixMonthsLater', 'SandboxVars', 'UnknownPreset',
@@ -1637,7 +2169,8 @@ class BuildRconCommandTests(TestCase):
 
 class ListBansTests(TestCase):
     def _mk_db(self):
-        import sqlite3, tempfile
+        import sqlite3
+        import tempfile
         d = tempfile.mkdtemp(); db = os.path.join(d, 'x.db')
         c = sqlite3.connect(db)
         c.executescript("""
@@ -2224,6 +2757,50 @@ class PzStopViewTests(TestCase):
              mock.patch('server.pz_server.restart_server_async') as restart:
             res = self.client.post(reverse('server:pz-restart'), follow=True)
         self.assertEqual(res.status_code, 200)
+        restart.assert_called_once()
+
+    def test_ajax_start_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxstart'))
+        with mock.patch('server.pz_server.is_running', return_value=False), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.start_server_async') as start:
+            res = self.client.post(
+                reverse('server:pz-start'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Type'], 'application/json')
+        self.assertTrue(res.json()['ok'])
+        self.assertTrue(res.json()['message'])
+        self.assertEqual(res.json()['level'], 'success')
+        start.assert_called_once()
+
+    def test_ajax_stop_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxstop'))
+        with mock.patch('server.pz_server.is_running', return_value=True), \
+             mock.patch('server.pz_server.is_starting', return_value=False), \
+             mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.stop_server_async') as stop:
+            res = self.client.post(
+                reverse('server:pz-stop'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['ok'])
+        self.assertEqual(res.json()['level'], 'success')
+        stop.assert_called_once()
+
+    def test_ajax_restart_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxrestart'))
+        with mock.patch('server.pz_server.is_stopping', return_value=False), \
+             mock.patch('server.pz_server.restart_server_async') as restart:
+            res = self.client.post(
+                reverse('server:pz-restart'),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()['ok'])
+        self.assertEqual(res.json()['level'], 'success')
         restart.assert_called_once()
 
 
@@ -2820,13 +3397,111 @@ class ServerLogsViewTests(TestCase):
         with mock.patch(
             'server.pz_logs.source_file', return_value=Path('/tmp/pz-server.log'),
         ), mock.patch(
-            'server.pz_logs.read_tail', return_value=(2, ['a', 'b']),
+            'server.pz_logs.read_tail_with_cursor',
+            return_value=(2, ['a', 'b'], '1:2:9'),
         ):
             response = self.client.get(reverse('server:pz-logs-feed'))
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data['lines'], ['a', 'b'])
         self.assertEqual(data['total'], 2)
+        self.assertEqual(data['cursor'], '1:2:9')
+        self.assertTrue(data['reset'])
+
+    def test_logs_feed_with_cursor_returns_only_new_lines(self):
+        self.client.force_login(self._user('logs5'))
+        with mock.patch(
+            'server.pz_logs.source_file', return_value=Path('/tmp/pz-server.log'),
+        ), mock.patch(
+            'server.pz_logs.read_since',
+            return_value={'lines': ['new line'], 'cursor': '1:2:20'},
+        ) as read_since:
+            response = self.client.get(
+                reverse('server:pz-logs-feed'), {'cursor': '1:2:9'},
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['lines'], ['new line'])
+        self.assertEqual(data['cursor'], '1:2:20')
+        self.assertFalse(data['reset'])
+        read_since.assert_called_once_with('console', '1:2:9')
+
+
+class ApplicationLogsViewTests(TestCase):
+    def _user(self, name, permission='view_application_logs'):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        if permission:
+            user.user_permissions.add(Permission.objects.get(codename=permission))
+        return user
+
+    def test_page_renders_manager_log_without_source_selector(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('one application line\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs1'))
+                response = self.client.get(reverse('server:app-logs'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'one application line')
+        self.assertContains(response, reverse('server:app-logs-download'))
+        self.assertNotContains(response, 'id="logs-source"')
+
+    def test_page_requires_its_own_permission(self):
+        self.client.force_login(self._user('applogs2', permission=''))
+        self.assertEqual(
+            self.client.get(reverse('server:app-logs')).status_code, 403
+        )
+
+    def test_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('raw application log\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs3'))
+                response = self.client.get(reverse('server:app-logs-download'))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                b''.join(response.streaming_content),
+                b'raw application log\n',
+            )
+            self.assertIn('manager.log', response['Content-Disposition'])
+
+    def test_feed_tail_and_incremental_cursor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'manager.log'
+            log.write_text('first\nsecond\n', encoding='utf-8')
+            with override_settings(APP_LOG_DIR=Path(tmp)):
+                self.client.force_login(self._user('applogs4'))
+                first = self.client.get(reverse('server:app-logs-feed')).json()
+                log.write_text('first\nsecond\nthird\n', encoding='utf-8')
+                second = self.client.get(
+                    reverse('server:app-logs-feed'),
+                    {'cursor': first['cursor']},
+                ).json()
+
+        self.assertEqual(first['lines'], ['first', 'second'])
+        self.assertTrue(first['reset'])
+        self.assertEqual(second['lines'], ['third'])
+        self.assertFalse(second['reset'])
+
+
+class ApplicationLoggingSettingsTests(TestCase):
+    def test_rotation_settings_come_from_application_settings(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(
+            APP_LOG_DIR=Path(tmp),
+        ):
+            AppSetting.objects.update_or_create(
+                key='APP_LOG_MAX_MB', defaults={'value': '2'}
+            )
+            AppSetting.objects.update_or_create(
+                key='APP_LOG_BACKUP_COUNT', defaults={'value': '3'}
+            )
+            config = logging_setup.build_config()
+
+        handler = config['handlers']['app_file']
+        self.assertEqual(handler['maxBytes'], 2 * 1024 * 1024)
+        self.assertEqual(handler['backupCount'], 3)
 
 
 # ---------------------------------------------------------------------------
@@ -2962,6 +3637,9 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'id="home-players-count"')
         self.assertContains(response, 'id="home-users-count"')
         self.assertContains(response, 'id="home-workshop-count"')
+        self.assertContains(response, 'id="home-status-badge" role="status" aria-live="polite"')
+        self.assertContains(response, 'prefs.js')
+        self.assertContains(response, 'dialog_focus.js')
         self.assertContains(response, 'Alice')
 
     def test_home_hides_cards_without_permissions(self):
@@ -3017,6 +3695,46 @@ class AppSettingsViewTests(TestCase):
         self.assertContains(response, 'settings_dirty.js')
         self.assertContains(response, 'id="cfg-startup"')
         self.assertContains(response, 'id="cfg-application"')
+        self.assertContains(response, 'id="cfg-backups"')
+        self.assertContains(response, 'cfg-section backups')
+        self.assertContains(response, 'cfg-section metrics')
+        self.assertContains(response, 'id="cfg-logs"')
+        self.assertContains(response, 'DB_BACKUP_ENABLED')
+        self.assertContains(response, 'PZ_BACKUP_MANUAL_KEEP')
+        self.assertContains(response, 'PZ_METRICS_RETENTION_HOURS')
+        self.assertContains(response, 'APP_LOG_MAX_MB')
+
+    def test_backup_settings_are_persisted_from_the_page(self):
+        self.client.force_login(self._user('app-backups'))
+        response = self.client.post(
+            reverse('server:app-settings-update'),
+            {
+                'DB_BACKUP_ENABLED': '1',
+                'DB_BACKUP_INTERVAL': '3600',
+                'DB_BACKUP_KEEP': '4',
+                'PZ_BACKUP_MANUAL_KEEP': '2',
+                'PZ_BACKUP_UPLOADED_KEEP': '3',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        values = dict(
+            AppSetting.objects.filter(
+                key__in=[
+                    'DB_BACKUP_ENABLED',
+                    'DB_BACKUP_INTERVAL',
+                    'DB_BACKUP_KEEP',
+                    'PZ_BACKUP_MANUAL_KEEP',
+                    'PZ_BACKUP_UPLOADED_KEEP',
+                ]
+            ).values_list('key', 'value')
+        )
+        self.assertEqual(values, {
+            'DB_BACKUP_ENABLED': '1',
+            'DB_BACKUP_INTERVAL': '3600',
+            'DB_BACKUP_KEEP': '4',
+            'PZ_BACKUP_MANUAL_KEEP': '2',
+            'PZ_BACKUP_UPLOADED_KEEP': '3',
+        })
 
 
 class UsersPageTests(TestCase):
@@ -3077,7 +3795,7 @@ class ProfilePageTests(TestCase):
 # Phase 1: PZ live stats, moderation, log sources, backups
 # ---------------------------------------------------------------------------
 
-from . import pz_stats, pz_stats_sampler, pz_logs, backups  # noqa: E402
+from . import backups, pz_logs, pz_stats, pz_stats_sampler  # noqa: E402
 from .models import PzMetricSample  # noqa: E402
 
 
@@ -3153,6 +3871,12 @@ class PzStatsCacheTests(TestCase):
 
 
 class PzStatsSamplerTests(TestCase):
+    def test_retention_hours_can_be_changed_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_STATS_RETENTION_HOURS', defaults={'value': '6'}
+        )
+        self.assertEqual(pz_stats_sampler.retention_seconds(), 21600.0)
+
     def test_record_once_stores_summary(self):
         stats = pz_stats.PzStats(
             servername='servertest',
@@ -3197,7 +3921,9 @@ class PzStatusViewTests(TestCase):
 
     def test_page_and_data(self):
         self.client.force_login(self._user('pzstatus1'))
-        self.assertEqual(self.client.get(reverse('server:pz-status')).status_code, 200)
+        page = self.client.get(reverse('server:pz-status'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'id="pz-live-badge" role="status" aria-live="polite"')
         payload = {'ok': True, 'error': None, 'summary': {'players': 1}, 'worldgen': '', 'fetched_at': None}
         with mock.patch('server.pz_stats.collect_summary', return_value=payload):
             response = self.client.get(reverse('server:pz-status-data'))
@@ -3463,6 +4189,26 @@ class ModerationReadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Moderación')
 
+    def test_refresh_link_shows_success_toast(self):
+        user = get_user_model().objects.create_user(username='mod2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_users.moderation_summary', return_value={
+                'users': [], 'events': [], 'types': {}, 'totals': {
+                    'warning_points': 0, 'suspicion_points': 0,
+                    'kicks': 0, 'bans': 0, 'users_at_risk': 0,
+                },
+             }), \
+             mock.patch('server.pz_users.list_tickets', return_value={
+                 'all': [], 'pending': [], 'answered': [], 'unread': 0,
+             }), \
+             mock.patch('server.pz_users.list_bans', return_value={'entries': []}):
+            response = self.client.get(
+                reverse('server:pz-moderation'), {'refreshed': '1'},
+            )
+        self.assertContains(response, 'toast toast-success')
+        self.assertContains(response, 'toast-msg')
+
 
 class LogSourceTests(TestCase):
     def test_latest_and_tail(self):
@@ -3481,6 +4227,75 @@ class LogSourceTests(TestCase):
     def test_unknown_source(self):
         with self.assertRaises(pz_logs.LogSourceError):
             pz_logs.source_file('../etc/passwd')
+
+
+class LogIncrementalReadTests(TestCase):
+    def _read(self, path):
+        with mock.patch('server.pz_logs.source_file', return_value=path):
+            return pz_logs.read_tail_with_cursor('console', 10)
+
+    def _since(self, path, cursor):
+        with mock.patch('server.pz_logs.source_file', return_value=path):
+            return pz_logs.read_since('console', cursor)
+
+    def test_reads_only_appended_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\ntwo\n')
+            total, lines, cursor = self._read(path)
+            self.assertEqual((total, lines), (2, ['one', 'two']))
+
+            with path.open('a') as fh:
+                fh.write('three\n')
+            data = self._since(path, cursor)
+        self.assertIsNotNone(data)
+        self.assertEqual(data['lines'], ['three'])
+
+    def test_leaves_incomplete_last_line_for_next_poll(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\n')
+            _total, _lines, cursor = self._read(path)
+
+            with path.open('a') as fh:
+                fh.write('partial')
+            first = self._since(path, cursor)
+            self.assertEqual(first['lines'], [])
+
+            with path.open('a') as fh:
+                fh.write(' done\n')
+            second = self._since(path, first['cursor'])
+        self.assertEqual(second['lines'], ['partial done'])
+
+    def test_stale_cursor_after_truncation_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\ntwo\n')
+            _total, _lines, cursor = self._read(path)
+
+            path.write_text('new\n')
+            self.assertIsNone(self._since(path, cursor))
+
+    def test_stale_cursor_after_rotation_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / 'console.txt'
+            old.write_text('one\n')
+            _total, _lines, cursor = self._read(old)
+
+            rotated = Path(tmp) / 'console-2026.txt'
+            rotated.write_text('replaced\n')
+            self.assertIsNone(self._since(rotated, cursor))
+
+    def test_invalid_cursor_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'console.txt'
+            path.write_text('one\n')
+            self.assertIsNone(self._since(path, 'not-a-cursor'))
+
+    def test_missing_file_returns_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'missing.txt'
+            self.assertEqual(self._read(path), (0, [], ''))
 
 
 class BackupsTests(TestCase):
@@ -3557,9 +4372,98 @@ class BackupsTests(TestCase):
                 backups.delete_backup('manual', path.name)
             self.assertFalse(path.exists())
 
+    def test_manual_retention_keeps_newest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            now = time.time()
+            for index in range(4):
+                path = manual / f'manual_2026010{index}_000000.zip'
+                path.write_bytes(b'x')
+                os.utime(path, (now + index, now + index))
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=2):
+                removed = backups.prune_backups('manual')
+
+            self.assertEqual(removed, 2)
+            remaining = {path.name for path in manual.glob('*.zip')}
+            self.assertEqual(
+                remaining,
+                {
+                    'manual_20260102_000000.zip',
+                    'manual_20260103_000000.zip',
+                },
+            )
+
+    def test_uploaded_retention_and_startup_are_independent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            uploaded = cache / 'backups' / 'uploaded'
+            startup = cache / 'backups' / 'startup'
+            uploaded.mkdir(parents=True)
+            startup.mkdir(parents=True)
+            for index in range(3):
+                (uploaded / f'upload_2026010{index}_file.zip').write_bytes(b'x')
+                (startup / f'backup_{index}.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(
+                     PZ_BACKUP_UPLOADED_KEEP=1,
+                     PZ_BACKUP_MANUAL_KEEP=1,
+                 ):
+                removed = backups.prune_all_backups()
+
+            self.assertEqual(removed, 2)
+            self.assertEqual(len(list(uploaded.glob('*.zip'))), 1)
+            # PZ automatic backups are rotated by PZ itself (BackupsCount).
+            self.assertEqual(len(list(startup.glob('*.zip'))), 3)
+
+    def test_retention_zero_keeps_all(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            for index in range(3):
+                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=0):
+                self.assertEqual(backups.prune_backups('manual'), 0)
+
+            self.assertEqual(len(list(manual.glob('*.zip'))), 3)
+
+    def test_retention_comes_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_BACKUP_MANUAL_KEEP', defaults={'value': '0'}
+        )
+        AppSetting.objects.update_or_create(
+            key='PZ_BACKUP_UPLOADED_KEEP', defaults={'value': '4'}
+        )
+        self.assertEqual(backups._keep_limit('manual'), 0)
+        self.assertEqual(backups._keep_limit('uploaded'), 4)
+
+    def test_list_backups_applies_manual_retention(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            manual = cache / 'backups' / 'manual'
+            manual.mkdir(parents=True)
+            for index in range(3):
+                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 override_settings(PZ_BACKUP_MANUAL_KEEP=1):
+                items = backups.list_backups()
+
+            self.assertEqual(
+                len([item for item in items if item['kind'] == 'manual']), 1
+            )
+
     def test_upload_valid_backup(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         payload = io.BytesIO()
@@ -3579,6 +4483,7 @@ class BackupsTests(TestCase):
     def test_upload_rejects_unsafe_zip(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         payload = io.BytesIO()
@@ -3631,6 +4536,71 @@ class BackupsTests(TestCase):
             self.assertTrue((cache / 'Saves' / 'Multiplayer' / 'new' / 'world.bin').is_file())
             self.assertFalse(stale.exists())
             self.assertFalse((cache / 'db' / 'old.db').exists())
+
+    def test_restore_creates_pre_restore_snapshot(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            world = cache / 'Saves' / 'Multiplayer' / 'servertest' / 'world.bin'
+            world.write_text('old-world', encoding='utf-8')
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            incoming = startup / 'backup_1.zip'
+            with zipfile.ZipFile(incoming, 'w') as archive:
+                archive.writestr('options.ini', 'Public=false\n')
+                archive.writestr('db/servertest.db', 'new-db')
+                archive.writestr('Server/servertest.ini', 'new-ini')
+                archive.writestr(
+                    'Saves/Multiplayer/servertest/world.bin', 'new-world'
+                )
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache):
+                result = backups.restore_backup(
+                    'startup', 'backup_1.zip', target_servername='servertest',
+                )
+
+            self.assertIsNotNone(result['pre_restore'])
+            snapshot = cache / 'backups' / 'pre_restore' / result['pre_restore']
+            self.assertTrue(snapshot.is_file())
+            with zipfile.ZipFile(snapshot) as archive:
+                self.assertEqual(
+                    archive.read(
+                        'Saves/Multiplayer/servertest/world.bin'
+                    ).decode(),
+                    'old-world',
+                )
+            self.assertEqual(world.read_text(encoding='utf-8'), 'new-world')
+
+    def test_restore_aborts_when_pre_restore_snapshot_fails(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            self._seed_profile(cache)
+            world = cache / 'Saves' / 'Multiplayer' / 'servertest' / 'world.bin'
+            world.write_text('old-world', encoding='utf-8')
+            startup = cache / 'backups' / 'startup'
+            startup.mkdir(parents=True)
+            incoming = startup / 'backup_1.zip'
+            with zipfile.ZipFile(incoming, 'w') as archive:
+                archive.writestr(
+                    'Saves/Multiplayer/servertest/world.bin', 'new-world'
+                )
+
+            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                 self._busy(cache), \
+                 mock.patch(
+                     'server.backups.create_pre_restore_backup',
+                     side_effect=backups.BackupError('snapshot failed'),
+                 ):
+                with self.assertRaises(backups.BackupError):
+                    backups.restore_backup(
+                        'startup', 'backup_1.zip',
+                        target_servername='servertest',
+                    )
+
+            self.assertEqual(world.read_text(encoding='utf-8'), 'old-world')
 
     def test_list_and_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -3708,6 +4678,17 @@ class BackupsViewTests(TestCase):
         self.assertContains(page, reverse('server:backups-upload'))
         self.assertEqual(download.status_code, 200)
 
+    def test_refresh_link_shows_success_toast(self):
+        self.client.force_login(self._user('backup-refresh'))
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch('server.pz_config._cache_dir', return_value=Path(tmp)), \
+             mock.patch('server.pz_server.is_running', return_value=False):
+            page = self.client.get(
+                reverse('server:backups'), {'refreshed': '1'},
+            )
+        self.assertContains(page, 'toast toast-success')
+        self.assertContains(page, 'toast-msg')
+
     def test_create_view(self):
         self.client.force_login(self._user('backup2'))
         with tempfile.TemporaryDirectory() as tmp:
@@ -3725,6 +4706,7 @@ class BackupsViewTests(TestCase):
     def test_upload_view(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         self.client.force_login(self._user('backup3'))
@@ -4072,7 +5054,7 @@ class PzMapTests(TestCase):
         with mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
             response = self.client.get(reverse('server:pz-map'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'src="/pz-map/image/?v=0"')
+        self.assertContains(response, 'src="/pz-map/image/?v=0-webp"')
 
     def test_map_requires_live_map_permission(self):
         user = get_user_model().objects.create_user(username='map2', password='x')
@@ -4081,6 +5063,46 @@ class PzMapTests(TestCase):
         self.assertEqual(self.client.get(reverse('server:pz-map')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-data')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-image')).status_code, 403)
+
+
+class MediaServingTests(TestCase):
+    """MEDIA_ROOT is data/media; the SQLite DB sits outside the public root."""
+
+    def test_database_is_not_public_under_media(self):
+        media = Path(settings.MEDIA_ROOT)
+        media.mkdir(parents=True, exist_ok=True)
+        db = media.parent / 'db.sqlite3'
+        created = not db.exists()
+        if created:
+            db.write_bytes(b'not-a-real-db')
+        try:
+            self.assertEqual(self.client.get('/media/db.sqlite3').status_code, 404)
+            self.assertIn(
+                self.client.get('/media/avatars/../db.sqlite3').status_code,
+                (400, 404),
+            )
+        finally:
+            if created:
+                db.unlink(missing_ok=True)
+
+    def test_avatar_and_map_tiles_are_served(self):
+        media = Path(settings.MEDIA_ROOT)
+        avatar = media / 'avatars' / 'test-avatar.txt'
+        tile = media / 'map-tiles' / '0' / '0' / '0.webp'
+        avatar.parent.mkdir(parents=True, exist_ok=True)
+        tile.parent.mkdir(parents=True, exist_ok=True)
+        avatar.write_text('avatar', encoding='utf-8')
+        tile.write_bytes(b'webp')
+        try:
+            self.assertEqual(
+                self.client.get('/media/avatars/test-avatar.txt').status_code, 200
+            )
+            self.assertEqual(
+                self.client.get('/media/map-tiles/0/0/0.webp').status_code, 200
+            )
+        finally:
+            avatar.unlink(missing_ok=True)
+            tile.unlink(missing_ok=True)
 
 
 class PzPlayerProfileTests(TestCase):
@@ -4230,7 +5252,7 @@ class PzModsTests(TestCase):
 # Phase 3: full INI editor, Sandbox editor, content browser, Prometheus
 # ---------------------------------------------------------------------------
 
-from . import pz_config, pz_ini_editor, pz_sandbox, pz_content, pz_prometheus  # noqa: E402
+from . import pz_content, pz_ini_editor, pz_prometheus, pz_sandbox  # noqa: E402
 
 
 class IniEditorTests(TestCase):
@@ -4378,7 +5400,13 @@ class ContentBrowserTests(TestCase):
             )
             with mock.patch('server.pz_map.world_dir', return_value=world), \
                  mock.patch('server.pz_content._recipes_path', return_value=crafting / 'AllRecipes.txt'), \
-                 mock.patch('server.pz_content._script_roots', return_value=[scripts]):
+                 mock.patch('server.pz_content._script_roots', return_value=[scripts]), \
+                 mock.patch('server.pz_content.ui_names', return_value={
+                     'IGUI_CraftingCategories_Carving': 'Tallar',
+                 }), \
+                 mock.patch('server.pz_content.item_names', return_value={
+                     'Base.Axe': 'Hacha',
+                 }):
                 pz_content._CACHE.clear()
                 items = pz_content.search_items()
                 recipes = pz_content.search_recipes()

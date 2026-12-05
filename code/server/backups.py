@@ -21,6 +21,7 @@ one. This module is intentionally conservative:
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -29,18 +30,32 @@ import zipfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from . import pz_config, pz_server
 
-BACKUP_KINDS = ('manual', 'uploaded', 'startup', 'version')
+logger = logging.getLogger(__name__)
+
+BACKUP_KINDS = ('manual', 'uploaded', 'startup', 'version', 'pre_restore')
 AUTO_KINDS = ('startup', 'version')
+
+# Retention for the ZIPs the manager itself creates or accepts. PZ automatic
+# backups are already rotated by PZ via BackupsCount, so they are not touched.
+# Pre-restore safety snapshots share the manual limit because they are also
+# manager-created snapshots.
+RETAINED_KINDS = {
+    'manual': ('PZ_BACKUP_MANUAL_KEEP', 10),
+    'uploaded': ('PZ_BACKUP_UPLOADED_KEEP', 10),
+    'pre_restore': ('PZ_BACKUP_MANUAL_KEEP', 10),
+}
 
 KIND_LABELS = {
     'manual': _('Manual'),
     'uploaded': _('Uploaded'),
     'startup': _('Startup'),
     'version': _('Version'),
+    'pre_restore': _('Pre-restore'),
 }
 
 # Upload/restore guards. A huge PZ world can be many GB, so keep the limits
@@ -72,6 +87,66 @@ def _valid_name(kind: str, name: str) -> bool:
     if kind in AUTO_KINDS:
         return bool(_AUTO_RE.match(value))
     return bool(_CUSTOM_RE.match(value)) and '..' not in value
+
+
+def _keep_limit(kind: str) -> int:
+    setting_name, default = RETAINED_KINDS[kind]
+    raw_default = getattr(settings, setting_name, default)
+    try:
+        default = int(raw_default)
+    except (TypeError, ValueError):
+        pass
+    return max(0, pz_config.app_int(setting_name, default))
+
+
+def prune_backups(kind: str) -> int:
+    """Delete old manual/uploaded ZIPs beyond the configured keep count.
+
+    ``PZ_BACKUP_MANUAL_KEEP`` and ``PZ_BACKUP_UPLOADED_KEEP`` default to 10
+    files each; ``0`` disables retention for that kind. PZ's own automatic
+    backups (``startup``/``version``) are managed by ``BackupsCount`` in the
+    server INI and are never touched here.
+    """
+    if kind not in RETAINED_KINDS:
+        return 0
+    limit = _keep_limit(kind)
+    if limit <= 0:
+        return 0
+    directory = _kind_dir(kind)
+    if not directory.is_dir():
+        return 0
+
+    files: list[tuple[float, Path]] = []
+    for path in directory.glob('*.zip'):
+        if path.is_symlink() or not path.is_file():
+            continue
+        if not _valid_name(kind, path.name):
+            continue
+        try:
+            files.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    files.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+
+    removed = 0
+    for _mtime, path in files[limit:]:
+        try:
+            path.unlink()
+            removed += 1
+        except OSError:
+            logger.warning('Could not delete old backup %s', path)
+    return removed
+
+
+def prune_all_backups() -> int:
+    """Apply manual/uploaded retention to every managed kind."""
+    removed = 0
+    for kind in RETAINED_KINDS:
+        try:
+            removed += prune_backups(kind)
+        except Exception:  # noqa: BLE001 - cleanup must not break the page
+            logger.exception('Could not prune %s backups', kind)
+    return removed
 
 
 def backup_path(kind: str, name: str) -> Path:
@@ -111,6 +186,7 @@ def _zip_info(path: Path) -> dict:
 
 def list_backups() -> list[dict]:
     """Return metadata for every PZ backup, newest first."""
+    prune_all_backups()
     items: list[dict] = []
     for kind in BACKUP_KINDS:
         directory = _kind_dir(kind)
@@ -212,32 +288,25 @@ def _profile_entries(cache: Path, servername: str) -> list[tuple[Path, str]]:
     return unique
 
 
-def create_backup(servername: str | None = None) -> dict:
-    """Create a manual snapshot of the selected (or given) server profile."""
-    if _server_busy():
-        raise BackupError(_('Stop the Project Zomboid server before creating a backup.'))
-
-    name = _validate_server_name(
-        servername or pz_config.selected_profile_name() or 'servertest'
-    )
-    cache = pz_config._cache_dir()
-    entries = _profile_entries(cache, name)
-    if not entries:
-        raise BackupError(
-            _('No server files were found for profile “%(name)s”.') % {'name': name}
-        )
-
-    directory = _kind_dir('manual')
+def _write_snapshot(
+    kind: str,
+    prefix: str,
+    entries: list[tuple[Path, str]],
+) -> tuple[str, Path]:
+    """Write ``entries`` to a timestamped ZIP inside ``kind``'s directory."""
+    directory = _kind_dir(kind)
     directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    base = f'manual_{stamp}'
+    base = f'{prefix}_{stamp}'
     archive_name = f'{base}.zip'
     counter = 2
     while (directory / archive_name).exists():
         archive_name = f'{base}_{counter}.zip'
         counter += 1
 
-    fd, temp_name = tempfile.mkstemp(dir=str(directory), prefix='.manual-', suffix='.tmp')
+    fd, temp_name = tempfile.mkstemp(
+        dir=str(directory), prefix=f'.{prefix}-', suffix='.tmp'
+    )
     os.close(fd)
     temp_path = Path(temp_name)
     destination = directory / archive_name
@@ -254,13 +323,57 @@ def create_backup(servername: str | None = None) -> dict:
         except OSError:
             pass
         raise BackupError(_('Could not create the backup.')) from exc
+    return archive_name, destination
 
+
+def create_backup(servername: str | None = None) -> dict:
+    """Create a manual snapshot of the selected (or given) server profile."""
+    if _server_busy():
+        raise BackupError(_('Stop the Project Zomboid server before creating a backup.'))
+
+    name = _validate_server_name(
+        servername or pz_config.selected_profile_name() or 'servertest'
+    )
+    cache = pz_config._cache_dir()
+    entries = _profile_entries(cache, name)
+    if not entries:
+        raise BackupError(
+            _('No server files were found for profile “%(name)s”.') % {'name': name}
+        )
+
+    archive_name, destination = _write_snapshot('manual', 'manual', entries)
     return {
         'kind': 'manual',
         'name': archive_name,
         'files': len(entries),
         'size': destination.stat().st_size,
         'servername': name,
+        'pruned': prune_backups('manual'),
+    }
+
+
+def create_pre_restore_backup(servername: str) -> dict | None:
+    """Snapshot the current target profile before a restore overwrites it.
+
+    Returns ``None`` when the profile has no files yet (restoring into a new
+    profile does not need a rollback snapshot).
+    """
+    name = _validate_server_name(servername)
+    cache = pz_config._cache_dir()
+    entries = _profile_entries(cache, name)
+    if not entries:
+        return None
+
+    archive_name, destination = _write_snapshot(
+        'pre_restore', 'pre_restore', entries
+    )
+    return {
+        'kind': 'pre_restore',
+        'name': archive_name,
+        'files': len(entries),
+        'size': destination.stat().st_size,
+        'servername': name,
+        'pruned': prune_backups('pre_restore'),
     }
 
 
@@ -364,6 +477,7 @@ def save_uploaded_backup(uploaded) -> dict:
         'name': archive_name,
         'files': _zip_info(destination)['files'],
         'size': destination.stat().st_size,
+        'pruned': prune_backups('uploaded'),
     }
 
 
@@ -461,10 +575,25 @@ def restore_backup(
 
     restored = 0
     source_profile = None
+    pre_restore = None
     try:
         with archive:
             names = _validate_archive(archive)
             source_profile = _profile_from_names(names)
+            snapshot_profile = target_profile or source_profile
+            if snapshot_profile:
+                try:
+                    snapshot = create_pre_restore_backup(snapshot_profile)
+                except BackupError as exc:
+                    raise BackupError(
+                        _(
+                            'Could not create the pre-restore snapshot: '
+                            '%(error)s'
+                        ) % {'error': exc}
+                    ) from exc
+                if snapshot:
+                    pre_restore = snapshot['name']
+
             members: list[tuple[zipfile.ZipInfo, str, Path]] = []
             world_dirs: set[str] = set()
             for info in archive.infolist():
@@ -526,7 +655,9 @@ def restore_backup(
         try:
             pz_server.chown_cache_to_run_user()
         except Exception:  # noqa: BLE001 - restore already succeeded
-            pass
+            logger.warning(
+                'Restored backup but could not chown PZ files', exc_info=True
+            )
 
     return {
         'restored': restored,
@@ -534,4 +665,5 @@ def restore_backup(
         'kind': kind,
         'source_profile': source_profile,
         'target_profile': target_profile or source_profile,
+        'pre_restore': pre_restore,
     }

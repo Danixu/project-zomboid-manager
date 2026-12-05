@@ -28,13 +28,15 @@ PZ DB: `<CACHEDIR>/db/<SERVERNAME>.db`; INI `<CACHEDIR>/Server/<SERVERNAME>.ini`
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 import sqlite3
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from . import pz_config, pz_server
+
+logger = logging.getLogger(__name__)
 
 # PZ built-in roles (role table; ids stable).
 DEFAULT_SERVERNAME = 'servertest'
@@ -74,6 +76,7 @@ def selected_server_name() -> str:
     try:
         merged = pz_config.load()
     except Exception:  # noqa: BLE001
+        logger.warning('Could not load server config for selection', exc_info=True)
         merged = {}
     name = (merged.get('SERVERNAME') or '').strip()
     if name:
@@ -81,6 +84,7 @@ def selected_server_name() -> str:
     try:
         saved = pz_config.selected_profile_name()
     except Exception:  # noqa: BLE001
+        logger.warning('Could not read the selected server profile', exc_info=True)
         saved = None
     return (saved or DEFAULT_SERVERNAME).strip() or DEFAULT_SERVERNAME
 
@@ -473,8 +477,6 @@ def build_rcon_command(
     if action not in USER_ACTIONS:
         raise ValueError(f'unknown action: {action!r}')
 
-    u = pz_quote(username) if username else None
-
     if action == 'adduser':
         return f'adduser {pz_quote(_req(username, "username"))} {pz_quote(_req(password, "password"))}'
     if action == 'removeuserfromwhitelist':
@@ -544,6 +546,7 @@ def rcon_status(servername: str | None = None) -> dict:
 
         cfg = rcon_config.resolve_rcon_config(servername=servername)
     except Exception:  # noqa: BLE001 - status display must never break
+        logger.debug('Could not resolve RCON config for status', exc_info=True)
         return {'configured': False, 'ready': False, 'transport': '',
                 'reason': 'rcon-config'}
 

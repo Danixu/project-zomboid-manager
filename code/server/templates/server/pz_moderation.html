@@ -14,7 +14,7 @@
           {% blocktrans %}Read-only audit from PZ's <code>userlog</code> and <code>tickets</code> tables. Warning and suspicion points come from PZ's own anti-cheat/moderation entries.{% endblocktrans %}
         </p>
       </div>
-      <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-moderation' %}"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'server:pz-moderation' %}?refreshed=1"><span class="btn-ico">{% icon 'refresh' %}</span> {% trans "Refresh" %}</a>
     </header>
 
     {% if lock.locked and lock.running %}

@@ -35,6 +35,8 @@ LABEL org.opencontainers.image.title="Project Zomboid Manager" \
 # ---------------------------------------------------------------------------
 ARG DEBIAN_FRONTEND=noninteractive
 
+# postgresql-client/default-mysql-client provide pg_dump and mysqldump for the
+# automatic manager database backups (SQLite uses Python's sqlite3 module).
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -45,6 +47,8 @@ RUN set -eux; \
         build-essential \
         pkg-config \
         default-libmysqlclient-dev \
+        postgresql-client \
+        default-mysql-client \
         libjpeg-dev \
         zlib1g-dev \
         ca-certificates; \
@@ -74,7 +78,13 @@ RUN pip install --no-cache-dir -U pip \
 COPY code /app
 
 # Collect static files once at build time; WhiteNoise serves them at runtime.
-RUN PZ_METRICS_ENABLED=0 python manage.py collectstatic --noinput
+# production_settings requires DJANGO_SECRET_KEY and DJANGO_ALLOWED_HOSTS at
+# import time, so provide throwaway build-only values. They are not persisted
+# in the image: the real values come from the environment at runtime.
+RUN PZ_METRICS_ENABLED=0 \
+    DJANGO_SECRET_KEY=build-only-not-a-secret \
+    DJANGO_ALLOWED_HOSTS=localhost \
+    python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

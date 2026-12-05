@@ -38,6 +38,8 @@ class UserProfile(models.Model):
             ('use_rcon', 'Can use RCON console'),
             ('manage_pz_users', 'Can manage Project Zomboid users'),
             ('view_live_map', 'Can view the live player map'),
+            ('view_audit_log', 'Can view the audit log'),
+            ('view_application_logs', 'Can view application logs'),
         ]
 
 
@@ -148,3 +150,30 @@ class PzMetricSample(models.Model):
 
     def __str__(self) -> str:
         return f'pz metrics @ {self.timestamp.isoformat()}'
+
+
+class AuditLog(models.Model):
+    """One audited manager action, kept for a bounded retention period."""
+
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='audit_entries',
+    )
+    username = models.CharField(max_length=150, blank=True, default='')
+    action = models.CharField(max_length=64, db_index=True)
+    target = models.CharField(max_length=255, blank=True, default='')
+    details = models.CharField(max_length=500, blank=True, default='')
+    ip_address = models.CharField(max_length=45, blank=True, default='')
+    success = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'audit entry'
+        verbose_name_plural = 'audit entries'
+
+    def __str__(self) -> str:
+        return f'{self.timestamp.isoformat()} {self.username or "-"} {self.action}'

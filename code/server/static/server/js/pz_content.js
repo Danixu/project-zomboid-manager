@@ -28,6 +28,7 @@
   };
 
   var state = { kind: 'items', q: '', tag: '', offset: 0, total: 0, rows: 0, loading: false };
+  var prefs = window.pzPrefs || { get: function (_k, d) { return d; }, set: function () {} };
   var itemsTable = document.getElementById('content-items-table');
   var recipesTable = document.getElementById('content-recipes-table');
   var itemsBody = document.getElementById('content-items-body');
@@ -243,6 +244,7 @@
 
   function setTab(kind) {
     state.kind = kind;
+    prefs.set('content.tab', state.kind);
     state.tag = '';
     state.offset = 0;
     state.q = (search && search.value || '').trim();
@@ -253,6 +255,7 @@
 
   function selectTag(tag) {
     state.kind = 'recipes';
+    prefs.set('content.tab', 'recipes');
     state.tag = tag;
     state.offset = 0;
     state.q = '';
@@ -321,5 +324,10 @@
     });
   }
 
+  var savedKind = prefs.get('content.tab', '');
+  if (savedKind === 'items' || savedKind === 'recipes') {
+    state.kind = savedKind;
+    updateTables();
+  }
   fetchData(true);
 })();

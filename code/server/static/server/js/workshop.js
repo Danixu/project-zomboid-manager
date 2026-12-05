@@ -61,9 +61,17 @@
   }
 
   function showError(text) {
+    if (!text) {
+      if (errorEl) errorEl.hidden = true;
+      return;
+    }
+    if (window.pzToast) {
+      window.pzToast(String(text), 'error');
+      return;
+    }
     if (!errorEl || !errorText) return;
-    errorText.textContent = text ? String(text) : '';
-    errorEl.hidden = !text;
+    errorText.textContent = String(text);
+    errorEl.hidden = false;
   }
 
   function fmtBytes(value) {

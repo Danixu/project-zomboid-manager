@@ -10,7 +10,6 @@ AND known `INI_KEYS` written to `<cache>/Server/<NAME>.ini`
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -21,8 +20,27 @@ import sys
 from pathlib import Path
 
 from django.conf import settings
+from django.db import DatabaseError
 
 logger = logging.getLogger(__name__)
+
+_DB_NOT_MIGRATED_MARKERS = (
+    'no such table',
+    'does not exist',
+    "doesn't exist",
+    'unknown table',
+)
+
+
+def _log_db_read_error(message: str, exc: DatabaseError, *args) -> None:
+    """Missing tables before migrate are expected; other DB errors are not."""
+    text = str(exc).lower()
+    level = (
+        logging.DEBUG
+        if any(marker in text for marker in _DB_NOT_MIGRATED_MARKERS)
+        else logging.WARNING
+    )
+    logger.log(level, message, *args, exc_info=True)
 
 
 # field: (label, section, kind, env_name, cli_arg, help)
@@ -337,7 +355,6 @@ def save(post) -> dict[str, str]:
     errors = validate(post)
     if errors:
         raise ConfigValidationError(errors)
-    current = load()
     out: dict[str, str] = {}
     for _sec, fields in SECTIONS:
         for f in fields:
@@ -409,8 +426,8 @@ def jvm_args(servername: str | None = None) -> list[str]:
                 f'-DprometheusPort={port}',
                 f'-DprometheusHost={host}',
             ])
-    except Exception:  # noqa: BLE001 - JVM args must never block startup
-        pass
+    except (TypeError, ValueError) as exc:
+        logger.warning('Ignoring invalid Prometheus JVM options: %s', exc)
     return args
 
 
@@ -522,6 +539,7 @@ def _saved(servername: str | None = None) -> dict[str, str]:
     """
     try:
         from django.db import transaction
+
         from .models import ServerProfile
         with transaction.atomic():
             if servername:
@@ -531,7 +549,12 @@ def _saved(servername: str | None = None) -> dict[str, str]:
             if prof is None:
                 return {}
             data = dict(prof.settings or {})
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not load saved settings for profile %s',
+            exc,
+            servername or '(selected)',
+        )
         return {}
     out = {k: str(v) for k, v in data.items() if k in _ENV_NAMES}
     out['SERVERNAME'] = prof.name
@@ -852,8 +875,10 @@ def select_server(name: str) -> None:
     safe = ''.join(ch for ch in name if ch.isalnum() or ch in ('-', '_', '.')).strip('.-_') or 'servertest'
     try:
         _select_only(safe)
-    except Exception:
-        pass
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not select server profile %s', exc, safe
+        )
 
 
 def list_network_ips() -> list[str]:
@@ -866,7 +891,7 @@ def list_network_ips() -> list[str]:
     try:
         hostname = socket.gethostname()
         for info in socket.getaddrinfo(hostname, None, socket.AF_INET, socket.SOCK_STREAM):
-            ips.add(info[4][0])
+            ips.add(str(info[4][0]))
     except OSError:
         pass
     # also pull from interface names where supported (no external deps)
@@ -874,7 +899,8 @@ def list_network_ips() -> list[str]:
         for _idx, name in socket.if_nameindex():
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                import fcntl, struct
+                import fcntl
+                import struct
                 packed = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack('256s', name[:15].encode()))
                 ips.add(socket.inet_ntoa(packed[20:24]))
                 sock.close()
@@ -1122,7 +1148,10 @@ def profile(name: str) -> dict[str, str]:
         from .models import ServerProfile
         obj = ServerProfile.objects.filter(name=name).first()
         return dict(obj.settings or {}) if obj else {}
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read profile %s from the database', exc, name
+        )
         return {}
 
 
@@ -1130,7 +1159,10 @@ def selected_profile_name() -> str | None:
     try:
         prof = _selected_profile()
         return prof.name if prof else None
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read the selected server profile', exc
+        )
         return None
 
 
@@ -1144,7 +1176,7 @@ def disarm_server_preset() -> None:
     """
     try:
         from django.db import transaction
-        from .models import ServerProfile
+
         with transaction.atomic():
             prof = _selected_profile()
             if prof is None:
@@ -1153,8 +1185,10 @@ def disarm_server_preset() -> None:
             settings_map['SERVERPRESETREPLACE'] = '0'
             prof.settings = settings_map
             prof.save(update_fields=['settings', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not disarm the server preset replacement flag', exc
+        )
 
 
 def server_ini_path(servername: str | None = None) -> Path:
@@ -1399,7 +1433,10 @@ def app_setting(key: str, default=None):
     try:
         from .models import AppSetting
         obj = AppSetting.objects.filter(key=key).first()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read app setting %s from the database', exc, key
+        )
         return default
     if obj is None:
         return default
@@ -1414,8 +1451,16 @@ def set_app_setting(key: str, value: str) -> None:
         obj, _ = AppSetting.objects.get_or_create(key=key)
         obj.value = value
         obj.save(update_fields=['value', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError:
+        logger.exception('Could not persist app setting %s', key)
+
+
+def app_int(key: str, default: int) -> int:
+    """Read an app-level integer setting from `AppSetting` (DB)."""
+    try:
+        return int(app_setting(key, str(default)))
+    except (TypeError, ValueError):
+        return default
 
 
 def app_flag(key: str, default: bool = False) -> bool:
@@ -1423,7 +1468,10 @@ def app_flag(key: str, default: bool = False) -> bool:
     try:
         from .models import AppSetting
         obj = AppSetting.objects.filter(key=key).first()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not read app flag %s from the database', exc, key
+        )
         return default
     if obj is None:
         return default
@@ -1435,7 +1483,10 @@ def app_flag_set(key: str) -> bool:
     try:
         from .models import AppSetting
         return AppSetting.objects.filter(key=key).exists()
-    except Exception:
+    except DatabaseError as exc:
+        _log_db_read_error(
+            'Could not check whether app flag %s exists', exc, key
+        )
         return False
 
 
@@ -1446,8 +1497,8 @@ def set_app_flag(key: str, value: bool) -> None:
         obj, _ = AppSetting.objects.get_or_create(key=key)
         obj.value = '1' if value else '0'
         obj.save(update_fields=['value', 'updated_at'])
-    except Exception:
-        pass
+    except DatabaseError:
+        logger.exception('Could not persist app flag %s', key)
 
 
 def page_keys() -> set[str]:
@@ -1469,7 +1520,17 @@ APP_DEFAULTS: dict[str, str] = {
     'PZ_PROMETHEUS_ENABLED': '0',
     'PZ_PROMETHEUS_PORT': '9000',
     'PZ_PROMETHEUS_HOST': '127.0.0.1',
+    'PZ_METRICS_RETENTION_HOURS': '24',
+    'PZ_STATS_RETENTION_HOURS': '24',
+    'APP_LOG_MAX_MB': str(settings.APP_LOG_MAX_MB),
+    'APP_LOG_BACKUP_COUNT': str(settings.APP_LOG_BACKUP_COUNT),
     'STEAM_API_KEY': '',
+    'DB_BACKUP_ENABLED': '1' if settings.DB_BACKUP_ENABLED else '0',
+    'DB_BACKUP_INTERVAL': str(settings.DB_BACKUP_INTERVAL),
+    'DB_BACKUP_KEEP': str(settings.DB_BACKUP_KEEP),
+    'PZ_BACKUP_MANUAL_KEEP': str(settings.PZ_BACKUP_MANUAL_KEEP),
+    'PZ_BACKUP_UPLOADED_KEEP': str(settings.PZ_BACKUP_UPLOADED_KEEP),
+    'AUDIT_LOG_RETENTION_DAYS': str(settings.AUDIT_LOG_RETENTION_DAYS),
 }
 
 
@@ -1513,7 +1574,15 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
     'kind': 'password',
     'help': 'Optional. Required for VAC/game ban details. Public avatars, names and profile state are read without a key. Get one at https://steamcommunity.com/dev/apikey.'}]),
  ('Metrics',
-  [{'name': 'PZ_PROMETHEUS_ENABLED',
+  [{'name': 'PZ_METRICS_RETENTION_HOURS',
+    'label': 'System metrics retention (hours)',
+    'kind': 'text',
+    'help': 'Hours of CPU, RAM, disk and network samples to keep. Default: 24.'},
+   {'name': 'PZ_STATS_RETENTION_HOURS',
+    'label': 'PZ stats retention (hours)',
+    'kind': 'text',
+    'help': 'Hours of Project Zomboid player, zombie, FPS and network samples to keep. Default: 24.'},
+   {'name': 'PZ_PROMETHEUS_ENABLED',
     'label': 'Enable Prometheus/JVM metrics',
     'kind': 'bool',
     'help': 'Expose PZ JVM/game metrics on the local Prometheus endpoint. Requires restarting Project Zomboid.'},
@@ -1524,7 +1593,42 @@ APP_SECTIONS: list[tuple[str, list[dict]]] = [('Startup',
    {'name': 'PZ_PROMETHEUS_HOST',
     'label': 'Prometheus bind host',
     'kind': 'text',
-    'help': 'Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only).'}])]
+    'help': 'Host PZ binds the Prometheus endpoint to. Default: 127.0.0.1 (local only).'}]),
+ ('Backups',
+  [{'name': 'DB_BACKUP_ENABLED',
+    'label': 'Enable automatic manager database backups',
+    'kind': 'bool',
+    'help': 'Create scheduled backups of the manager database (users, groups, profiles and settings) with the native tool for SQLite, PostgreSQL or MariaDB/MySQL.'},
+   {'name': 'DB_BACKUP_INTERVAL',
+    'label': 'Database backup interval (seconds)',
+    'kind': 'text',
+    'help': 'Seconds between automatic database backups. Default: 86400 (daily). Changing it takes effect without restarting the app.'},
+   {'name': 'DB_BACKUP_KEEP',
+    'label': 'Database backups to keep',
+    'kind': 'text',
+    'help': 'Number of manager database backups to keep. Older ones are deleted after a new backup is created. Minimum: 1.'},
+   {'name': 'PZ_BACKUP_MANUAL_KEEP',
+    'label': 'Manual PZ backups to keep',
+    'kind': 'text',
+    'help': 'Number of manual Project Zomboid ZIP backups created from this page to keep. Pre-restore snapshots share this limit. 0 keeps all of them.'},
+   {'name': 'PZ_BACKUP_UPLOADED_KEEP',
+    'label': 'Uploaded PZ backups to keep',
+    'kind': 'text',
+    'help': 'Number of uploaded Project Zomboid ZIP backups to keep. 0 keeps all of them.'}]),
+ ('Logs',
+  [{'name': 'APP_LOG_MAX_MB',
+    'label': 'Application log size (MB)',
+    'kind': 'text',
+    'help': 'Maximum size of manager.log before it rotates. Default: 5.'},
+   {'name': 'APP_LOG_BACKUP_COUNT',
+    'label': 'Application log files to keep',
+    'kind': 'text',
+    'help': 'Number of rotated manager.log files to keep. Default: 5.'}]),
+ ('Audit',
+  [{'name': 'AUDIT_LOG_RETENTION_DAYS',
+    'label': 'Audit log retention (days)',
+    'kind': 'text',
+    'help': 'Number of days to keep audit entries. Older entries are deleted automatically. Minimum: 1.'}])]
 
 
 def app_keys() -> set[str]:

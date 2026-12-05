@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 from .database import build_databases
@@ -83,6 +84,30 @@ WSGI_APPLICATION = 'ProjectZomboidManager.wsgi.application'
 
 DATABASES = build_databases(BASE_DIR)
 
+# Automatic manager database backups (see server/db_backup.py). The directory
+# lives inside the persistent /app/data volume. SQLite uses the sqlite3 backup
+# API, PostgreSQL uses pg_dump and MariaDB/MySQL uses mysqldump/mariadb-dump.
+DB_BACKUPS_DIR = Path(
+    os.environ.get('DB_BACKUPS_DIR') or (BASE_DIR / 'data' / 'db-backups')
+)
+DB_BACKUP_ENABLED = os.environ.get(
+    'DB_BACKUP_ENABLED', '1'
+).strip().lower() not in ('0', 'false', 'no', 'off')
+DB_BACKUP_INTERVAL = int(os.environ.get('DB_BACKUP_INTERVAL', '86400'))
+DB_BACKUP_KEEP = int(os.environ.get('DB_BACKUP_KEEP', '7'))
+DB_BACKUP_PG_DUMP = os.environ.get('DB_BACKUP_PG_DUMP', '') or 'pg_dump'
+DB_BACKUP_MYSQL_DUMP = os.environ.get('DB_BACKUP_MYSQL_DUMP', '')
+
+# Retention for PZ ZIPs created/uploaded from the manager. PZ's automatic
+# backups (startup/version/period) are already limited by BackupsCount in the
+# server INI. 0 disables retention for the corresponding kind.
+PZ_BACKUP_MANUAL_KEEP = int(os.environ.get('PZ_BACKUP_MANUAL_KEEP', '10'))
+PZ_BACKUP_UPLOADED_KEEP = int(os.environ.get('PZ_BACKUP_UPLOADED_KEEP', '10'))
+
+# Audit trail retention. Entries older than this are pruned opportunistically
+# when new actions are recorded. Editable in Application settings → Audit.
+AUDIT_LOG_RETENTION_DAYS = int(os.environ.get('AUDIT_LOG_RETENTION_DAYS', '90'))
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -109,6 +134,16 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = 'server:login'
 LOGIN_REDIRECT_URL = 'server:home'
 LOGOUT_REDIRECT_URL = 'server:login'
+
+# Login brute-force protection (see server/brute_force.py). Failures are
+# counted per client IP + username and, with a higher threshold, per IP.
+LOGIN_MAX_FAILURES = int(os.environ.get('LOGIN_MAX_FAILURES', '5'))
+LOGIN_MAX_IP_FAILURES = int(os.environ.get('LOGIN_MAX_IP_FAILURES', '20'))
+LOGIN_FAILURE_WINDOW = int(os.environ.get('LOGIN_FAILURE_WINDOW', '900'))
+LOGIN_LOCKOUT_SECONDS = int(os.environ.get('LOGIN_LOCKOUT_SECONDS', '900'))
+LOGIN_TRUST_X_FORWARDED_FOR = os.environ.get(
+    'LOGIN_TRUST_X_FORWARDED_FOR', ''
+).strip().lower() in ('1', 'true', 'yes', 'on')
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
@@ -141,9 +176,73 @@ STATIC_URL = 'static/'
 # Where `collectstatic` gathers static files for production serving.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Uploaded media (e.g. avatars)
+# Public media lives inside the persistent data directory, but only this
+# subdirectory is exposed over HTTP. Avatars end up in
+# <BASE_DIR>/data/media/avatars because UserProfile.avatar uses
+# upload_to='avatars/'. Keeping media separate from the SQLite database avoids
+# ever publishing db.sqlite3.
 MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = BASE_DIR / 'data' / 'media'
+
+# Generated map previews and tiles live under media so they persist across
+# rebuilds and can be served like any other static media file.
+MAP_TILES_DIR = Path(
+    os.environ.get('MAP_TILES_DIR') or (MEDIA_ROOT / 'map-tiles')
+)
+
+# Manager application logs. Rotated to keep disk usage bounded and stored
+# inside the persistent /app/data volume.
+APP_LOG_DIR = Path(
+    os.environ.get('APP_LOG_DIR') or (BASE_DIR / 'data' / 'logs')
+)
+try:
+    APP_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _APP_LOG_FILE = str(APP_LOG_DIR / 'manager.log')
+except OSError:
+    _APP_LOG_FILE = None
+
+APP_LOG_LEVEL = os.environ.get('APP_LOG_LEVEL', 'INFO').upper()
+APP_LOG_MAX_MB = int(os.environ.get('APP_LOG_MAX_MB', '5'))
+APP_LOG_BACKUP_COUNT = int(os.environ.get('APP_LOG_BACKUP_COUNT', '5'))
+
+_APP_LOG_HANDLERS = ['console']
+if _APP_LOG_FILE:
+    _APP_LOG_HANDLERS.append('app_file')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '{asctime} {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+        },
+        **(
+            {
+                'app_file': {
+                    'class': 'logging.handlers.RotatingFileHandler',
+                    'filename': _APP_LOG_FILE,
+                    'maxBytes': APP_LOG_MAX_MB * 1024 * 1024,
+                    'backupCount': APP_LOG_BACKUP_COUNT,
+                    'encoding': 'utf-8',
+                    'formatter': 'standard',
+                },
+            }
+            if _APP_LOG_FILE
+            else {}
+        ),
+    },
+    'root': {
+        'handlers': _APP_LOG_HANDLERS,
+        'level': APP_LOG_LEVEL,
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

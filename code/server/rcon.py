@@ -252,9 +252,9 @@ class RconClient:
                         break
                     raise
                 first = False
-                index = requests.get(packet_id)
-                if index is not None and packet_type == SERVERDATA_RESPONSE_VALUE:
-                    outputs[index].append(body)
+                reply_index = requests.get(packet_id)
+                if reply_index is not None and packet_type == SERVERDATA_RESPONSE_VALUE:
+                    outputs[reply_index].append(body)
         finally:
             sock.settimeout(original_timeout)
         return [''.join(chunks) for chunks in outputs]

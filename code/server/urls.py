@@ -1,8 +1,8 @@
 """URLconf for the `server` app."""
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import accounts_views, views
+from . import accounts_views, auth_views, views
 
 app_name = 'server'
 
@@ -10,7 +10,7 @@ urlpatterns = [
     # Public: log in with a Django user. LoginView handles auth + redirect.
     path(
         'login/',
-        LoginView.as_view(template_name='server/login.html'),
+        auth_views.RateLimitedLoginView.as_view(),
         name='login',
     ),
     # Django 5.x: LogoutView only accepts POST (CSRF-protected).
@@ -39,6 +39,7 @@ urlpatterns = [
     path('server-config/update/', views.server_config_update, name='server-config-update'),
     path('app-settings/', views.app_settings, name='app-settings'),
     path('app-settings/update/', views.app_settings_update, name='app-settings-update'),
+    path('audit/', views.audit_log_page, name='audit-log'),
     path('server-config/ini/create/', views.server_config_ini_create, name='server-config-ini-create'),
     path('server-config/delete/', views.server_config_ini_delete, name='server-config-ini-delete'),
     # Full INI editor + SandboxVars editor.
@@ -63,6 +64,9 @@ urlpatterns = [
     path('logs/', views.pz_logs, name='pz-logs'),
     path('logs/feed/', views.pz_logs_feed, name='pz-logs-feed'),
     path('logs/download/', views.pz_logs_download, name='pz-logs-download'),
+    path('app-logs/', views.app_logs, name='app-logs'),
+    path('app-logs/feed/', views.app_logs_feed, name='app-logs-feed'),
+    path('app-logs/download/', views.app_logs_download, name='app-logs-download'),
     # PZ live statistics + runtime options.
     path('pz-status/', views.pz_status, name='pz-status'),
     path('pz-status/data/', views.pz_status_data, name='pz-status-data'),

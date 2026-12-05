@@ -63,7 +63,7 @@
       <article class="card home-stat">
         <div class="home-stat-head">
           <span class="home-stat-label"><span class="home-stat-ico">{% icon 'server' %}</span> {% trans "Server" %}</span>
-          <span class="badge {% if dashboard.status == 'running' %}ok{% elif dashboard.status == 'starting' or dashboard.status == 'stopping' %}warn{% else %}danger{% endif %}" id="home-status-badge">
+          <span class="badge {% if dashboard.status == 'running' %}ok{% elif dashboard.status == 'starting' or dashboard.status == 'stopping' %}warn{% else %}danger{% endif %}" id="home-status-badge" role="status" aria-live="polite" aria-atomic="true">
             <span class="dot"></span><span id="home-status-label">{% if dashboard.status == 'running' %}{% trans "Running" %}{% elif dashboard.status == 'starting' %}{% trans "Starting" %}{% elif dashboard.status == 'stopping' %}{% trans "Stopping" %}{% else %}{% trans "Stopped" %}{% endif %}</span>
           </span>
         </div>
@@ -79,7 +79,7 @@
         <div class="home-stat-head">
           <span class="home-stat-label"><span class="home-stat-ico">{% icon 'users' %}</span> {% trans "Players online" %}</span>
         </div>
-        <div class="home-stat-value" id="home-players-count">{{ dashboard.players.count|default_if_none:"—" }}</div>
+        <div class="home-stat-value" id="home-players-count" role="status" aria-live="polite" aria-atomic="true">{{ dashboard.players.count|default_if_none:"—" }}</div>
         <div class="home-stat-sub" id="home-players-note">
           {% if dashboard.players.error == 'offline' %}{% trans "Server stopped." %}
           {% elif dashboard.players.error == 'starting' %}{% trans "Server starting…" %}

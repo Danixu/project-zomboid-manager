@@ -8,7 +8,7 @@ world:
 
 Those coordinates are expressed in world units (Build 42 cells are 256x256).
 The base map ships ``worldmap.png`` (very large), so this module generates a
-browser-friendly JPEG preview once and caches it by file mtime.
+browser-friendly WebP preview once and caches it by file mtime.
 
 Everything is read-only and best-effort: a missing DB, missing map or a locked
 file must never break the page.
@@ -17,13 +17,17 @@ file must never break the page.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import sqlite3
 from pathlib import Path
 
+from django.conf import settings
 from PIL import Image
 
 from . import pz_config, pz_server, pz_stats, pz_users
+
+logger = logging.getLogger(__name__)
 
 CELL_SIZE = 300.0  # worldmap.xml/image cell grid (PZ CellGrid300)
 PREVIEW_MAX_WIDTH = 2200
@@ -91,6 +95,7 @@ def _online_player_names(servername: str | None = None) -> set[str] | None:
             timeout=min(float(cfg.timeout or 2.0), 2.0),
         )
     except Exception:  # noqa: BLE001 - map must stay best-effort
+        logger.debug('Could not read online players for the map', exc_info=True)
         return None
     names: set[str] = set()
     for line in (output or '').splitlines():
@@ -176,7 +181,9 @@ def map_name(servername: str | None = None) -> str:
         if maps:
             return maps[0]
     except Exception:  # noqa: BLE001 - map name must never break the page
-        pass
+        logger.debug(
+            'Could not resolve the map name for %s', servername, exc_info=True
+        )
     return DEFAULT_MAP
 
 
@@ -236,6 +243,7 @@ def image_size(path: Path | None) -> tuple[int, int] | None:
         with Image.open(path) as image:
             return image.size
     except Exception:  # noqa: BLE001 - broken/unsupported image
+        logger.debug('Could not read image size for %s', path, exc_info=True)
         return None
 
 
@@ -247,9 +255,9 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
         mtime = int(source.stat().st_mtime)
     except OSError:
         return None
-    cache_dir = pz_server._run_dir() / 'map-previews'
+    cache_dir = Path(settings.MEDIA_ROOT) / 'map-previews'
     key = hashlib.sha1(str(source).encode('utf-8')).hexdigest()[:10]
-    destination = cache_dir / f'{key}-{mtime}-{max_width}.jpg'
+    destination = cache_dir / f'{key}-{mtime}-{max_width}.webp'
     if destination.is_file():
         return destination
 
@@ -264,8 +272,12 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
                 image = background
             else:
                 image = image.convert('RGB')
-            image.save(destination, 'JPEG', quality=84, optimize=True)
+            image.save(
+                destination, 'WEBP',
+                quality=82, method=6,  # method 6 = best compression (slower)
+            )
     except Exception:  # noqa: BLE001 - preview generation is optional
+        logger.warning('Could not generate the map preview', exc_info=True)
         return None
     return destination
 

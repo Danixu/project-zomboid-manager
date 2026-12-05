@@ -25,7 +25,9 @@
       <form method="post">
         {% csrf_token %}
 
-        {% if form.non_field_errors %}
+        {% if lockout_message %}
+          <div class="form-errors">{{ lockout_message }}</div>
+        {% elif form.non_field_errors %}
           <div class="form-errors">{{ form.non_field_errors }}</div>
         {% endif %}
 
@@ -33,14 +35,14 @@
           <label for="{{ form.username.id_for_label }}">{% trans "Username" %}</label>
           <input type="text" name="username" id="{{ form.username.id_for_label }}"
                  value="{{ form.username.value|default:'' }}" autofocus autocomplete="username" required>
-          {{ form.username.errors }}
+          {% if not lockout_message %}{{ form.username.errors }}{% endif %}
         </div>
 
         <div class="field">
           <label for="{{ form.password.id_for_label }}">{% trans "Password" %}</label>
           <input type="password" name="password" id="{{ form.password.id_for_label }}"
                  autocomplete="current-password" required>
-          {{ form.password.errors }}
+          {% if not lockout_message %}{{ form.password.errors }}{% endif %}
         </div>
 
         <input type="hidden" name="next" value="{{ next }}">

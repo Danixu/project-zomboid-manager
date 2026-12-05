@@ -8,6 +8,7 @@ the installed manifest is cheap and is re-read every time.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -17,6 +18,8 @@ import time
 from pathlib import Path
 
 from . import pz_config
+
+logger = logging.getLogger(__name__)
 
 APP_ID = '380870'
 BUILD_CACHE_TTL = 6 * 60 * 60.0
@@ -125,6 +128,7 @@ def _branch(servername: str | None) -> str:
             pz_config.load(servername).get('STEAMAPPBRANCH') or 'public'
         ).strip() or 'public'
     except Exception:  # noqa: BLE001 - status must never break the page
+        logger.debug('Could not read the PZ update branch', exc_info=True)
         return 'public'
 
 
