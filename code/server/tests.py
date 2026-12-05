@@ -153,6 +153,13 @@ class ProductionSettingsTests(TestCase):
         )
         self.assertEqual(module.ALLOWED_HOSTS, ['localhost', 'example.com'])
 
+    def test_staticfiles_use_manifest_storage(self):
+        module = self._load(self._VALID_ENV)
+        self.assertEqual(
+            module.STORAGES['staticfiles']['BACKEND'],
+            'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        )
+
     def test_security_defaults_keep_plain_http_working(self):
         module = self._load(self._VALID_ENV)
         self.assertFalse(module.SESSION_COOKIE_SECURE)

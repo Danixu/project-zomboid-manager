@@ -34,7 +34,7 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 | IMP-003 | Añadir `dependabot.yml` para pip y la imagen base | Alta | S | Hecho | `.github/dependabot.yml`: pip, docker y GitHub Actions, semanal y agrupado. Dependabot puede no detectar la base PZ porque el Dockerfile usa `ARG` + `FROM ${PZ_BASE_IMAGE}`; revisar manualmente esas actualizaciones |
 | IMP-004 | Endurecer `production_settings.py`: fallar si falta `DJANGO_SECRET_KEY`, exigir `DJANGO_ALLOWED_HOSTS` y no caer en valores inseguros | Alta | S | Hecho | `ImproperlyConfigured` si falta/cae vacío cualquiera de las dos; sin fallback al secreto hardcodeado ni a `['*']`. `.env.example` las marca como obligatorias, README actualizado y Dockerfile usa valores de build solo para `collectstatic`. Tests en `ProductionSettingsTests` |
 | IMP-005 | Exponer flags de seguridad por entorno: `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`, `SECURE_CONTENT_TYPE_NOSNIFF`, `X_FRAME_OPTIONS`, `SECURE_SSL_REDIRECT` | Alta | S | Hecho | Variables `DJANGO_*` en `production_settings.py`; cookies y redirect seguros por defecto tras `DJANGO_USE_X_FORWARDED_PROTO=1`; HSTS opt-in. Añadidos `SECURE_HSTS_INCLUDE_SUBDOMAINS`/`PRELOAD`, validación de valores, `.env.example`, README y `check --deploy` limpio en CI |
-| IMP-006 | Cambiar a `CompressedManifestStaticFilesStorage` para cache-busting real de CSS/JS | Alta | S | Pendiente | Hoy `CompressedStaticFilesStorage` no hashea nombres |
+| IMP-006 | Cambiar a `CompressedManifestStaticFilesStorage` para cache-busting real de CSS/JS | Alta | S | Hecho | `production_settings.py` usa `whitenoise.storage.CompressedManifestStaticFilesStorage`; `collectstatic` genera nombres hasheados y las plantillas usan `{% static %}`. Test en `ProductionSettingsTests` |
 | IMP-007 | Healthcheck más completo: comprobar BD y, opcionalmente, estado de PZ | Media | S | Pendiente | Hoy solo abre `/login/` |
 | IMP-008 | Protección contra fuerza bruta en login (`django-axes` o middleware propio) | Alta | M | Pendiente | No hay rate limit |
 
@@ -265,3 +265,4 @@ Puntos de atención:
 | 2026-12-05 | Implementado IMP-003: Dependabot para pip, Docker y GitHub Actions. Actualizadas las actions a versiones Node 24. |
 | 2026-12-05 | Implementado IMP-004: `DJANGO_SECRET_KEY` y `DJANGO_ALLOWED_HOSTS` obligatorios en producción, sin fallbacks inseguros; `.env.example`, README y Dockerfile actualizados. |
 | 2026-12-05 | Implementado IMP-005: flags de seguridad por entorno (cookies seguras, SSL redirect, HSTS, nosniff y `X-Frame-Options`), con defaults seguros detrás de HTTPS y `check --deploy` limpio en CI. |
+| 2026-12-05 | Implementado IMP-006: `CompressedManifestStaticFilesStorage` para cache-busting de CSS/JS con nombres hasheados. |
