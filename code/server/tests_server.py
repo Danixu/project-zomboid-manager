@@ -2543,6 +2543,7 @@ class AppSettingsViewTests(TestCase):
         self.assertContains(response, 'cfg-section metrics')
         self.assertContains(response, 'id="cfg-logs"')
         self.assertContains(response, 'id="cfg-map"')
+        self.assertContains(response, 'cfg-section map')
         self.assertContains(response, 'MAP_TILES_MAX_ZOOM')
         self.assertContains(response, 'DB_BACKUP_ENABLED')
         self.assertContains(response, 'PZ_BACKUP_MANUAL_KEEP')

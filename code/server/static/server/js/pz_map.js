@@ -193,6 +193,7 @@
     applyZoom();
     viewport.scrollLeft = worldX * canvas.offsetWidth - px;
     viewport.scrollTop = worldY * canvas.offsetHeight - py;
+    if (state.data) renderMarkers(state.data);
     updateMinimap();
     scheduleCull();
     saveState();
