@@ -121,10 +121,10 @@ datos o la imagen ya cargada, sin consultas nuevas a PZ.
 |---|---|---|---|---|---|
 | IMP-080 | Preview pequeño para carga inicial y miniatura (p. ej. 512–1024 px) + preview de fallback (2200 px), cacheado por versión/`mtime` + tamaño | Alta | S | Hecho | Variantes WebP de **768 / 1600 / 2200 px**; 768 inicial/minimapa, 1600 y 2200 al acercar. Sin preview de 4096 |
 | IMP-081 | Selección del preview adecuado para carga inicial/miniatura (`srcset`/`sizes` o JS) | Media | S | Hecho | `srcset` inicial + cambio JS de variante según zoom |
-| IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Alta | L | Pendiente | **Arquitectura elegida para el mapa interactivo.** Solo se descargan los tiles visibles; el preview queda como placeholder/fallback. Detalle en 6.3 y 6.5 |
-| IMP-083 | Generación de tiles persistente al arrancar, con concurrencia limitada y reutilización por versión del mapa | Media | L | Pendiente | Solo regenera si cambia el mapa. Detalle en 6.3 |
-| IMP-084 | Usar WebP como formato único para previews y tiles | Alta | S | Hecho (preview) | Previews ya en WebP; los tiles usarán el mismo formato cuando se implementen |
-| IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Hecho | Previews con `Cache-Control: immutable`; limpieza de variantes de versiones antiguas del mismo mapa |
+| IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Alta | L | Hecho | Pirámide WebP `version/z/x/y` y capa propia en el cliente que carga solo los tiles visibles; preview como fallback |
+| IMP-083 | Generación de tiles persistente al arrancar, con concurrencia limitada y reutilización por versión del mapa | Media | L | Hecho | Generación en segundo plano al arrancar, un solo hilo, reutilización por versión y limpieza de versiones antiguas |
+| IMP-084 | Usar WebP como formato único para previews y tiles | Alta | S | Hecho | Previews y tiles se generan y sirven en WebP |
+| IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Hecho | Previews y tiles con `Cache-Control: immutable`; limpieza de variantes y versiones antiguas |
 | IMP-086 | Cachear `snapshot()` 2–3 s en servidor y responder con `ETag`/`If-None-Match` | Media | S | Hecho | `ETag` + `Cache-Control: private, max-age=2` y respuesta `304` con `If-None-Match` |
 
 ### 6.3. Diseño propuesto: tiles persistentes generados al arrancar
@@ -158,7 +158,7 @@ Flujo propuesto:
 | IMP-091 | No competir con PZ: un solo worker, `nice`/`ionice` y espera a que PZ no esté arrancando/cargando | Alta | S | Hecho | Un hilo, `os.nice(10)` y espera si PZ está arrancando/parándose |
 | IMP-092 | Exponer estado de generación (`pending`/`generating`/`ready`/`error`) y usar el preview como fallback | Media | S | Hecho | Estado en `/pz-map/tiles/` y en el snapshot; preview debajo de la capa de tiles |
 | IMP-093 | Servir tiles con permisos y `Cache-Control: immutable`, con versión en la URL | Alta | S | Hecho | Vista con permiso `view_live_map`, versión en URL y cache inmutable |
-| IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Pendiente | El PNG original son 10234×8314 y ~340 MB en RGBA; evitar decodificarlo por tile |
+| IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Hecho | Pillow, procesado nivel a nivel, WebP calidad 80 y ancho máximo configurable (10240 por defecto). `libvips` queda como optimización futura opcional |
 | IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Hecho | Capa propia de tiles por nivel, solo tiles visibles, sobre el preview; marcadores y herramientas existentes se mantienen |
 | IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Pendiente | Útil para evitar el pico en el primer arranque |
 | IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Hecho | `MAP_TILES_TILE_SIZE`, `MAP_TILES_MAX_WIDTH` (10240), `MAP_TILES_MAX_ZOOM` (12) y `MAP_TILES_DIR`, editables en **Ajustes de aplicación → Map**; WebP calidad 80 |
@@ -335,3 +335,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | Fase 2 del mapa completada: pirámide WebP persistente por versión, generación atómica en segundo plano, estado/fallback, servicio de tiles con permisos y caché, y capa de tiles en el cliente. |
 | 2026-12-05 | Corregida la orientación de los tiles (se guardaban como `z/y/x` en vez de `z/x/y`) y ampliado el zoom máximo del mapa a 12x con tiles hasta 8192 px. |
 | 2026-12-05 | Añadidos ajustes de mapa en Ajustes de aplicación: tiles activos, tamaño, ancho máximo (10240) y zoom máximo configurable. |
+| 2026-12-05 | Actualizado el estado del backlog: IMP-082, IMP-083, IMP-084, IMP-085 e IMP-094 reflejan la pirámide de tiles ya implementada. |
