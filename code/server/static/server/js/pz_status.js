@@ -360,32 +360,33 @@
     var output = el('pz-update');
     if (!root || !output) return;
     output.classList.remove('is-warn');
-    output.textContent = T.updateChecking;
+    output.textContent = T.updateChecking || '…';
     if (button) button.disabled = true;
     fetchJSON(root.dataset.updateUrl).then(function (payload) {
       if (applyBtn) applyBtn.hidden = true;
       if (payload.checking) {
-        output.textContent = T.updateChecking;
+        output.textContent = T.updateChecking || '…';
         window.setTimeout(checkUpdate, 3000);
         return;
       }
       if (!payload.ok) {
-        output.textContent = T.updateError;
+        output.textContent = T.updateError || '—';
         return;
       }
       if (payload.update_available) {
-        output.textContent = T.updateAvailable
+        output.textContent = (T.updateAvailable
           .replace('{installed}', payload.installed || '—')
-          .replace('{published}', payload.published || '—');
+          .replace('{published}', payload.published || '—')) || '—';
         output.classList.add('is-warn');
         if (applyBtn) applyBtn.hidden = false;
       } else {
-        output.textContent = T.updateCurrent
-          .replace('{build}', payload.published || payload.installed || '—');
+        output.textContent = (T.updateCurrent
+          .replace('{build}', payload.published || payload.installed || '—')) || '—';
       }
     }).catch(function () {
-      output.textContent = T.updateError;
+      output.textContent = T.updateError || '—';
     }).finally(function () {
+      if (!output.textContent) output.textContent = '—';
       if (button) button.disabled = false;
     });
   }
