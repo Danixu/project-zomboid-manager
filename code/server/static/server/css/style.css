@@ -1333,8 +1333,8 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-measure-label {
   position: absolute; transform: translate(-50%, -50%); z-index: 5;
   background: rgba(12,16,14,.92); color: #fff; border: 1px solid var(--border-strong);
-  border-radius: 4px; padding: .15rem .4rem; font-size: .7rem; white-space: nowrap;
-  pointer-events: none;
+  border-radius: 4px; padding: .2rem .45rem; font-size: .72rem; line-height: 1.35;
+  white-space: nowrap; pointer-events: none; box-sizing: border-box;
 }
 .pz-map-minimap {
   position: absolute; right: .6rem; bottom: .6rem; width: 9rem; z-index: 6;
