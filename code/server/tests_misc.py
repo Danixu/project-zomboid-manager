@@ -386,6 +386,43 @@ class PzMapTests(TestCase):
         self.assertEqual(data.json()['player_count'], 0)
         self.assertEqual(image.status_code, 404)
 
+    def test_map_preview_widths_and_immutable_cache(self):
+        user = get_user_model().objects.create_user(username='mapprev', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with tempfile.TemporaryDirectory() as tmp:
+            preview = Path(tmp) / 'preview.webp'
+            preview.write_bytes(b'webp')
+            with mock.patch('server.pz_map.preview_path', return_value=preview) as path:
+                response = self.client.get(reverse('server:pz-map-image'))
+                self.assertEqual(response.status_code, 200)
+                path.assert_called_with(max_width=768)
+                self.assertIn('immutable', response['Cache-Control'])
+                self.client.get(reverse('server:pz-map-image'), {'w': '9999'})
+                path.assert_called_with(max_width=768)
+
+    def test_map_data_supports_etag(self):
+        user = get_user_model().objects.create_user(username='mapetag', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        data = {
+            'map_name': 'Muldraugh, KY', 'map_available': False,
+            'image_size': None, 'bounds': {},
+            'players': [], 'player_count': 0, 'vehicles': [],
+            'vehicle_count': 0, 'vehicles_truncated': False,
+            'running': False, 'servername': 'servertest',
+        }
+        with mock.patch('server.pz_map.snapshot', return_value=data), \
+             mock.patch('server.pz_map.map_image_path', return_value=None):
+            first = self.client.get(reverse('server:pz-map-data'))
+            etag = first['ETag']
+            second = self.client.get(
+                reverse('server:pz-map-data'),
+                HTTP_IF_NONE_MATCH=etag,
+            )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 304)
+
     def test_map_image_is_emitted_before_ajax_data(self):
         user = get_user_model().objects.create_user(username='mapimg', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
@@ -394,7 +431,7 @@ class PzMapTests(TestCase):
         with mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
             response = self.client.get(reverse('server:pz-map'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'src="/pz-map/image/?v=0-webp"')
+        self.assertContains(response, 'src="/pz-map/image/?v=0-webp&w=768"')
 
     def test_map_requires_live_map_permission(self):
         user = get_user_model().objects.create_user(username='map2', password='x')

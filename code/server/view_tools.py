@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from urllib.parse import quote
@@ -8,7 +10,12 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import DatabaseError
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponseNotModified,
+    JsonResponse,
+)
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -333,16 +340,27 @@ def pz_map_data(request):
         mtime = '0-webp'
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
-    return JsonResponse(data)
+    payload = json.dumps(data, sort_keys=True, default=str)
+    etag = '"' + hashlib.sha1(payload.encode('utf-8')).hexdigest() + '"'
+    if request.headers.get('If-None-Match') == etag:
+        response = HttpResponseNotModified()
+        response['ETag'] = etag
+        response['Cache-Control'] = 'private, max-age=2'
+        return response
+    response = JsonResponse(data, json_dumps_params={'sort_keys': True})
+    response['ETag'] = etag
+    response['Cache-Control'] = 'private, max-age=2'
+    return response
 
 
 @login_required
 @permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map_image(request):
-    """Cached JPEG preview of the configured map (generated on first use)."""
+    """Cached WebP preview of the configured map (generated on first use)."""
     from . import pz_map as pz_map_module
 
-    path = pz_map_module.preview_path()
+    width = pz_map_module.preview_width(request.GET.get('w'))
+    path = pz_map_module.preview_path(max_width=width)
     if path is None:
         raise Http404(_('Map preview not available.'))
     try:
@@ -350,7 +368,8 @@ def pz_map_image(request):
     except OSError:
         raise Http404(_('Map preview not available.'))
     response = FileResponse(handle, content_type='image/webp')
-    response['Cache-Control'] = 'public, max-age=3600'
+    # The URL carries the map version and the width, so the content is immutable.
+    response['Cache-Control'] = 'public, max-age=315360000, immutable'
     return response
 
 

@@ -91,6 +91,9 @@
     imageLoaded: false,
     imageError: false,
     imageKey: null,
+    imageUrl: '',
+    imageVersion: '',
+    imageWidth: null,
     showPlayers: true,
     showVehicles: true,
     onlineOnly: false,
@@ -135,6 +138,29 @@
     if (badgeLabel) badgeLabel.textContent = label;
   }
 
+  function previewWidthForZoom() {
+    if (state.zoom >= 4) return 2200;
+    if (state.zoom >= 2) return 1600;
+    return 768;
+  }
+
+  function updateImageSource(force) {
+    if (!image || !state.imageUrl) return;
+    var width = previewWidthForZoom();
+    if (!force && state.imageWidth === width) return;
+    state.imageWidth = width;
+    var src = state.imageUrl + '?v=' + encodeURIComponent(state.imageVersion || '') +
+      '&w=' + width;
+    if (image.getAttribute('src') !== src) {
+      state.imageLoaded = false;
+      image.src = src;
+    }
+    if (minimapImg) {
+      minimapImg.src = state.imageUrl + '?v=' +
+        encodeURIComponent(state.imageVersion || '') + '&w=768';
+    }
+  }
+
   function applyZoom() {
     if (!canvas) return;
     canvas.style.width = (state.zoom * 100) + '%';
@@ -143,6 +169,7 @@
       canvas.classList.toggle('show-labels', state.labels || state.zoom >= LABEL_ZOOM);
       canvas.classList.toggle('show-vehicle-labels', state.vehicleLabels);
     }
+    updateImageSource(false);
     updateMinimap();
   }
 
@@ -185,11 +212,12 @@
     }
     if (state.imageKey !== key) {
       state.imageKey = key;
+      state.imageUrl = data.image_url;
+      state.imageVersion = data.image_mtime || '';
       state.imageLoaded = false;
       state.imageError = false;
-      var src = data.image_url + '?v=' + encodeURIComponent(data.image_mtime || '');
-      if (image.getAttribute('src') !== src) image.src = src;
-      if (minimapImg) minimapImg.src = src;
+      state.imageWidth = null;
+      updateImageSource(true);
     }
     image.hidden = false;
     if (grid) grid.hidden = true;

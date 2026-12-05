@@ -119,13 +119,13 @@ datos o la imagen ya cargada, sin consultas nuevas a PZ.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-080 | Preview pequeño para carga inicial y miniatura (p. ej. 512–1024 px) + preview de fallback (2200 px), cacheado por versión/`mtime` + tamaño | Alta | S | Pendiente | **Decisión:** no generar una cadena completa de previews ni un preview de 4096 px para el mapa interactivo. El preview deja de ser el mapa principal |
-| IMP-081 | Selección del preview adecuado para carga inicial/miniatura (`srcset`/`sizes` o JS) | Media | S | Pendiente | El zoom profundo lo resuelve el cliente de tiles (IMP-082/095), no variantes completas del mapa |
+| IMP-080 | Preview pequeño para carga inicial y miniatura (p. ej. 512–1024 px) + preview de fallback (2200 px), cacheado por versión/`mtime` + tamaño | Alta | S | Hecho | Variantes WebP de **768 / 1600 / 2200 px**; 768 inicial/minimapa, 1600 y 2200 al acercar. Sin preview de 4096 |
+| IMP-081 | Selección del preview adecuado para carga inicial/miniatura (`srcset`/`sizes` o JS) | Media | S | Hecho | `srcset` inicial + cambio JS de variante según zoom |
 | IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Alta | L | Pendiente | **Arquitectura elegida para el mapa interactivo.** Solo se descargan los tiles visibles; el preview queda como placeholder/fallback. Detalle en 6.3 y 6.5 |
 | IMP-083 | Generación de tiles persistente al arrancar, con concurrencia limitada y reutilización por versión del mapa | Media | L | Pendiente | Solo regenera si cambia el mapa. Detalle en 6.3 |
 | IMP-084 | Usar WebP como formato único para previews y tiles | Alta | S | Hecho (preview) | Previews ya en WebP; los tiles usarán el mismo formato cuando se implementen |
-| IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Pendiente | Evita crecer sin control en disco |
-| IMP-086 | Cachear `snapshot()` 2–3 s en servidor y responder con `ETag`/`If-None-Match` | Media | S | Pendiente | Reduce aperturas de SQLite con varios clientes |
+| IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Hecho | Previews con `Cache-Control: immutable`; limpieza de variantes de versiones antiguas del mismo mapa |
+| IMP-086 | Cachear `snapshot()` 2–3 s en servidor y responder con `ETag`/`If-None-Match` | Media | S | Hecho | `ETag` + `Cache-Control: private, max-age=2` y respuesta `304` con `If-None-Match` |
 
 ### 6.3. Diseño propuesto: tiles persistentes generados al arrancar
 
@@ -331,3 +331,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | IMP-044 diferida: no se añaden idiomas sin una petición explícita; se valorará si alguien lo solicita en GitHub. |
 | 2026-12-05 | Implementada IMP-045: programación de backups automáticos de PZ desde Server settings (arranque, cambio de versión, periodo y retención). |
 | 2026-12-05 | Sección 6.1 completada: persistencia/URL, minimapa, zoom, culling, clustering, filtros, búsqueda, popup, trails, follow, medición, coordenadas, CSV/PNG, atajos y accesibilidad del mapa. |
+| 2026-12-05 | Fase 1 de 6.2 completada: previews WebP 768/1600/2200 con selección por zoom, cache inmutable, limpieza de variantes antiguas y ETag/304 en el snapshot del mapa. |
