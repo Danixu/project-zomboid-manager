@@ -344,6 +344,7 @@ def pz_map_data(request):
     data['tiles'] = {
         **tile_state,
         'tile_size': pz_tiles.tile_size(),
+        'max_zoom': pz_tiles.max_zoom(),
         'base_url': reverse('server:pz-map-tiles-status'),
         'manifest': pz_tiles.manifest(tile_state.get('version')),
     }
@@ -392,6 +393,7 @@ def pz_map_tiles_status(request):
     return JsonResponse({
         **state,
         'tile_size': pz_tiles.tile_size(),
+        'max_zoom': pz_tiles.max_zoom(),
         'manifest': pz_tiles.manifest(state.get('version')),
     })
 

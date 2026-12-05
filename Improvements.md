@@ -161,7 +161,7 @@ Flujo propuesto:
 | IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Pendiente | El PNG original son 10234×8314 y ~340 MB en RGBA; evitar decodificarlo por tile |
 | IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Hecho | Capa propia de tiles por nivel, solo tiles visibles, sobre el preview; marcadores y herramientas existentes se mantienen |
 | IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Pendiente | Útil para evitar el pico en el primer arranque |
-| IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Hecho | `MAP_TILES_TILE_SIZE`, `MAP_TILES_MAX_WIDTH` (8192) y `MAP_TILES_DIR`; zoom del cliente hasta 12x; WebP calidad 80 |
+| IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Hecho | `MAP_TILES_TILE_SIZE`, `MAP_TILES_MAX_WIDTH` (10240), `MAP_TILES_MAX_ZOOM` (12) y `MAP_TILES_DIR`, editables en **Ajustes de aplicación → Map**; WebP calidad 80 |
 | IMP-098 | Soportar varios mapas/perfiles y limpiar los que ya no se usan | Baja | M | Pendiente | Hoy `map_name()` usa el primer mapa de `Map=` |
 
 **Decisión recomendada:**
@@ -334,3 +334,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | Fase 1 de 6.2 completada: previews WebP 768/1600/2200 con selección por zoom, cache inmutable, limpieza de variantes antiguas y ETag/304 en el snapshot del mapa. |
 | 2026-12-05 | Fase 2 del mapa completada: pirámide WebP persistente por versión, generación atómica en segundo plano, estado/fallback, servicio de tiles con permisos y caché, y capa de tiles en el cliente. |
 | 2026-12-05 | Corregida la orientación de los tiles (se guardaban como `z/y/x` en vez de `z/x/y`) y ampliado el zoom máximo del mapa a 12x con tiles hasta 8192 px. |
+| 2026-12-05 | Añadidos ajustes de mapa en Ajustes de aplicación: tiles activos, tamaño, ancho máximo (10240) y zoom máximo configurable. |

@@ -407,6 +407,7 @@ Changed in **Application settings**. These affect the manager, not the PZ server
 - Metric intervals.
 - Prometheus.
 - Backup schedule and retention.
+- Map tile generation, tile resolution and maximum zoom.
 - Audit log retention (default 90 days).
 - Optional Steam API key.
 
@@ -571,7 +572,8 @@ The image includes:
 | `GUNICORN_GRACEFUL_TIMEOUT` | Graceful shutdown, default `120` |
 | `MAP_TILES_ENABLED` | Generate the persistent map tile pyramid, default `1` |
 | `MAP_TILES_TILE_SIZE` | Tile size, `256` or `512`, default `256` |
-| `MAP_TILES_MAX_WIDTH` | Maximum generated map width, default `8192` |
+| `MAP_TILES_MAX_WIDTH` | Maximum generated map width, default `10240` |
+| `MAP_TILES_MAX_ZOOM` | Maximum client zoom, default `12` |
 
 Plain HTTP deployments (including `http://localhost:8000`) keep the secure
 cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set

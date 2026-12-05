@@ -90,6 +90,7 @@
   var state = {
     data: null,
     zoom: 1,
+    maxZoom: MAX_ZOOM,
     imageLoaded: false,
     imageError: false,
     imageKey: null,
@@ -179,7 +180,7 @@
   }
 
   function setZoom(value, clientX, clientY) {
-    var next = clamp(value, 1, MAX_ZOOM);
+    var next = clamp(value, 1, state.maxZoom);
     if (Math.abs(next - state.zoom) < 0.001) return;
     var vpRect = viewport.getBoundingClientRect();
     var px = clientX === undefined ? vpRect.width / 2 : clientX - vpRect.left;
@@ -373,6 +374,13 @@
 
   function setTiles(data) {
     state.tiles = data.tiles || null;
+    if (state.tiles && state.tiles.max_zoom) {
+      var configured = Number(state.tiles.max_zoom);
+      if (configured >= 1) {
+        state.maxZoom = configured;
+        if (state.zoom > state.maxZoom) state.zoom = state.maxZoom;
+      }
+    }
     state.tileKey = '';
     renderTiles();
   }
@@ -860,7 +868,7 @@
     var saved = prefs.get('map.state', {});
     var hash = parseHash();
     var merged = Object.assign({}, saved, hash);
-    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, MAX_ZOOM);
+    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, state.maxZoom);
     state.showPlayers = boolValue(merged.players, true);
     state.showVehicles = boolValue(merged.vehicles, true);
     state.onlineOnly = boolValue(merged.online, false);

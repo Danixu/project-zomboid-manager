@@ -22,12 +22,13 @@ from pathlib import Path
 
 from django.conf import settings
 
-from . import pz_server
+from . import pz_config, pz_server
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TILE_SIZE = 256
-DEFAULT_MAX_WIDTH = 8192
+DEFAULT_MAX_WIDTH = 10240
+DEFAULT_MAX_ZOOM = 12
 _FALSY = {'0', 'false', 'no', 'off'}
 _LOCK = threading.Lock()
 _THREAD: threading.Thread | None = None
@@ -51,9 +52,19 @@ def _setting(name: str, default):
     return getattr(settings, name, default)
 
 
+def _app_text(key: str, default) -> str:
+    try:
+        return pz_config.app_setting(key, str(default))
+    except Exception:  # noqa: BLE001 - settings may not be migrated yet
+        return str(default)
+
+
 def tile_size() -> int:
     try:
-        value = int(_setting('MAP_TILES_TILE_SIZE', DEFAULT_TILE_SIZE))
+        value = int(_app_text(
+            'MAP_TILES_TILE_SIZE',
+            _setting('MAP_TILES_TILE_SIZE', DEFAULT_TILE_SIZE),
+        ))
     except (TypeError, ValueError):
         value = DEFAULT_TILE_SIZE
     return value if value in (256, 512) else DEFAULT_TILE_SIZE
@@ -61,13 +72,27 @@ def tile_size() -> int:
 
 def max_width() -> int:
     try:
-        return max(512, int(_setting('MAP_TILES_MAX_WIDTH', DEFAULT_MAX_WIDTH)))
+        return max(512, int(_app_text(
+            'MAP_TILES_MAX_WIDTH',
+            _setting('MAP_TILES_MAX_WIDTH', DEFAULT_MAX_WIDTH),
+        )))
     except (TypeError, ValueError):
         return DEFAULT_MAX_WIDTH
 
 
+def max_zoom() -> int:
+    try:
+        return max(1, min(50, int(_app_text(
+            'MAP_TILES_MAX_ZOOM',
+            _setting('MAP_TILES_MAX_ZOOM', DEFAULT_MAX_ZOOM),
+        ))))
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_ZOOM
+
+
 def enabled() -> bool:
-    return str(_setting('MAP_TILES_ENABLED', '1')).strip().lower() not in _FALSY
+    default = str(_setting('MAP_TILES_ENABLED', '1')).strip().lower() not in _FALSY
+    return pz_config.app_flag('MAP_TILES_ENABLED', default=default)
 
 
 def status() -> dict:
