@@ -111,6 +111,16 @@ LOGIN_URL = 'server:login'
 LOGIN_REDIRECT_URL = 'server:home'
 LOGOUT_REDIRECT_URL = 'server:login'
 
+# Login brute-force protection (see server/brute_force.py). Failures are
+# counted per client IP + username and, with a higher threshold, per IP.
+LOGIN_MAX_FAILURES = int(os.environ.get('LOGIN_MAX_FAILURES', '5'))
+LOGIN_MAX_IP_FAILURES = int(os.environ.get('LOGIN_MAX_IP_FAILURES', '20'))
+LOGIN_FAILURE_WINDOW = int(os.environ.get('LOGIN_FAILURE_WINDOW', '900'))
+LOGIN_LOCKOUT_SECONDS = int(os.environ.get('LOGIN_LOCKOUT_SECONDS', '900'))
+LOGIN_TRUST_X_FORWARDED_FOR = os.environ.get(
+    'LOGIN_TRUST_X_FORWARDED_FOR', ''
+).strip().lower() in ('1', 'true', 'yes', 'on')
+
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 

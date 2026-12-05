@@ -482,6 +482,20 @@ cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set
 `DJANGO_USE_X_FORWARDED_PROTO=1` and, once HTTPS is confirmed, enable HSTS with
 `DJANGO_SECURE_HSTS_SECONDS=31536000`.
 
+### Login brute-force protection
+
+| Variable | Purpose |
+|---|---|
+| `LOGIN_MAX_FAILURES` | Failed attempts allowed per IP + username before lockout (default `5`) |
+| `LOGIN_MAX_IP_FAILURES` | Failed attempts allowed per IP across usernames (default `20`) |
+| `LOGIN_FAILURE_WINDOW` | Seconds during which failures are counted (default `900`) |
+| `LOGIN_LOCKOUT_SECONDS` | Seconds a locked IP/username must wait (default `900`) |
+| `LOGIN_TRUST_X_FORWARDED_FOR` | `1` to use the first `X-Forwarded-For` entry; only behind a trusted reverse proxy that overwrites it |
+
+When the limit is reached the login form returns HTTP `429` with a
+`Retry-After` header. A successful login clears the pair's failures but not the
+per-IP counter.
+
 Only **one worker** is used because the manager controls a single PZ process, one PID file and several samplers. Multiple workers would compete with each other.
 
 With Docker Compose, keep:

@@ -16,8 +16,9 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from ProjectZomboidManager.database import build_databases
@@ -214,6 +215,75 @@ class ProductionSettingsTests(TestCase):
                 **self._VALID_ENV,
                 'DJANGO_X_FRAME_OPTIONS': 'ALLOW',
             })
+
+
+# ---------------------------------------------------------------------------
+# Login brute-force protection
+# ---------------------------------------------------------------------------
+
+
+class LoginBruteForceTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.url = reverse('server:login')
+        self.user = get_user_model().objects.create_user(
+            username='alice', password='correct-horse'
+        )
+
+    def _post(self, username='alice', password='wrong', **extra):
+        return self.client.post(
+            self.url,
+            {'username': username, 'password': password},
+            **extra,
+        )
+
+    def test_failed_logins_lock_the_pair_and_return_429(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self.assertEqual(self._post().status_code, 200)
+        response = self._post()
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('Retry-After', response)
+        # Even the right password is rejected while locked.
+        self.assertEqual(
+            self._post(password='correct-horse').status_code, 429
+        )
+
+    def test_successful_login_resets_pair_failures(self):
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self._post()
+        response = self._post(password='correct-horse')
+        self.assertEqual(response.status_code, 302)
+        self.client.logout()
+        for _ in range(settings.LOGIN_MAX_FAILURES - 1):
+            self.assertEqual(self._post().status_code, 200)
+
+    @override_settings(LOGIN_MAX_FAILURES=99, LOGIN_MAX_IP_FAILURES=3)
+    def test_ip_limit_catches_username_spraying(self):
+        for index in range(2):
+            response = self._post(username=f'user{index}')
+            self.assertEqual(response.status_code, 200)
+        response = self._post(username='user2')
+        self.assertEqual(response.status_code, 429)
+
+    @override_settings(LOGIN_MAX_FAILURES=2, LOGIN_TRUST_X_FORWARDED_FOR=True)
+    def test_forwarded_for_is_used_when_enabled(self):
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='203.0.113.9, 10.0.0.1',
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='203.0.113.9, 10.0.0.1',
+        )
+        self.assertEqual(response.status_code, 429)
+        # A different client IP is not affected by the first lockout.
+        response = self._post(
+            username='bob',
+            HTTP_X_FORWARDED_FOR='198.51.100.4',
+        )
+        self.assertEqual(response.status_code, 200)
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 """URLconf for the `server` app."""
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import accounts_views, views
+from . import accounts_views, auth_views, views
 
 app_name = 'server'
 
@@ -10,7 +10,7 @@ urlpatterns = [
     # Public: log in with a Django user. LoginView handles auth + redirect.
     path(
         'login/',
-        LoginView.as_view(template_name='server/login.html'),
+        auth_views.RateLimitedLoginView.as_view(),
         name='login',
     ),
     # Django 5.x: LogoutView only accepts POST (CSRF-protected).

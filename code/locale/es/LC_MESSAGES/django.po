@@ -512,6 +512,10 @@ msgstr "Contraseña"
 msgid "Trouble logging in? Contact an administrator."
 msgstr "¿Problemas para entrar? Contacta con un administrador."
 
+#: server/auth_views.py
+msgid "Too many failed login attempts. Try again in %(minutes)s minute(s)."
+msgstr "Demasiados intentos de acceso fallidos. Inténtalo de nuevo en %(minutes)s minuto(s)."
+
 #: server/templates/server/logs.html:19 server/templates/server/logs.html:39
 msgid "Live"
 msgstr "En vivo"

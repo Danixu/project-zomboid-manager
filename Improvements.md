@@ -35,8 +35,8 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 | IMP-004 | Endurecer `production_settings.py`: fallar si falta `DJANGO_SECRET_KEY`, exigir `DJANGO_ALLOWED_HOSTS` y no caer en valores inseguros | Alta | S | Hecho | `ImproperlyConfigured` si falta/cae vacío cualquiera de las dos; sin fallback al secreto hardcodeado ni a `['*']`. `.env.example` las marca como obligatorias, README actualizado y Dockerfile usa valores de build solo para `collectstatic`. Tests en `ProductionSettingsTests` |
 | IMP-005 | Exponer flags de seguridad por entorno: `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`, `SECURE_CONTENT_TYPE_NOSNIFF`, `X_FRAME_OPTIONS`, `SECURE_SSL_REDIRECT` | Alta | S | Hecho | Variables `DJANGO_*` en `production_settings.py`; cookies y redirect seguros por defecto tras `DJANGO_USE_X_FORWARDED_PROTO=1`; HSTS opt-in. Añadidos `SECURE_HSTS_INCLUDE_SUBDOMAINS`/`PRELOAD`, validación de valores, `.env.example`, README y `check --deploy` limpio en CI |
 | IMP-006 | Cambiar a `CompressedManifestStaticFilesStorage` para cache-busting real de CSS/JS | Alta | S | Hecho | `production_settings.py` usa `whitenoise.storage.CompressedManifestStaticFilesStorage`; `collectstatic` genera nombres hasheados y las plantillas usan `{% static %}`. Test en `ProductionSettingsTests` |
-| IMP-007 | Healthcheck más completo: comprobar BD y, opcionalmente, estado de PZ | Media | S | Pendiente | Hoy solo abre `/login/` |
-| IMP-008 | Protección contra fuerza bruta en login (`django-axes` o middleware propio) | Alta | M | Pendiente | No hay rate limit |
+| IMP-007 | Healthcheck más completo: comprobar BD y, opcionalmente, estado de PZ | Media | S | Descartada | Se mantiene el healthcheck simple de `/login/`. No se comprueba PZ porque puede estar legítimamente parado y reiniciar la web por eso no aporta. Tampoco se comprueba la BD: reiniciar el contenedor web porque la BD falle no arregla nada y puede provocar reinicios en cascada |
+| IMP-008 | Protección contra fuerza bruta en login (`django-axes` o middleware propio) | Alta | M | Hecho | Implementación propia sin dependencias: `server/brute_force.py` + `RateLimitedLoginView`. Límites por IP+usuario e IP, ventana y bloqueo configurables, HTTP 429 con `Retry-After`, soporte opcional de `X-Forwarded-For` y tests |
 
 ## 2. Operación y protección de datos
 
@@ -266,3 +266,4 @@ Puntos de atención:
 | 2026-12-05 | Implementado IMP-004: `DJANGO_SECRET_KEY` y `DJANGO_ALLOWED_HOSTS` obligatorios en producción, sin fallbacks inseguros; `.env.example`, README y Dockerfile actualizados. |
 | 2026-12-05 | Implementado IMP-005: flags de seguridad por entorno (cookies seguras, SSL redirect, HSTS, nosniff y `X-Frame-Options`), con defaults seguros detrás de HTTPS y `check --deploy` limpio en CI. |
 | 2026-12-05 | Implementado IMP-006: `CompressedManifestStaticFilesStorage` para cache-busting de CSS/JS con nombres hasheados. |
+| 2026-12-05 | Implementado IMP-008: protección propia contra fuerza bruta en login (IP+usuario e IP, ventana/bloqueo configurables, HTTP 429). IMP-007 descartada: se mantiene el healthcheck simple. |
