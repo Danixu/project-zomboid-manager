@@ -807,23 +807,20 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .page-server-config .stack, .page-app-settings .stack, .page-profile .stack { max-width: 100%; }
 .page-server-config .combo, .page-app-settings .combo, .page-profile .combo { max-width: 100%; }
 /* responsive field reflow inside settings sections */
-.cfg-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.2rem; align-items: start; }
+.cfg-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.2rem; align-items: stretch; }
 .cfg-section legend { grid-column: 1 / -1; }
-.cfg-section .cfg-field { margin: .25rem 0; min-width: 0; }
+.cfg-section .cfg-field { margin: .25rem 0; min-width: 0; justify-content: flex-end; }
 .cfg-field input, .cfg-field select, .cfg-field textarea { max-width: 100%; }
 /* App settings → Backups/Metrics: checkbox on its own row, then a 2-column
-   row of inputs. Stretching the fields and pushing their contents to the
-   bottom keeps both inputs aligned when one label wraps to two lines, while
-   leaving the label attached to its input instead of a gap between them. */
+   row of inputs. Every .cfg-field is stretched and its contents are pushed
+   to the bottom: when one label wraps to two lines both inputs stay aligned
+   and each label remains attached to its input, without an intermediate gap. */
 .cfg-section.backups,
 .cfg-section.metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
 }
 .cfg-section.backups .cfg-bool,
 .cfg-section.metrics .cfg-bool { grid-column: 1 / -1; }
-.cfg-section.backups .cfg-field,
-.cfg-section.metrics .cfg-field { justify-content: flex-end; }
 @media (max-width: 30rem) {
   .cfg-section { grid-template-columns: 1fr; }
   .cfg-section.backups,
