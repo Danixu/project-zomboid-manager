@@ -159,6 +159,23 @@ SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
     'label': 'Force steamclient update',
     'kind': 'bool',
     'help': 'Force a Steam client update on start.'}]),
+ ('Backups',
+  [{'name': 'BACKUPSONSTART',
+    'label': 'Backup on server start',
+    'kind': 'bool',
+    'help': 'Create a full ZIP backup every time Project Zomboid starts.'},
+   {'name': 'BACKUPSONVERSIONCHANGE',
+    'label': 'Backup on version change',
+    'kind': 'bool',
+    'help': 'Create a full ZIP backup when the Project Zomboid build changes.'},
+   {'name': 'BACKUPSPERIOD',
+    'label': 'Backup period (minutes)',
+    'kind': 'number',
+    'help': 'Minutes between automatic backups. 0 disables periodic backups; range 0–1500.'},
+   {'name': 'BACKUPSCOUNT',
+    'label': 'Backups to keep',
+    'kind': 'number',
+    'help': 'How many automatic ZIPs PZ keeps per kind (startup, version and period). Range 1–300.'}]),
  ('Language',
   [{'name': 'LANG',
     'label': 'Language',
@@ -205,6 +222,11 @@ DEFAULTS: dict[str, str] = {
     'WORKSHOP_IDS': '',
     'MOD_IDS': '',
     'SELF_MANAGED_MODS': '0',
+    # Automatic PZ backups
+    'BACKUPSONSTART': '1',
+    'BACKUPSONVERSIONCHANGE': '1',
+    'BACKUPSPERIOD': '0',
+    'BACKUPSCOUNT': '5',
     # Data & misc
     'CACHEDIR': '',
     'LANG': 'en_US.UTF-8',
@@ -289,6 +311,13 @@ def validate(post) -> dict[str, str]:
             continue
         if not raw.isdigit() or not (1 <= int(raw) <= 65535):
             errors[name] = 'Enter a valid port (1-65535).'
+
+    period = (post.get('BACKUPSPERIOD') or '').strip()
+    if period and (not period.isdigit() or not (0 <= int(period) <= 1500)):
+        errors['BACKUPSPERIOD'] = 'Enter 0-1500 minutes.'
+    count = (post.get('BACKUPSCOUNT') or '').strip()
+    if count and (not count.isdigit() or not (1 <= int(count) <= 300)):
+        errors['BACKUPSCOUNT'] = 'Enter 1-300 backups.'
 
     memory_mb: dict[str, int] = {}
     for name in _MEMORY_FIELDS:
@@ -505,9 +534,15 @@ INI_KEYS = {
     'STEAMVAC': 'SteamVAC',
     'MOD_IDS': 'Mods',
     'WORKSHOP_IDS': 'WorkshopItems',
+    'BACKUPSONSTART': 'BackupsOnStart',
+    'BACKUPSONVERSIONCHANGE': 'BackupsOnVersionChange',
+    'BACKUPSPERIOD': 'BackupsPeriod',
+    'BACKUPSCOUNT': 'BackupsCount',
 }
 # PZ boolean INI keys are lowercase true/false
-_INI_BOOL_KEYS = {'Public', 'SteamVAC'}
+_INI_BOOL_KEYS = {
+    'Public', 'SteamVAC', 'BackupsOnStart', 'BackupsOnVersionChange',
+}
 _INI_TO_FIELD = {v: k for k, v in INI_KEYS.items()}
 
 # NOT in the PZ server INI; these are passed as CLI args / env instead:

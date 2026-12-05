@@ -515,7 +515,7 @@ sample tables bounded without an environment change.
 - **RCON console**: direct commands to PZ, with persistent history and favorites.
 - **PZ users**: whitelist, roles, bans, SteamIDs and history.
 - **Moderation**: events, warning points, tickets and profiles.
-- **Server settings**: main settings per profile.
+- **Server settings**: main settings per profile, including the automatic PZ backup schedule.
 - **Advanced options**: full INI editor.
 - **Sandbox**: `SandboxVars.lua` editor.
 - **Backups**: create, upload, download, restore and delete.

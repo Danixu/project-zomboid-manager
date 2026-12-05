@@ -441,6 +441,33 @@ class ServerConfigValidationTests(TestCase):
         self.assertIn('UDPPORT', errors)
         self.assertIn('MAX_MEMORY', errors)
 
+    def test_backup_schedule_values_are_validated(self):
+        errors = pz_config.validate(self._post(
+            BACKUPSPERIOD='1501',
+            BACKUPSCOUNT='0',
+        ))
+        self.assertIn('BACKUPSPERIOD', errors)
+        self.assertIn('BACKUPSCOUNT', errors)
+        self.assertNotIn(
+            'BACKUPSPERIOD',
+            pz_config.validate(self._post(BACKUPSPERIOD='0', BACKUPSCOUNT='300')),
+        )
+
+    def test_backup_schedule_is_written_to_the_server_ini(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch('server.pz_config._cache_dir', return_value=Path(tmp)):
+            pz_config.write_server_ini({
+                'BACKUPSONSTART': '1',
+                'BACKUPSONVERSIONCHANGE': '0',
+                'BACKUPSPERIOD': '60',
+                'BACKUPSCOUNT': '7',
+            }, servername='test')
+            ini = pz_config.read_server_ini('test')
+        self.assertEqual(ini['BackupsOnStart'], 'true')
+        self.assertEqual(ini['BackupsOnVersionChange'], 'false')
+        self.assertEqual(ini['BackupsPeriod'], '60')
+        self.assertEqual(ini['BackupsCount'], '7')
+
     def test_save_raises_validation_error(self):
         with self.assertRaises(pz_config.ConfigValidationError):
             pz_config.save(self._post(ADMINPASSWORD=''))

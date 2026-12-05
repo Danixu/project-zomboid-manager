@@ -2126,6 +2126,36 @@ msgstr "Quitar de favoritos"
 msgid "Save the current command as favorite"
 msgstr "Guardar el comando actual como favorito"
 
+msgid "Backup on server start"
+msgstr "Copia al arrancar el servidor"
+
+msgid "Backup on version change"
+msgstr "Copia al cambiar de versión"
+
+msgid "Backup period (minutes)"
+msgstr "Periodo de copia (minutos)"
+
+msgid "Backups to keep"
+msgstr "Copias a conservar"
+
+msgid "Create a full ZIP backup every time Project Zomboid starts."
+msgstr "Crea una copia ZIP completa cada vez que arranca Project Zomboid."
+
+msgid "Create a full ZIP backup when the Project Zomboid build changes."
+msgstr "Crea una copia ZIP completa cuando cambia la versión de Project Zomboid."
+
+msgid "Minutes between automatic backups. 0 disables periodic backups; range 0–1500."
+msgstr "Minutos entre copias automáticas. 0 desactiva las copias periódicas; rango 0–1500."
+
+msgid "How many automatic ZIPs PZ keeps per kind (startup, version and period). Range 1–300."
+msgstr "Cuántas copias ZIP automáticas conserva PZ por tipo (arranque, versión y periodo). Rango 1–300."
+
+msgid "Enter 0-1500 minutes."
+msgstr "Introduce un valor entre 0 y 1500 minutos."
+
+msgid "Enter 1-300 backups."
+msgstr "Introduce un valor entre 1 y 300 copias."
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

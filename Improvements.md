@@ -79,9 +79,9 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 | IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Hecho | SSE implementado en `server/stream_views.py`: estado del header, dashboard, métricas del sistema, PZ status, mapa en vivo, estado RCON, Prometheus y logs (PZ + aplicación). Con `EventSource` disponible no hay polling periódico; JSON y polling quedan solo como fallback. Cada conexión SSE ocupa un hilo de Gunicorn |
 | IMP-041 | Actualización de PZ con un clic desde “Update available” | Media | L | Hecho | Botón **Update server** en PZ Status cuando hay actualización. Lanza `steamcmd +app_update` en segundo plano, exige PZ detenido, muestra progreso/errores, limpia la caché de versión y registra `server.update` en auditoría |
 | IMP-042 | Historial de comandos RCON y comandos favoritos | Baja | M | Hecho | Historial persistente (últimos 100) y favoritos en `localStorage`; paneles desplegables con comandos clicables, estrella para favorito y borrado individual. Se mantiene la navegación ↑/↓ |
-| IMP-043 | API con token para automatización (más allá del endpoint Prometheus) | Baja | L | Pendiente | |
-| IMP-044 | Añadir más idiomas además de es/en | Baja | M | Pendiente | La infraestructura i18n ya existe |
-| IMP-045 | Programar backups automáticos desde la propia UI | Media | M | Pendiente | Relacionado con IMP-010/011 |
+| IMP-043 | API con token para automatización (más allá del endpoint Prometheus) | Baja | L | Descartada | Sin un caso de uso real de integración externa. La UI, SSE, Prometheus y los backups automáticos cubren la operación actual; una API añadiría gestión de tokens, permisos, rate limiting y superficie de ataque sin ganancia clara |
+| IMP-044 | Añadir más idiomas además de es/en | Baja | M | Diferida | No interesa ahora mismo. La infraestructura i18n ya existe; se valorará añadir un idioma si alguien lo pide explícitamente en GitHub |
+| IMP-045 | Programar backups automáticos desde la propia UI | Media | M | Hecho | Nueva sección **Backups** en Server settings: activar backups al arrancar/cambio de versión, periodo en minutos y copias a conservar. Se escriben en el INI (`BackupsOnStart`, `BackupsOnVersionChange`, `BackupsPeriod`, `BackupsCount`), con validación 0–1500 y 1–300 |
 
 ## 6. Mapa
 
@@ -327,3 +327,6 @@ ajustarán en IMP-097.
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |
 | 2026-12-05 | Implementada IMP-041: actualización de PZ con un clic desde PZ Status, con progreso en segundo plano, comprobación de servidor detenido y auditoría. Corregida además la etiqueta de “Up to date”/sin actualización en PZ Status. |
 | 2026-12-05 | Implementada IMP-042: historial persistente y favoritos de comandos RCON en la consola. |
+| 2026-12-05 | IMP-043 descartada: no hay caso de uso real para una API con tokens; la UI, SSE, Prometheus y los backups cubren la operación. |
+| 2026-12-05 | IMP-044 diferida: no se añaden idiomas sin una petición explícita; se valorará si alguien lo solicita en GitHub. |
+| 2026-12-05 | Implementada IMP-045: programación de backups automáticos de PZ desde Server settings (arranque, cambio de versión, periodo y retención). |
