@@ -37,6 +37,12 @@ class ServerConfig(AppConfig):
 
             logging.getLogger(__name__).exception('metrics sampler failed to start')
 
+        # Make sure persistent media directories exist before the samplers and
+        # the tile generator start writing to them.
+        from . import storage_setup
+
+        storage_setup.ensure_directories()
+
         # Generate the persistent map tile pyramid once per map version.
         from . import pz_tiles
 

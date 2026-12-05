@@ -513,6 +513,42 @@ class PzMapTests(TestCase):
         self.assertEqual(self.client.get(reverse('server:pz-map-image')).status_code, 403)
 
 
+class StorageSetupTests(TestCase):
+    def test_creates_media_directories(self):
+        from . import storage_setup
+
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / 'media'
+            with override_settings(
+                MEDIA_ROOT=media,
+                MAP_TILES_DIR=media / 'map-tiles',
+            ):
+                created = storage_setup.ensure_directories()
+
+            expected = [
+                media,
+                media / 'avatars',
+                media / 'map-previews',
+                media / 'map-tiles',
+                media / 'map-tiles' / 'maps',
+            ]
+            self.assertEqual(created, expected)
+            for directory in expected:
+                self.assertTrue(directory.is_dir())
+
+    def test_read_only_media_does_not_raise(self):
+        from . import storage_setup
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             override_settings(
+                 MEDIA_ROOT=Path(tmp) / 'media',
+                 MAP_TILES_DIR=Path(tmp) / 'map-tiles',
+             ), \
+             mock.patch('pathlib.Path.mkdir', side_effect=PermissionError), \
+             self.assertLogs('server.storage_setup', level='WARNING'):
+            self.assertEqual(storage_setup.ensure_directories(), [])
+
+
 class MediaServingTests(TestCase):
     """MEDIA_ROOT is data/media; the SQLite DB sits outside the public root."""
 

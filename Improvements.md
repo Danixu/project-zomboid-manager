@@ -219,7 +219,7 @@ Cambios aplicados:
 | IMP-100 | Añadir `MAP_TILES_DIR` con valor por defecto `MEDIA_ROOT / 'map-tiles'` (`/app/data/media/map-tiles`) | Alta | S | Hecho | Configurable por entorno (`MAP_TILES_DIR`) |
 | IMP-101 | Quitar el volumen `./app-media:/app/media` de `docker-compose.yaml` y actualizar README/.env.example | Alta | S | Hecho | Un solo montaje persistente |
 | IMP-102 | Migración de avatares existentes de `app-media/avatars` a `app-data/media/avatars` y aviso en README | Alta | S | Hecho | Documentado en README; en esta instalación `app-media` estaba vacío |
-| IMP-103 | Asegurar creación de directorios y permisos al arrancar (`media/avatars`, `media/map-tiles`) | Media | S | Pendiente | Los avatares se crean al guardar; `map-tiles` se creará con el generador |
+| IMP-103 | Asegurar creación de directorios y permisos al arrancar (`media/avatars`, `media/map-tiles`) | Media | S | Hecho | `storage_setup.ensure_directories()` crea al arrancar `media`, `avatars`, `map-previews`, `map-tiles` y `map-tiles/maps` con modo 755; un fallo de permisos solo se registra |
 | IMP-104 | Actualizar `.gitignore` (`/app-media/`, `/app-data/`) y documentar la estructura persistente | Baja | S | Hecho | `.gitignore` ya cubría ambas carpetas |
 | IMP-105 | Exponer solo `/app/data/media` por HTTP, nunca `/app/data` | Alta | S | Hecho | `db.sqlite3` queda fuera de `MEDIA_ROOT` |
 | IMP-106 | Mover la caché de previews de `/app/run` a `/app/data/media/map-previews` | Media | S | Hecho | Persiste entre reconstrucciones y queda bajo media |
@@ -337,3 +337,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | Añadidos ajustes de mapa en Ajustes de aplicación: tiles activos, tamaño, ancho máximo (10240) y zoom máximo configurable. |
 | 2026-12-05 | Actualizado el estado del backlog: IMP-082, IMP-083, IMP-084, IMP-085 e IMP-094 reflejan la pirámide de tiles ya implementada. |
 | 2026-12-05 | Implementadas IMP-096 e IMP-098: comando `generate_map_tiles`, pirámides por mapa y limpieza de mapas/versiones no usados. |
+| 2026-12-05 | Implementada IMP-103: creación al arrancar de los directorios persistentes de media (avatares, previews y tiles) con permisos 755. |
