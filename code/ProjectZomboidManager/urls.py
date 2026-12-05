@@ -17,8 +17,8 @@ from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.conf import settings
-from django.conf.urls.static import static
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 urlpatterns = [
     # NOTE: Django admin (/admin/) intentionally not mounted; user/group
@@ -29,5 +29,14 @@ urlpatterns = [
     path('', include('server.urls')),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Public media (avatars, map previews/tiles) must be served in development
+# and production alike. MEDIA_ROOT only contains media/ files, never the
+# SQLite database, so serving it is safe.
+urlpatterns += [
+    re_path(
+        r'^media/(?P<path>.*)$',
+        serve,
+        {'document_root': settings.MEDIA_ROOT},
+        name='media',
+    ),
+]

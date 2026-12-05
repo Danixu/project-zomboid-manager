@@ -4608,7 +4608,13 @@ class ContentBrowserTests(TestCase):
             )
             with mock.patch('server.pz_map.world_dir', return_value=world), \
                  mock.patch('server.pz_content._recipes_path', return_value=crafting / 'AllRecipes.txt'), \
-                 mock.patch('server.pz_content._script_roots', return_value=[scripts]):
+                 mock.patch('server.pz_content._script_roots', return_value=[scripts]), \
+                 mock.patch('server.pz_content.ui_names', return_value={
+                     'IGUI_CraftingCategories_Carving': 'Tallar',
+                 }), \
+                 mock.patch('server.pz_content.item_names', return_value={
+                     'Base.Axe': 'Hacha',
+                 }):
                 pz_content._CACHE.clear()
                 items = pz_content.search_items()
                 recipes = pz_content.search_recipes()
