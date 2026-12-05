@@ -703,6 +703,9 @@ python manage.py compilemessages
     └── server/
         ├── pz_server.py        Process, PID file, logs and restarts
         ├── pz_config.py        PZ configuration
+        ├── app_settings.py     Application settings catalog/storage
+        ├── views.py            Aggregator for the view_core/logs/config/metrics/tools/backups modules
+        ├── tests.py            Aggregator for the tests_core/server/pz/misc modules
         ├── pz_ini_editor.py    INI editor
         ├── pz_sandbox.py       SandboxVars editor
         ├── pz_users.py         Users, roles and bans

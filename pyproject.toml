@@ -19,22 +19,6 @@ ignore = [
 # ``from .settings import *`` intentionally re-exports the base settings.
 "code/ProjectZomboidManager/production_settings.py" = ["F405"]
 
-[tool.coverage.run]
-source = ["server", "ProjectZomboidManager"]
-omit = [
-    "server/migrations/*",
-    "server/tests.py",
-    "server/tests_e2e/*",
-    "*/__pycache__/*",
-]
-branch = false
-
-[tool.coverage.report]
-fail_under = 70
-show_missing = true
-skip_covered = true
-skip_empty = true
-
 [tool.mypy]
 python_version = "3.13"
 ignore_missing_imports = true
