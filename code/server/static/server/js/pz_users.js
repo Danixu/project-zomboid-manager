@@ -51,6 +51,8 @@
     noTransport: ds.i18nNoTransport || 'No RCON or console transport available.',
     sentConsole: ds.i18nSentConsole || 'Sent via console (no RCON confirmation).',
     actionDone: ds.i18nActionDone || 'Action completed.',
+    refreshed: ds.i18nRefreshed || 'Users refreshed.',
+    refreshFailed: ds.i18nRefreshFailed || 'Could not refresh users.',
     notRunning: ds.i18nNotRunning || 'Project Zomboid server is not running.',
     unknownActive: ds.i18nUnknownActive || 'Cannot determine which profile the server is using.',
     lockedGeneric: ds.i18nLockedGeneric || 'User management is locked.',
@@ -633,7 +635,7 @@
   }
 
   // ---------- load ----------
-  function refresh() {
+  function refresh(notifyUser) {
     fetch(dataUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (res) { if (!res.ok) throw new Error('http ' + res.status); return res.json(); })
       .then(function (d) {
@@ -648,8 +650,15 @@
         renderAllowed(d.allowed_steamids || []);
         renderRoleMatrix(d.role_matrix);
         renderUsers(d.users || []);
+        if (notifyUser) {
+          if (d.error) notify(d.error, 'error');
+          else notify(T.refreshed, 'success');
+        }
       })
-      .catch(function (e) { setMsg('pzu-error', String(e), 'error'); });
+      .catch(function (e) {
+        setMsg('pzu-error', String(e), 'error');
+        if (notifyUser) notify(T.refreshFailed, 'error');
+      });
   }
 
   function init() {
@@ -665,7 +674,7 @@
         onConfirm: function (values) { doAction('adduser', { username: values.username.trim(), password: values.password }); }
       });
     });
-    if (refreshBtn) refreshBtn.addEventListener('click', refresh);
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { refresh(true); });
     if (filterInput) filterInput.addEventListener('input', applyFilter);
     if (addSteamBtn) addSteamBtn.addEventListener('click', function () {
       openDialog({

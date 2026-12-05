@@ -15,7 +15,9 @@
     copy: ds.i18nCopy || 'Copy',
     copied: ds.i18nCopied || 'Copied',
     noOutput: ds.i18nNoOutput || 'No log output yet.',
-    noMatches: ds.i18nNoMatches || 'No log output matches the filter.'
+    noMatches: ds.i18nNoMatches || 'No log output matches the filter.',
+    refreshed: ds.i18nRefreshed || 'Logs refreshed.',
+    refreshFailed: ds.i18nRefreshFailed || 'Could not refresh logs.'
   };
 
   var feedUrl = ds.feedUrl;
@@ -116,7 +118,11 @@
     if (pauseBtn) pauseBtn.textContent = state.live ? T.pause : T.resume;
   }
 
-  async function loadFeed(mode) {
+  function notify(text, type) {
+    if (text && window.pzToast) window.pzToast(text, type);
+  }
+
+  async function loadFeed(mode, notifyUser) {
     if (mode !== 'tail' && (!state.live || document.hidden)) return;
     var useCursor = mode !== 'tail' && !!state.cursor;
     try {
@@ -149,9 +155,11 @@
         render(false);
       }
       setLiveBadge();
+      if (notifyUser) notify(T.refreshed, 'success');
     } catch (e) {
       state.connected = false;
       setLiveBadge();
+      if (notifyUser) notify(T.refreshFailed, 'error');
     }
   }
 
@@ -162,7 +170,7 @@
   });
 
   refreshBtn.addEventListener('click', function () {
-    loadFeed('tail');
+    loadFeed('tail', true);
   });
 
   copyBtn.addEventListener('click', function () {

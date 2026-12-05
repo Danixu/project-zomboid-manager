@@ -3138,3 +3138,27 @@ msgstr "Cerrar"
 
 msgid "Action completed."
 msgstr "Acción completada."
+
+msgid "Logs refreshed."
+msgstr "Logs actualizados."
+
+msgid "Could not refresh logs."
+msgstr "No se pudieron actualizar los logs."
+
+msgid "Users refreshed."
+msgstr "Usuarios actualizados."
+
+msgid "Could not refresh users."
+msgstr "No se pudieron actualizar los usuarios."
+
+msgid "Backups refreshed."
+msgstr "Copias de seguridad actualizadas."
+
+msgid "Could not refresh backups: %(error)s"
+msgstr "No se pudieron actualizar las copias de seguridad: %(error)s"
+
+msgid "Moderation refreshed."
+msgstr "Moderación actualizada."
+
+msgid "Could not refresh moderation: %(error)s"
+msgstr "No se pudo actualizar la moderación: %(error)s"

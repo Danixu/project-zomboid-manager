@@ -1375,6 +1375,15 @@ def pz_moderation(request):
     except pz_users.PzDbError as exc:
         error = str(exc)
 
+    if request.GET.get('refreshed'):
+        if error:
+            messages.error(
+                request,
+                _('Could not refresh moderation: %(error)s') % {'error': error},
+            )
+        else:
+            messages.success(request, _('Moderation refreshed.'))
+
     if summary:
         labels = {
             'AdminLog': _('Admin note'),
@@ -1490,6 +1499,14 @@ def backups_page(request):
         logger.exception('Could not list backups')
         items = []
         error = _('Could not read the backup folder.')
+    if request.GET.get('refreshed'):
+        if error:
+            messages.error(
+                request,
+                _('Could not refresh backups: %(error)s') % {'error': error},
+            )
+        else:
+            messages.success(request, _('Backups refreshed.'))
     return render(request, 'server/backups.html', {
         'backups': items,
         'error': error,

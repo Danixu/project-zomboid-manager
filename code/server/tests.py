@@ -3550,6 +3550,26 @@ class ModerationReadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Moderación')
 
+    def test_refresh_link_shows_success_toast(self):
+        user = get_user_model().objects.create_user(username='mod2', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='manage_pz_users'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_users.moderation_summary', return_value={
+                'users': [], 'events': [], 'types': {}, 'totals': {
+                    'warning_points': 0, 'suspicion_points': 0,
+                    'kicks': 0, 'bans': 0, 'users_at_risk': 0,
+                },
+             }), \
+             mock.patch('server.pz_users.list_tickets', return_value={
+                 'all': [], 'pending': [], 'answered': [], 'unread': 0,
+             }), \
+             mock.patch('server.pz_users.list_bans', return_value={'entries': []}):
+            response = self.client.get(
+                reverse('server:pz-moderation'), {'refreshed': '1'},
+            )
+        self.assertContains(response, 'toast toast-success')
+        self.assertContains(response, 'toast-msg')
+
 
 class LogSourceTests(TestCase):
     def test_latest_and_tail(self):
@@ -3863,6 +3883,17 @@ class BackupsViewTests(TestCase):
         self.assertContains(page, reverse('server:backups-create'))
         self.assertContains(page, reverse('server:backups-upload'))
         self.assertEqual(download.status_code, 200)
+
+    def test_refresh_link_shows_success_toast(self):
+        self.client.force_login(self._user('backup-refresh'))
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch('server.pz_config._cache_dir', return_value=Path(tmp)), \
+             mock.patch('server.pz_server.is_running', return_value=False):
+            page = self.client.get(
+                reverse('server:backups'), {'refreshed': '1'},
+            )
+        self.assertContains(page, 'toast toast-success')
+        self.assertContains(page, 'toast-msg')
 
     def test_create_view(self):
         self.client.force_login(self._user('backup2'))
