@@ -173,10 +173,16 @@ A web manager for a **Project Zomboid dedicated server**. Start and stop the ser
 Requirements:
 
 - Docker and Docker Compose.
-- A copy of `.env.example` named `.env`.
+- A copy of `.env.example` named `.env`, with `DJANGO_SECRET_KEY` and
+  `DJANGO_ALLOWED_HOSTS` filled in. Both are **required**: the production
+  image refuses to start if either is missing or empty.
 
 ```bash
 cp .env.example .env
+# Generate a secret key and paste it into DJANGO_SECRET_KEY in .env:
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+# Then set DJANGO_ALLOWED_HOSTS to the hostname(s)/IP(s) you will use,
+# for example: DJANGO_ALLOWED_HOSTS=localhost,192.168.1.10
 docker compose up -d --build
 ```
 
@@ -453,15 +459,28 @@ The image includes:
 
 | Variable | Purpose |
 |---|---|
-| `DJANGO_SECRET_KEY` | Django secret key |
-| `DJANGO_ALLOWED_HOSTS` | Allowed hosts |
+| `DJANGO_SECRET_KEY` | **Required.** Django secret key. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `DJANGO_ALLOWED_HOSTS` | **Required.** Comma-separated hostnames/IPs; there is no wildcard fallback |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Trusted origins |
-| `DJANGO_USE_X_FORWARDED_PROTO` | `1` behind an HTTPS proxy |
+| `DJANGO_USE_X_FORWARDED_PROTO` | `1` behind an HTTPS proxy; also enables secure cookies and SSL redirect by default |
+| `DJANGO_SESSION_COOKIE_SECURE` | `1` to mark the session cookie secure (default: same as `DJANGO_USE_X_FORWARDED_PROTO`) |
+| `DJANGO_CSRF_COOKIE_SECURE` | `1` to mark the CSRF cookie secure (default: same as `DJANGO_USE_X_FORWARDED_PROTO`) |
+| `DJANGO_SECURE_SSL_REDIRECT` | `1` to redirect HTTP to HTTPS (default: same as `DJANGO_USE_X_FORWARDED_PROTO`) |
+| `DJANGO_SECURE_HSTS_SECONDS` | HSTS max-age in seconds, `0` disables it (default `0`; e.g. `31536000`) |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `1` to include subdomains in HSTS (default `0`) |
+| `DJANGO_SECURE_HSTS_PRELOAD` | `1` to request HSTS preload (default `0`) |
+| `DJANGO_SECURE_CONTENT_TYPE_NOSNIFF` | `0` to disable `X-Content-Type-Options: nosniff` (default `1`) |
+| `DJANGO_X_FRAME_OPTIONS` | `DENY` or `SAMEORIGIN` (default `DENY`) |
 | `APP_PORT` | Django port, default `8000` |
 | `GUNICORN_WORKERS` | Workers, default `1` |
 | `GUNICORN_THREADS` | Threads, default `8` |
 | `GUNICORN_TIMEOUT` | Timeout, default `300` |
 | `GUNICORN_GRACEFUL_TIMEOUT` | Graceful shutdown, default `120` |
+
+Plain HTTP deployments (including `http://localhost:8000`) keep the secure
+cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set
+`DJANGO_USE_X_FORWARDED_PROTO=1` and, once HTTPS is confirmed, enable HSTS with
+`DJANGO_SECURE_HSTS_SECONDS=31536000`.
 
 Only **one worker** is used because the manager controls a single PZ process, one PID file and several samplers. Multiple workers would compete with each other.
 

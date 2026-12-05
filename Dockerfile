@@ -74,7 +74,13 @@ RUN pip install --no-cache-dir -U pip \
 COPY code /app
 
 # Collect static files once at build time; WhiteNoise serves them at runtime.
-RUN PZ_METRICS_ENABLED=0 python manage.py collectstatic --noinput
+# production_settings requires DJANGO_SECRET_KEY and DJANGO_ALLOWED_HOSTS at
+# import time, so provide throwaway build-only values. They are not persisted
+# in the image: the real values come from the environment at runtime.
+RUN PZ_METRICS_ENABLED=0 \
+    DJANGO_SECRET_KEY=build-only-not-a-secret \
+    DJANGO_ALLOWED_HOSTS=localhost \
+    python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import signal
@@ -102,6 +103,110 @@ class DatabaseSettingsTests(TestCase):
             })
         with self.assertRaises(ImproperlyConfigured):
             build_databases(self.base, {'SQLITE_TIMEOUT': 'nope'})
+
+
+# ---------------------------------------------------------------------------
+# Production settings hardening
+# ---------------------------------------------------------------------------
+
+
+class ProductionSettingsTests(TestCase):
+    """production_settings must fail closed instead of using insecure defaults."""
+
+    _VALID_ENV = {
+        'DJANGO_SECRET_KEY': 'test-secret-key-0123456789-0123456789-0123456789',
+        'DJANGO_ALLOWED_HOSTS': 'localhost,example.com',
+    }
+
+    def _load(self, env):
+        with mock.patch.dict(os.environ, env, clear=True):
+            module = importlib.import_module(
+                'ProjectZomboidManager.production_settings'
+            )
+            return importlib.reload(module)
+
+    def tearDown(self):
+        # Leave the module importable for any later test or reload.
+        self._load(self._VALID_ENV)
+
+    def test_missing_secret_key_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({'DJANGO_ALLOWED_HOSTS': 'localhost'})
+
+    def test_blank_secret_key_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                'DJANGO_SECRET_KEY': '   ',
+                'DJANGO_ALLOWED_HOSTS': 'localhost',
+            })
+
+    def test_missing_allowed_hosts_is_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                'DJANGO_SECRET_KEY': self._VALID_ENV['DJANGO_SECRET_KEY'],
+            })
+
+    def test_valid_values_are_used_without_wildcard_fallback(self):
+        module = self._load(self._VALID_ENV)
+        self.assertEqual(
+            module.SECRET_KEY, self._VALID_ENV['DJANGO_SECRET_KEY']
+        )
+        self.assertEqual(module.ALLOWED_HOSTS, ['localhost', 'example.com'])
+
+    def test_security_defaults_keep_plain_http_working(self):
+        module = self._load(self._VALID_ENV)
+        self.assertFalse(module.SESSION_COOKIE_SECURE)
+        self.assertFalse(module.CSRF_COOKIE_SECURE)
+        self.assertFalse(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(module.SECURE_HSTS_SECONDS, 0)
+        self.assertTrue(module.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(module.X_FRAME_OPTIONS, 'DENY')
+
+    def test_https_proxy_enables_secure_defaults(self):
+        module = self._load({
+            **self._VALID_ENV,
+            'DJANGO_USE_X_FORWARDED_PROTO': '1',
+        })
+        self.assertTrue(module.SESSION_COOKIE_SECURE)
+        self.assertTrue(module.CSRF_COOKIE_SECURE)
+        self.assertTrue(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(
+            module.SECURE_PROXY_SSL_HEADER,
+            ('HTTP_X_FORWARDED_PROTO', 'https'),
+        )
+
+    def test_security_flags_can_be_overridden(self):
+        module = self._load({
+            **self._VALID_ENV,
+            'DJANGO_SESSION_COOKIE_SECURE': '1',
+            'DJANGO_CSRF_COOKIE_SECURE': '1',
+            'DJANGO_SECURE_SSL_REDIRECT': '1',
+            'DJANGO_SECURE_HSTS_SECONDS': '31536000',
+            'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS': '1',
+            'DJANGO_SECURE_HSTS_PRELOAD': '1',
+            'DJANGO_SECURE_CONTENT_TYPE_NOSNIFF': '0',
+            'DJANGO_X_FRAME_OPTIONS': 'sameorigin',
+        })
+        self.assertTrue(module.SESSION_COOKIE_SECURE)
+        self.assertTrue(module.CSRF_COOKIE_SECURE)
+        self.assertTrue(module.SECURE_SSL_REDIRECT)
+        self.assertEqual(module.SECURE_HSTS_SECONDS, 31536000)
+        self.assertTrue(module.SECURE_HSTS_INCLUDE_SUBDOMAINS)
+        self.assertTrue(module.SECURE_HSTS_PRELOAD)
+        self.assertFalse(module.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(module.X_FRAME_OPTIONS, 'SAMEORIGIN')
+
+    def test_invalid_security_values_are_rejected(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                **self._VALID_ENV,
+                'DJANGO_SECURE_HSTS_SECONDS': 'forever',
+            })
+        with self.assertRaises(ImproperlyConfigured):
+            self._load({
+                **self._VALID_ENV,
+                'DJANGO_X_FRAME_OPTIONS': 'ALLOW',
+            })
 
 
 # ---------------------------------------------------------------------------

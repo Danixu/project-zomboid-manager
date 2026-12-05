@@ -64,6 +64,12 @@ jobs:
         working-directory: code
         env:
           DJANGO_SETTINGS_MODULE: ProjectZomboidManager.production_settings
+          DJANGO_SESSION_COOKIE_SECURE: "1"
+          DJANGO_CSRF_COOKIE_SECURE: "1"
+          DJANGO_SECURE_SSL_REDIRECT: "1"
+          DJANGO_SECURE_HSTS_SECONDS: "31536000"
+          DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "1"
+          DJANGO_SECURE_HSTS_PRELOAD: "1"
         run: python manage.py check --deploy
 
   docker:
