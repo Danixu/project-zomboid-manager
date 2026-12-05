@@ -811,12 +811,23 @@ body.page-rcon .card { width: 100%; max-width: none; }
 .cfg-section legend { grid-column: 1 / -1; }
 .cfg-section .cfg-field { margin: .25rem 0; min-width: 0; }
 .cfg-field input, .cfg-field select, .cfg-field textarea { max-width: 100%; }
-/* App settings → Backups: checkbox on its own row, then two 2-column rows. */
-.cfg-section.backups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cfg-section.backups .cfg-bool { grid-column: 1 / -1; }
+/* App settings → Backups/Metrics: checkbox on its own row, then a 2-column
+   row of inputs. Stretching the fields and pushing their contents to the
+   bottom keeps both inputs aligned when one label wraps to two lines, while
+   leaving the label attached to its input instead of a gap between them. */
+.cfg-section.backups,
+.cfg-section.metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.cfg-section.backups .cfg-bool,
+.cfg-section.metrics .cfg-bool { grid-column: 1 / -1; }
+.cfg-section.backups .cfg-field,
+.cfg-section.metrics .cfg-field { justify-content: flex-end; }
 @media (max-width: 30rem) {
   .cfg-section { grid-template-columns: 1fr; }
-  .cfg-section.backups { grid-template-columns: 1fr; }
+  .cfg-section.backups,
+  .cfg-section.metrics { grid-template-columns: 1fr; }
   .page-server-config .content > .card, .page-app-settings .content > .card, .page-profile .content > .card { max-width: 100%; }
 }
 

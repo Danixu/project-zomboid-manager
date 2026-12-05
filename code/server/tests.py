@@ -3467,6 +3467,7 @@ class AppSettingsViewTests(TestCase):
         self.assertContains(response, 'id="cfg-application"')
         self.assertContains(response, 'id="cfg-backups"')
         self.assertContains(response, 'cfg-section backups')
+        self.assertContains(response, 'cfg-section metrics')
         self.assertContains(response, 'DB_BACKUP_ENABLED')
         self.assertContains(response, 'PZ_BACKUP_MANUAL_KEEP')
 
