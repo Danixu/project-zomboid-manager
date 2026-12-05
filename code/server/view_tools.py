@@ -338,6 +338,15 @@ def pz_map_data(request):
         mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
         mtime = '0-webp'
+    from . import pz_tiles
+
+    tile_state = pz_tiles.status()
+    data['tiles'] = {
+        **tile_state,
+        'tile_size': pz_tiles.tile_size(),
+        'base_url': reverse('server:pz-map-tiles-status'),
+        'manifest': pz_tiles.manifest(tile_state.get('version')),
+    }
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
     payload = json.dumps(data, sort_keys=True, default=str)
@@ -369,6 +378,38 @@ def pz_map_image(request):
         raise Http404(_('Map preview not available.'))
     response = FileResponse(handle, content_type='image/webp')
     # The URL carries the map version and the width, so the content is immutable.
+    response['Cache-Control'] = 'public, max-age=315360000, immutable'
+    return response
+
+
+@login_required
+@permission_required(PZ_MAP_PERM, raise_exception=True)
+def pz_map_tiles_status(request):
+    """Current map tile generation state and manifest."""
+    from . import pz_tiles
+
+    state = pz_tiles.status()
+    return JsonResponse({
+        **state,
+        'tile_size': pz_tiles.tile_size(),
+        'manifest': pz_tiles.manifest(state.get('version')),
+    })
+
+
+@login_required
+@permission_required(PZ_MAP_PERM, raise_exception=True)
+def pz_map_tile(request, version: str, z: int, x: int, y: int):
+    """Serve one immutable WebP tile."""
+    from . import pz_tiles
+
+    path = pz_tiles.tile_path(version, z, x, y)
+    if path is None:
+        raise Http404(_('Map tile not found.'))
+    try:
+        handle = open(path, 'rb')
+    except OSError:
+        raise Http404(_('Map tile not found.'))
+    response = FileResponse(handle, content_type='image/webp')
     response['Cache-Control'] = 'public, max-age=315360000, immutable'
     return response
 

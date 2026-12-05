@@ -569,6 +569,9 @@ The image includes:
 | `GUNICORN_THREADS` | Threads, default `32` (each SSE stream uses one) |
 | `GUNICORN_TIMEOUT` | Timeout, default `300` |
 | `GUNICORN_GRACEFUL_TIMEOUT` | Graceful shutdown, default `120` |
+| `MAP_TILES_ENABLED` | Generate the persistent map tile pyramid, default `1` |
+| `MAP_TILES_TILE_SIZE` | Tile size, `256` or `512`, default `256` |
+| `MAP_TILES_MAX_WIDTH` | Maximum generated map width, default `4096` |
 
 Plain HTTP deployments (including `http://localhost:8000`) keep the secure
 cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set
@@ -718,7 +721,8 @@ python manage.py compilemessages
         ├── pz_ini_editor.py    INI editor
         ├── pz_sandbox.py       SandboxVars editor
         ├── pz_users.py         Users, roles and bans
-        ├── pz_map.py           Live map
+        ├── pz_map.py           Live map, previews and bounds
+        ├── pz_tiles.py         Persistent map tile pyramid generation
         ├── pz_content.py       Items and recipes
         ├── backups.py          PZ world backups
         ├── db_backup.py        Manager DB backups (SQLite/PostgreSQL/MariaDB)

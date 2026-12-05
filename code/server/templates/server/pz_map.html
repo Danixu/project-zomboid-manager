@@ -89,6 +89,7 @@
           <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
                {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=768"{% else %}hidden{% endif %}>
           <div class="pz-map-grid" id="pz-map-grid" hidden></div>
+          <div class="pz-map-tile-layer" id="pz-map-tile-layer" hidden></div>
           <svg class="pz-map-trails" id="pz-map-trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="pz-map-markers" id="pz-map-markers"></div>
           <svg class="pz-map-measure" id="pz-map-measure-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>

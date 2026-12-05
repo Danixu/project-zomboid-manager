@@ -189,6 +189,11 @@ MEDIA_ROOT = BASE_DIR / 'data' / 'media'
 MAP_TILES_DIR = Path(
     os.environ.get('MAP_TILES_DIR') or (MEDIA_ROOT / 'map-tiles')
 )
+MAP_TILES_ENABLED = os.environ.get(
+    'MAP_TILES_ENABLED', '1'
+).strip().lower() not in ('0', 'false', 'no', 'off')
+MAP_TILES_TILE_SIZE = int(os.environ.get('MAP_TILES_TILE_SIZE', '256'))
+MAP_TILES_MAX_WIDTH = int(os.environ.get('MAP_TILES_MAX_WIDTH', '4096'))
 
 # Manager application logs. Rotated to keep disk usage bounded and stored
 # inside the persistent /app/data volume.

@@ -1291,6 +1291,8 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-canvas { position: relative; width: 100%; min-width: 100%; line-height: 0; }
 .pz-map-canvas img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .pz-map-grid { position: absolute; inset: 0; background-color: #101713; background-image: linear-gradient(rgba(143,181,55,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(143,181,55,.13) 1px, transparent 1px); background-size: 5% 5%; }
+.pz-map-tile-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pz-map-tile { position: absolute; display: block; user-select: none; -webkit-user-drag: none; }
 .pz-map-markers { position: absolute; inset: 0; pointer-events: none; }
 .pz-marker { position: absolute; transform: translate(-50%, -50%); z-index: 2; pointer-events: auto; cursor: pointer; }
 .pz-marker-dot { display: block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(0,0,0,.55); background: var(--ok); box-shadow: 0 0 0 2px rgba(143,181,55,.25); }

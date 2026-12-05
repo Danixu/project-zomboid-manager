@@ -57,6 +57,7 @@
   var canvas = el('pz-map-canvas');
   var image = el('pz-map-image');
   var grid = el('pz-map-grid');
+  var tileLayer = el('pz-map-tile-layer');
   var markers = el('pz-map-markers');
   var trailsSvg = el('pz-map-trails');
   var measureSvg = el('pz-map-measure-layer');
@@ -108,6 +109,8 @@
     restored: false,
     savedScroll: { x: 0, y: 0 },
     markerElements: [],
+    tiles: null,
+    tileKey: '',
     trails: {},
     dragMoved: false,
     saveTimer: null,
@@ -170,6 +173,7 @@
       canvas.classList.toggle('show-vehicle-labels', state.vehicleLabels);
     }
     updateImageSource(false);
+    renderTiles();
     updateMinimap();
   }
 
@@ -364,6 +368,67 @@
       }
     });
     return marker;
+  }
+
+  function setTiles(data) {
+    state.tiles = data.tiles || null;
+    state.tileKey = '';
+    renderTiles();
+  }
+
+  function renderTiles() {
+    if (!tileLayer) return;
+    var tiles = state.tiles;
+    var manifest = tiles && tiles.manifest;
+    if (!tiles || tiles.status !== 'ready' || !manifest || !manifest.levels) {
+      tileLayer.hidden = true;
+      while (tileLayer.firstChild) tileLayer.removeChild(tileLayer.firstChild);
+      state.tileKey = '';
+      return;
+    }
+    tileLayer.hidden = false;
+    var width = canvas.offsetWidth || 1;
+    var height = canvas.offsetHeight || 1;
+    var levels = manifest.levels || [];
+    var level = levels[levels.length - 1];
+    for (var i = 0; i < levels.length; i++) {
+      if (levels[i].width >= width) {
+        level = levels[i];
+        break;
+      }
+    }
+    if (!level) return;
+    var cols = level.cols;
+    var rows = level.rows;
+    var left = (viewport.scrollLeft / width) * cols;
+    var top = (viewport.scrollTop / height) * rows;
+    var right = ((viewport.scrollLeft + viewport.clientWidth) / width) * cols;
+    var bottom = ((viewport.scrollTop + viewport.clientHeight) / height) * rows;
+    var x0 = Math.max(0, Math.floor(left) - 1);
+    var y0 = Math.max(0, Math.floor(top) - 1);
+    var x1 = Math.min(cols - 1, Math.ceil(right) + 1);
+    var y1 = Math.min(rows - 1, Math.ceil(bottom) + 1);
+    var key = level.z + ':' + x0 + ':' + y0 + ':' + x1 + ':' + y1;
+    if (key === state.tileKey) return;
+    state.tileKey = key;
+    while (tileLayer.firstChild) tileLayer.removeChild(tileLayer.firstChild);
+    var base = (tiles.base_url || '') + encodeURIComponent(tiles.version || '');
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        var tile = document.createElement('img');
+        tile.className = 'pz-map-tile';
+        tile.alt = '';
+        tile.loading = 'eager';
+        tile.draggable = false;
+        tile.style.left = (x / cols * 100) + '%';
+        tile.style.top = (y / rows * 100) + '%';
+        tile.style.width = (100 / cols) + '%';
+        tile.style.height = (100 / rows) + '%';
+        tile.src = base + '/' + level.z + '/' + x + '/' + y + '.webp';
+        tile.addEventListener('error', function () { this.hidden = true; });
+        tileLayer.appendChild(tile);
+      }
+    }
   }
 
   function renderMarkers(data) {
@@ -641,6 +706,7 @@
     setBadge(data.running ? 'ok' : 'danger', data.running ? T.live : T.offline);
     updateTrails(filteredPlayers(data));
     setImage(data);
+    setTiles(data);
     if (canvas) {
       var b = data.bounds || {};
       var width = Math.max(1, (b.max_x - b.min_x + 1) || 66);
@@ -991,6 +1057,7 @@
     viewport.addEventListener('mousemove', updateCursor);
     viewport.addEventListener('mouseleave', function () { if (cursorEl) cursorEl.textContent = '—'; });
     viewport.addEventListener('scroll', function () {
+      renderTiles();
       updateMinimap();
       scheduleCull();
       saveState();

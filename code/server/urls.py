@@ -91,6 +91,12 @@ urlpatterns = [
     path('pz-map/', views.pz_map, name='pz-map'),
     path('pz-map/data/', views.pz_map_data, name='pz-map-data'),
     path('pz-map/image/', views.pz_map_image, name='pz-map-image'),
+    path('pz-map/tiles/', views.pz_map_tiles_status, name='pz-map-tiles-status'),
+    path(
+        'pz-map/tiles/<str:version>/<int:z>/<int:x>/<int:y>.webp',
+        views.pz_map_tile,
+        name='pz-map-tile',
+    ),
     # PZ moderation / anti-cheat / tickets.
     path('pz-moderation/', views.pz_moderation, name='pz-moderation'),
     path('pz-players/<str:username>/', views.pz_player, name='pz-player'),

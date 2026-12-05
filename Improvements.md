@@ -151,17 +151,17 @@ Flujo propuesto:
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-087 | Detección de cambio de mapa y clave de versión (`mtime_ns` + tamaño, sin hash) | Alta | S | Pendiente | Incluir también `worldmap.xml` y el nombre/ruta del mapa |
-| IMP-088 | Directorio persistente configurable (`MAP_TILES_DIR`, por defecto `/app/data/media/map-tiles`) y estructura `version/z/x/y.webp` | Alta | S | Pendiente | Unificado con la persistencia de `/app/data/media` |
-| IMP-089 | Generación atómica: directorio temporal, `manifest.json`, puntero de versión y limpieza de versiones antiguas | Alta | M | Pendiente | Evita servir una pirámide a medias tras un corte |
-| IMP-090 | Generar en segundo plano al arrancar sin bloquear `AppConfig.ready()`, el autostart de PZ ni el healthcheck | Alta | M | Pendiente | Saltar en `test`, `migrate`, `collectstatic`; flag `MAP_TILES_ENABLED` |
-| IMP-091 | No competir con PZ: un solo worker, `nice`/`ionice` y espera a que PZ no esté arrancando/cargando | Alta | S | Pendiente | El pico de CPU solo debe ocurrir tras cambiar el mapa |
-| IMP-092 | Exponer estado de generación (`pending`/`generating`/`ready`/`error`) y usar el preview como fallback | Media | S | Pendiente | Evita que el mapa quede en blanco mientras se generan tiles |
-| IMP-093 | Servir tiles con permisos y `Cache-Control: immutable`, con versión en la URL | Alta | S | Pendiente | Vista propia con `FileResponse` o Nginx para máximo rendimiento |
+| IMP-087 | Detección de cambio de mapa y clave de versión (`mtime_ns` + tamaño, sin hash) | Alta | S | Hecho | Clave con nombre/ruta, `mtime_ns`, tamaño de imagen/XML y configuración; sin hash de contenido |
+| IMP-088 | Directorio persistente configurable (`MAP_TILES_DIR`, por defecto `/app/data/media/map-tiles`) y estructura `version/z/x/y.webp` | Alta | S | Hecho | `MAP_TILES_DIR` + estructura versionada WebP |
+| IMP-089 | Generación atómica: directorio temporal, `manifest.json`, puntero de versión y limpieza de versiones antiguas | Alta | M | Hecho | Generación en `.tmp-*`, `manifest.json`, `current.json` atómico y limpieza de versiones antiguas |
+| IMP-090 | Generar en segundo plano al arrancar sin bloquear `AppConfig.ready()`, el autostart de PZ ni el healthcheck | Alta | M | Hecho | Hilo daemon; salta en tests/migrate/collectstatic; `MAP_TILES_ENABLED` |
+| IMP-091 | No competir con PZ: un solo worker, `nice`/`ionice` y espera a que PZ no esté arrancando/cargando | Alta | S | Hecho | Un hilo, `os.nice(10)` y espera si PZ está arrancando/parándose |
+| IMP-092 | Exponer estado de generación (`pending`/`generating`/`ready`/`error`) y usar el preview como fallback | Media | S | Hecho | Estado en `/pz-map/tiles/` y en el snapshot; preview debajo de la capa de tiles |
+| IMP-093 | Servir tiles con permisos y `Cache-Control: immutable`, con versión en la URL | Alta | S | Hecho | Vista con permiso `view_live_map`, versión en URL y cache inmutable |
 | IMP-094 | Generación eficiente: `libvips`/`pyvips` o procesado nivel a nivel, WebP (calidad ~80) y límite de zoom máximo (p. ej. 4096/8192 px) | Media | M | Pendiente | El PNG original son 10234×8314 y ~340 MB en RGBA; evitar decodificarlo por tile |
-| IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Pendiente | Leaflet simplifica pan/zoom/precarga a cambio de una dependencia JS |
+| IMP-095 | Capa de tiles en el cliente (Leaflet `CRS.Simple` o implementación propia) y migración de marcadores | Media | L | Hecho | Capa propia de tiles por nivel, solo tiles visibles, sobre el preview; marcadores y herramientas existentes se mantienen |
 | IMP-096 | Comando de gestión `generate_map_tiles` para pregenerar manualmente o en build/CI | Media | S | Pendiente | Útil para evitar el pico en el primer arranque |
-| IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Pendiente | Formato único WebP; valores por defecto conservadores |
+| IMP-097 | Configuración: tamaño de tile (256/512), calidad WebP, zoom máximo y carpeta | Media | S | Hecho | `MAP_TILES_TILE_SIZE`, `MAP_TILES_MAX_WIDTH` y `MAP_TILES_DIR`; WebP calidad 80 |
 | IMP-098 | Soportar varios mapas/perfiles y limpiar los que ya no se usan | Baja | M | Pendiente | Hoy `map_name()` usa el primer mapa de `Map=` |
 
 **Decisión recomendada:**
@@ -332,3 +332,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | Implementada IMP-045: programación de backups automáticos de PZ desde Server settings (arranque, cambio de versión, periodo y retención). |
 | 2026-12-05 | Sección 6.1 completada: persistencia/URL, minimapa, zoom, culling, clustering, filtros, búsqueda, popup, trails, follow, medición, coordenadas, CSV/PNG, atajos y accesibilidad del mapa. |
 | 2026-12-05 | Fase 1 de 6.2 completada: previews WebP 768/1600/2200 con selección por zoom, cache inmutable, limpieza de variantes antiguas y ETag/304 en el snapshot del mapa. |
+| 2026-12-05 | Fase 2 del mapa completada: pirámide WebP persistente por versión, generación atómica en segundo plano, estado/fallback, servicio de tiles con permisos y caché, y capa de tiles en el cliente. |

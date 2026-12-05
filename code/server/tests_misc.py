@@ -358,6 +358,47 @@ class PzMapTests(TestCase):
         self.assertIsNone(data['players'][0]['online'])
         self.assertFalse(data['online_known'])
 
+    def test_tile_pyramid_generation(self):
+        from PIL import Image
+
+        from . import pz_tiles
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'worldmap.png'
+            Image.new('RGB', (600, 400), (10, 20, 30)).save(source)
+            tiles = Path(tmp) / 'tiles'
+            with override_settings(
+                MAP_TILES_DIR=tiles,
+                MAP_TILES_MAX_WIDTH=512,
+                MAP_TILES_TILE_SIZE=256,
+            ):
+                version = pz_tiles._version_key('Muldraugh, KY', source, None)
+                pz_tiles._generate('Muldraugh, KY', source, None, version)
+                manifest = pz_tiles.manifest(version)
+                tile = pz_tiles.tile_path(
+                    version, manifest['max_level'], 0, 0,
+                )
+                current = pz_tiles.current_version()
+
+        self.assertEqual(current, version)
+        self.assertGreaterEqual(manifest['max_level'], 1)
+        self.assertTrue(tile is not None)
+
+    def test_tile_endpoint_serves_immutable_tile(self):
+        user = get_user_model().objects.create_user(username='maptile', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'version' / '1' / '0'
+            path.mkdir(parents=True)
+            (path / '0.webp').write_bytes(b'webp')
+            with override_settings(MAP_TILES_DIR=Path(tmp)):
+                response = self.client.get(reverse(
+                    'server:pz-map-tile', args=['version', 1, 0, 0],
+                ))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('immutable', response['Cache-Control'])
+
     def test_percent_outside_bounds(self):
         bounds = {'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52}
         pos = pz_map._percent(-300, 300 * 100, bounds)
