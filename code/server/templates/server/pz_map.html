@@ -30,7 +30,16 @@
     data-i18n-unknown="{% trans 'Unknown' %}"
     data-i18n-dead="{% trans 'Dead' %}"
     data-i18n-cell="{% trans 'Cell' %}"
-    data-i18n-coordinates="{% trans 'Coordinates' %}">
+    data-i18n-coordinates="{% trans 'Coordinates' %}"
+    data-i18n-copy-steam="{% trans 'Copy SteamID' %}"
+    data-i18n-profile="{% trans 'Profile' %}"
+    data-i18n-follow="{% trans 'Follow' %}"
+    data-i18n-unfollow="{% trans 'Unfollow' %}"
+    data-i18n-fullscreen="{% trans 'Fullscreen' %}"
+    data-i18n-exit-fullscreen="{% trans 'Exit fullscreen' %}"
+    data-i18n-units="{% trans 'units' %}"
+    data-i18n-cells="{% trans 'cells' %}"
+    data-i18n-in-meta="{% trans 'In meta' %}">
 
     <header class="card-head metrics-head">
       <div>
@@ -52,28 +61,56 @@
       <span class="pz-map-sep"></span>
       <label class="logs-check"><input type="checkbox" id="pz-map-show-players" checked> {% trans "Show players" %}</label>
       <label class="logs-check"><input type="checkbox" id="pz-map-show-vehicles" checked> {% trans "Show vehicles" %}</label>
+      <label class="logs-check"><input type="checkbox" id="pz-map-online-only"> {% trans "Online only" %}</label>
+      <label class="logs-check"><input type="checkbox" id="pz-map-hide-dead"> {% trans "Hide dead" %}</label>
+      <label class="logs-check"><input type="checkbox" id="pz-map-in-meta-only"> {% trans "In meta only" %}</label>
+      <label class="logs-check"><input type="checkbox" id="pz-map-show-labels"> {% trans "Labels" %}</label>
+      <input type="search" id="pz-map-search" class="pz-map-search"
+             placeholder="{% trans 'Search player or SteamID…' %}"
+             aria-label="{% trans 'Search player or SteamID' %}" autocomplete="off">
       <span class="pz-map-sep"></span>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-zoom-out" aria-label="{% trans 'Zoom out' %}">−</button>
       <span class="pz-map-zoom" id="pz-map-zoom-label">100%</span>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-zoom-in" aria-label="{% trans 'Zoom in' %}">+</button>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-fit">{% trans "Fit" %}</button>
-      <span class="muted small" id="pz-map-note"></span>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-measure">{% trans "Measure" %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-export-csv">{% trans "CSV" %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-export-png">{% trans "PNG" %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="pz-map-fullscreen">{% trans "Fullscreen" %}</button>
+      <span class="muted small" id="pz-map-follow-note"></span>
+      <span class="muted small" id="pz-map-cursor">—</span>
+      <span class="muted small" id="pz-map-note" aria-live="polite"></span>
     </div>
 
-    <div class="pz-map-viewport" id="pz-map-viewport">
-      <div class="pz-map-canvas" id="pz-map-canvas">
-        <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
-             {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}"{% else %}hidden{% endif %}>
-        <div class="pz-map-grid" id="pz-map-grid" hidden></div>
-        <div class="pz-map-markers" id="pz-map-markers"></div>
+    <div class="pz-map-viewport-wrap">
+      <div class="pz-map-viewport" id="pz-map-viewport">
+        <div class="pz-map-canvas" id="pz-map-canvas">
+          <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
+               {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}"{% else %}hidden{% endif %}>
+          <div class="pz-map-grid" id="pz-map-grid" hidden></div>
+          <svg class="pz-map-trails" id="pz-map-trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="pz-map-markers" id="pz-map-markers"></div>
+          <svg class="pz-map-measure" id="pz-map-measure-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <span class="pz-map-measure-label" id="pz-map-measure-label" hidden></span>
+        </div>
+      </div>
+      <div class="pz-map-minimap" id="pz-map-minimap" hidden aria-hidden="true">
+        <img id="pz-map-minimap-img" alt="">
+        <span class="pz-map-minimap-rect" id="pz-map-minimap-rect"></span>
       </div>
     </div>
     <p class="muted small pz-map-empty" id="pz-map-empty" hidden>{% trans "No players in the world." %}</p>
 
     <div class="pz-map-legend">
-      <span><i class="pz-dot pz-dot-player"></i> {% trans "Player" %}</span>
-      <span><i class="pz-dot pz-dot-dead"></i> {% trans "Dead" %}</span>
-      <span><i class="pz-dot pz-dot-vehicle"></i> {% trans "Vehicle" %}</span>
+      <button type="button" class="pz-map-legend-item" data-legend="players"><i class="pz-dot pz-dot-player"></i> {% trans "Player" %}</button>
+      <button type="button" class="pz-map-legend-item" data-legend="dead"><i class="pz-dot pz-dot-dead"></i> {% trans "Dead" %}</button>
+      <button type="button" class="pz-map-legend-item" data-legend="vehicles"><i class="pz-dot pz-dot-vehicle"></i> {% trans "Vehicle" %}</button>
+      <button type="button" class="pz-map-legend-item" data-legend="in_meta"><i class="pz-dot pz-dot-meta"></i> {% trans "In meta" %}</button>
+    </div>
+
+    <div class="pz-map-popup" id="pz-map-popup" hidden>
+      <button type="button" class="pz-map-popup-close" id="pz-map-popup-close" aria-label="{% trans 'Close' %}">×</button>
+      <div id="pz-map-popup-body"></div>
     </div>
 
     <div class="pz-map-table-wrap">

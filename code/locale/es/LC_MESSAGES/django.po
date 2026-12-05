@@ -2156,6 +2156,51 @@ msgstr "Introduce un valor entre 0 y 1500 minutos."
 msgid "Enter 1-300 backups."
 msgstr "Introduce un valor entre 1 y 300 copias."
 
+msgid "Online only"
+msgstr "Solo conectados"
+
+msgid "Hide dead"
+msgstr "Ocultar muertos"
+
+msgid "In meta only"
+msgstr "Solo en meta"
+
+msgid "Labels"
+msgstr "Etiquetas"
+
+msgid "Search player or SteamID…"
+msgstr "Buscar jugador o SteamID…"
+
+msgid "Search player or SteamID"
+msgstr "Buscar jugador o SteamID"
+
+msgid "Measure"
+msgstr "Medir"
+
+msgid "CSV"
+msgstr "CSV"
+
+msgid "Fullscreen"
+msgstr "Pantalla completa"
+
+msgid "Exit fullscreen"
+msgstr "Salir de pantalla completa"
+
+msgid "In meta"
+msgstr "En meta"
+
+msgid "Copy SteamID"
+msgstr "Copiar SteamID"
+
+msgid "Unfollow"
+msgstr "Dejar de seguir"
+
+msgid "units"
+msgstr "unidades"
+
+msgid "PNG"
+msgstr "PNG"
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

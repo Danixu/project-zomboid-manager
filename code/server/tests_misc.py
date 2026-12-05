@@ -239,6 +239,20 @@ class PzMapTests(TestCase):
         """)
         conn.commit(); conn.close()
 
+    def test_map_page_renders_enhanced_controls(self):
+        user = get_user_model().objects.create_user(username='map-ui', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+             mock.patch('server.pz_map.map_image_path', return_value=None):
+            response = self.client.get(reverse('server:pz-map'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'pz-map-minimap')
+        self.assertContains(response, 'pz-map-search')
+        self.assertContains(response, 'pz-map-measure')
+        self.assertContains(response, 'pz-map-export-png')
+        self.assertContains(response, 'data-legend="in_meta"')
+
     def test_snapshot_reads_players_and_vehicles(self):
         cfg = rcon_config.RconConfig(host='127.0.0.1', port=27015, password='pw', timeout=1.0)
         with tempfile.TemporaryDirectory() as tmp:

@@ -508,7 +508,7 @@ sample tables bounded without an environment change.
 
 - **Home**: server summary, players, users, mods and metrics.
 - **PZ status**: live statistics, history and effective options.
-- **Live map**: players, vehicles and connection status.
+- **Live map**: players, vehicles, search/filters, minimap, trails, follow mode, distance measurement and CSV/PNG export.
 - **Content browser**: items and recipes.
 - **Workshop**: search, Mod ID detection and download.
 - **Mod health**: obsolete/removed items and errors.

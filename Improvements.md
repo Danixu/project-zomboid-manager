@@ -95,25 +95,25 @@ datos o la imagen ya cargada, sin consultas nuevas a PZ.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-060 | Persistir zoom, posición, toggles y filtros en `localStorage` y en el hash de la URL | Media | S | Pendiente | Incluye enlace para compartir la vista |
-| IMP-061 | Pantalla completa y atajos de teclado (`+`, `-`, flechas, `F`, `Esc`) | Media | S | Pendiente | |
-| IMP-062 | Minimapa de contexto con rectángulo del viewport | Baja | M | Pendiente | Reutiliza la misma imagen ya cargada |
-| IMP-063 | Zoom hacia el punto pulsado (doble clic y rueda) | Baja | S | Pendiente | La rueda ya hace zoom; falta doble clic |
-| IMP-064 | Culling de marcadores fuera del viewport | Media | S | Pendiente | Hoy se pintan hasta 800 vehículos siempre |
-| IMP-065 | Clustering de vehículos por celda a poco zoom | Media | M | Pendiente | Se expande al acercarse |
-| IMP-066 | Distinguir vehículos con `in_meta` | Baja | S | Pendiente | El backend ya envía el dato; el JS lo ignora |
-| IMP-067 | Usar `z` para colorear o marcar la planta del jugador | Baja | S | Pendiente | El dato ya está en el payload |
-| IMP-068 | Mostrar etiquetas permanentemente a partir de cierto zoom | Baja | S | Pendiente | |
-| IMP-069 | Rastro de movimiento con las últimas N posiciones en memoria | Media | M | Pendiente | Sin historial en servidor |
-| IMP-070 | Modo “seguir jugador” | Media | S | Pendiente | Centra y mantiene el foco entre polls |
-| IMP-071 | Popup de marcador con datos ya presentes, enlace al perfil y copiar SteamID | Media | S | Pendiente | |
-| IMP-072 | Buscador por nombre de jugador o SteamID | Media | S | Pendiente | |
-| IMP-073 | Filtros rápidos (solo online, ocultar muertos, solo `in_meta`), contadores dinámicos y leyenda interactiva | Media | S | Pendiente | |
-| IMP-074 | Herramienta de medición de distancia entre dos puntos | Baja | M | Pendiente | Mostrar unidades de mundo y celdas |
-| IMP-075 | Coordenadas y celda bajo el cursor | Baja | S | Pendiente | |
-| IMP-076 | Exportar la tabla de jugadores a CSV desde el navegador | Baja | S | Pendiente | Genera un `Blob` local |
-| IMP-077 | Captura PNG del mapa con marcadores | Baja | L | Pendiente | Dibujar imagen + marcadores en `<canvas>` |
-| IMP-078 | Accesibilidad: marcadores focusables con `aria-label`, navegación por teclado, `aria-live` y `prefers-reduced-motion` | Media | M | Pendiente | |
+| IMP-060 | Persistir zoom, posición, toggles y filtros en `localStorage` y en el hash de la URL | Media | S | Hecho | Estado en `localStorage` + hash compartible (`z`, `x`, `y`, toggles, filtros, follow, búsqueda) |
+| IMP-061 | Pantalla completa y atajos de teclado (`+`, `-`, flechas, `F`, `Esc`) | Media | S | Hecho | Botón Fullscreen y atajos de teclado |
+| IMP-062 | Minimapa de contexto con rectángulo del viewport | Baja | M | Hecho | Minimapa clicable con rectángulo del viewport |
+| IMP-063 | Zoom hacia el punto pulsado (doble clic y rueda) | Baja | S | Hecho | Rueda y doble clic centran en el punto |
+| IMP-064 | Culling de marcadores fuera del viewport | Media | S | Hecho | Marcadores ocultos fuera del viewport con margen |
+| IMP-065 | Clustering de vehículos por celda a poco zoom | Media | M | Hecho | Agrupación por celda y expansión al acercarse |
+| IMP-066 | Distinguir vehículos con `in_meta` | Baja | S | Hecho | Color propio y filtro “In meta only” |
+| IMP-067 | Usar `z` para colorear o marcar la planta del jugador | Baja | S | Hecho | Clases por planta y Z visible en popup/tabla |
+| IMP-068 | Mostrar etiquetas permanentemente a partir de cierto zoom | Baja | S | Hecho | Toggle Labels y aparición automática al acercarse |
+| IMP-069 | Rastro de movimiento con las últimas N posiciones en memoria | Media | M | Hecho | Trails SVG en memoria (24 posiciones) |
+| IMP-070 | Modo “seguir jugador” | Media | S | Hecho | Follow desde popup, centrado entre refrescos |
+| IMP-071 | Popup de marcador con datos ya presentes, enlace al perfil y copiar SteamID | Media | S | Hecho | Popup con datos, perfil y copiar SteamID |
+| IMP-072 | Buscador por nombre de jugador o SteamID | Media | S | Hecho | Buscador filtra marcadores y tabla |
+| IMP-073 | Filtros rápidos (solo online, ocultar muertos, solo `in_meta`), contadores dinámicos y leyenda interactiva | Media | S | Hecho | Filtros, contadores filtrados y leyenda clicable |
+| IMP-074 | Herramienta de medición de distancia entre dos puntos | Baja | M | Hecho | Medición en unidades de mundo y celdas |
+| IMP-075 | Coordenadas y celda bajo el cursor | Baja | S | Hecho | Coordenadas X/Y y celda en la toolbar |
+| IMP-076 | Exportar la tabla de jugadores a CSV desde el navegador | Baja | S | Hecho | Exportación CSV con los filtros activos |
+| IMP-077 | Captura PNG del mapa con marcadores | Baja | L | Hecho | Captura canvas con jugadores/vehículos filtrados |
+| IMP-078 | Accesibilidad: marcadores focusables con `aria-label`, navegación por teclado, `aria-live` y `prefers-reduced-motion` | Media | M | Hecho | Marcadores con foco/teclado, `aria-live`, popup accesible y reducción de movimiento global |
 
 ### 6.2. Cache de imagen y pirámide de resoluciones
 
@@ -330,3 +330,4 @@ ajustarán en IMP-097.
 | 2026-12-05 | IMP-043 descartada: no hay caso de uso real para una API con tokens; la UI, SSE, Prometheus y los backups cubren la operación. |
 | 2026-12-05 | IMP-044 diferida: no se añaden idiomas sin una petición explícita; se valorará si alguien lo solicita en GitHub. |
 | 2026-12-05 | Implementada IMP-045: programación de backups automáticos de PZ desde Server settings (arranque, cambio de versión, periodo y retención). |
+| 2026-12-05 | Sección 6.1 completada: persistencia/URL, minimapa, zoom, culling, clustering, filtros, búsqueda, popup, trails, follow, medición, coordenadas, CSV/PNG, atajos y accesibilidad del mapa. |
