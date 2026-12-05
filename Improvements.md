@@ -262,4 +262,4 @@ Puntos de atención:
 | 2026-12-05 | Añadida la sección 6.4: unificar persistencia en `/app/data` (`avatars`, `map-tiles`) y usar WebP. Detección por `mtime`+tamaño, sin hash. |
 | 2026-12-05 | Implementada la unificación en `/app/data`: media en `/app/data/media` (avatares, previews y tiles), solo esa carpeta expuesta, y preview del mapa en WebP. |
 | 2026-12-05 | Implementados IMP-001 (CI) e IMP-002 (ruff + pre-commit), con los avisos iniciales corregidos. |
-| 2026-12-05 | Implementado IMP-003: Dependabot para pip, Docker y GitHub Actions. |
+| 2026-12-05 | Implementado IMP-003: Dependabot para pip, Docker y GitHub Actions. Actualizadas las actions a versiones Node 24. |
