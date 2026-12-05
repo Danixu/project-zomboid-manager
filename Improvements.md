@@ -48,7 +48,7 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 | IMP-013 | Auditoría de acciones del manager (usuario, acción, fecha, IP) | Media | M | Hecho | Modelo `AuditLog` + helper `server/audit.py`. Registra arranque/parada/reinicio, backups, usuarios/grupos/permisos, ajustes y login. Página `/audit/` con filtros y paginación, permiso `server.view_audit_log` y retención configurable en **Ajustes de aplicación → Audit** (`AUDIT_LOG_RETENTION_DAYS`, 90 por defecto, mínimo 1) |
 | IMP-014 | Usar o retirar `django-crontab` (está en `requirements.txt` sin uso) | Baja | S | Descartada | Retirado de `requirements.txt`. Las tareas programadas son hilos internos con lock de proceso (métricas, estadísticas de PZ, backups de BD y retención de auditoría); no se necesita cron ni procesos Django adicionales |
 | IMP-015 | Revisar logging de los `except Exception` (79 en la revisión inicial; 88 actuales): asegurar contexto y no ocultar errores reales | Media | M | Hecho | Fase 1: eliminados los 19 `except Exception: pass`; BD/configuración estrechados a `DatabaseError` con log contextual (debug si falta la tabla antes de migrar, warning si es un fallo real); bucles y features opcionales mantienen el catch amplio pero ya registran contexto/traceback. Tests de fallback y logging añadidos. IMP-034 queda para la documentación fina de los `# noqa` restantes |
-| IMP-016 | Rotación/retención configurable de muestras de métricas y logs propios | Baja | S | Pendiente | Revisar `metrics_sampler.retention_seconds()` |
+| IMP-016 | Rotación/retención configurable de muestras de métricas y logs propios | Baja | S | Hecho | Muestras del sistema y de PZ con retención en horas desde **Ajustes de aplicación → Metrics**; rotación de `manager.log` (tamaño y número de ficheros) desde **→ Logs**, aplicada al guardar. Defaults por entorno mantenidos. Tests añadidos |
 
 ## 3. UX y accesibilidad
 
@@ -274,4 +274,5 @@ Puntos de atención:
 | 2026-12-05 | IMP-014 descartada: retirado `django-crontab`; las tareas periódicas siguen en hilos internos con lock de proceso. |
 | 2026-12-05 | Implementada IMP-015 (fase 1): eliminados los `pass` silenciosos, errores de BD/configuración con log contextual y tests de fallback. |
 | 2026-12-05 | Añadida sección **Application logs** con permiso propio y fichero rotado `manager.log`; el visor reutiliza la infraestructura de `pz_logs`. |
+| 2026-12-05 | Implementada IMP-016: retención de métricas del sistema/PZ y rotación de `manager.log` configurables desde Ajustes de aplicación, con defaults por entorno. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |

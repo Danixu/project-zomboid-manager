@@ -29,6 +29,7 @@ from ProjectZomboidManager.database import build_databases
 from . import (
     audit,
     db_backup,
+    logging_setup,
     metrics,
     metrics_sampler,
     pz_config,
@@ -791,6 +792,21 @@ class SamplerTests(TestCase):
         latest = SystemMetricSample.objects.order_by('-timestamp').first()
         self.assertIsNotNone(latest)
         self.assertGreaterEqual(latest.mem_total_bytes, 0)
+
+    def test_retention_hours_can_be_changed_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_METRICS_RETENTION_HOURS', defaults={'value': '2'}
+        )
+        self.assertEqual(metrics_sampler.retention_seconds(), 7200.0)
+
+    def test_retention_hours_prunes_old_samples(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_METRICS_RETENTION_HOURS', defaults={'value': '2'}
+        )
+        old = timezone.now() - timedelta(hours=3)
+        SystemMetricSample.objects.create(timestamp=old, cpu_percent=1.0)
+        metrics_sampler.record_once()
+        self.assertFalse(SystemMetricSample.objects.filter(timestamp=old).exists())
 
     def test_sampling_disabled_during_tests(self):
         self.assertFalse(metrics_sampler.sampling_enabled())
@@ -3470,6 +3486,24 @@ class ApplicationLogsViewTests(TestCase):
         self.assertFalse(second['reset'])
 
 
+class ApplicationLoggingSettingsTests(TestCase):
+    def test_rotation_settings_come_from_application_settings(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(
+            APP_LOG_DIR=Path(tmp),
+        ):
+            AppSetting.objects.update_or_create(
+                key='APP_LOG_MAX_MB', defaults={'value': '2'}
+            )
+            AppSetting.objects.update_or_create(
+                key='APP_LOG_BACKUP_COUNT', defaults={'value': '3'}
+            )
+            config = logging_setup.build_config()
+
+        handler = config['handlers']['app_file']
+        self.assertEqual(handler['maxBytes'], 2 * 1024 * 1024)
+        self.assertEqual(handler['backupCount'], 3)
+
+
 # ---------------------------------------------------------------------------
 # Home dashboard
 # ---------------------------------------------------------------------------
@@ -3661,8 +3695,11 @@ class AppSettingsViewTests(TestCase):
         self.assertContains(response, 'id="cfg-backups"')
         self.assertContains(response, 'cfg-section backups')
         self.assertContains(response, 'cfg-section metrics')
+        self.assertContains(response, 'id="cfg-logs"')
         self.assertContains(response, 'DB_BACKUP_ENABLED')
         self.assertContains(response, 'PZ_BACKUP_MANUAL_KEEP')
+        self.assertContains(response, 'PZ_METRICS_RETENTION_HOURS')
+        self.assertContains(response, 'APP_LOG_MAX_MB')
 
     def test_backup_settings_are_persisted_from_the_page(self):
         self.client.force_login(self._user('app-backups'))
@@ -3831,6 +3868,12 @@ class PzStatsCacheTests(TestCase):
 
 
 class PzStatsSamplerTests(TestCase):
+    def test_retention_hours_can_be_changed_from_application_settings(self):
+        AppSetting.objects.update_or_create(
+            key='PZ_STATS_RETENTION_HOURS', defaults={'value': '6'}
+        )
+        self.assertEqual(pz_stats_sampler.retention_seconds(), 21600.0)
+
     def test_record_once_stores_summary(self):
         stats = pz_stats.PzStats(
             servername='servertest',

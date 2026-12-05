@@ -758,6 +758,9 @@ def app_settings_update(request):
                 pz_config.set_app_flag(name, request.POST.get(name) in ('1', 'on', 'true', 'True'))
             else:
                 pz_config.set_app_setting(name, (request.POST.get(name) or '').strip())
+    from . import logging_setup
+
+    logging_setup.configure()
     audit.record(request, 'settings.app_update', target='Application settings')
     messages.success(request, _('Application settings saved.'))
     return redirect(reverse('server:app-settings'))

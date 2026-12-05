@@ -491,9 +491,15 @@ Entries are kept for **90 days** by default. Change
 
 Manager logs (the Python/Django loggers, including the errors reviewed in
 IMP-015) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
-keeping 5 files**. They are available under **Application logs**, with its own
-`server.view_application_logs` permission. `APP_LOG_DIR` and `APP_LOG_LEVEL`
-can override the directory and level from the environment.
+keeping 5 files** by default. The size and number of rotated files are editable
+in **Application settings → Logs** and apply immediately. They are available
+under **Application logs**, with its own `server.view_application_logs`
+permission. `APP_LOG_DIR`, `APP_LOG_LEVEL`, `APP_LOG_MAX_MB` and
+`APP_LOG_BACKUP_COUNT` provide environment defaults.
+
+Metric sample retention is editable in **Application settings → Metrics**
+(default 24 hours for both system metrics and PZ stats). This keeps the two
+sample tables bounded without an environment change.
 
 ---
 

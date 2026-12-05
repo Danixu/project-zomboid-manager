@@ -201,6 +201,10 @@ try:
 except OSError:
     _APP_LOG_FILE = None
 
+APP_LOG_LEVEL = os.environ.get('APP_LOG_LEVEL', 'INFO').upper()
+APP_LOG_MAX_MB = int(os.environ.get('APP_LOG_MAX_MB', '5'))
+APP_LOG_BACKUP_COUNT = int(os.environ.get('APP_LOG_BACKUP_COUNT', '5'))
+
 _APP_LOG_HANDLERS = ['console']
 if _APP_LOG_FILE:
     _APP_LOG_HANDLERS.append('app_file')
@@ -224,8 +228,8 @@ LOGGING = {
                 'app_file': {
                     'class': 'logging.handlers.RotatingFileHandler',
                     'filename': _APP_LOG_FILE,
-                    'maxBytes': 5 * 1024 * 1024,
-                    'backupCount': 5,
+                    'maxBytes': APP_LOG_MAX_MB * 1024 * 1024,
+                    'backupCount': APP_LOG_BACKUP_COUNT,
                     'encoding': 'utf-8',
                     'formatter': 'standard',
                 },
@@ -236,7 +240,7 @@ LOGGING = {
     },
     'root': {
         'handlers': _APP_LOG_HANDLERS,
-        'level': os.environ.get('APP_LOG_LEVEL', 'INFO').upper(),
+        'level': APP_LOG_LEVEL,
     },
 }
 

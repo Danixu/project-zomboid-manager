@@ -24,7 +24,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from . import pz_server, pz_stats
+from . import pz_config, pz_server, pz_stats
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,12 @@ def sample_interval() -> float:
 
 
 def retention_seconds() -> float:
+    raw_hours = pz_config.app_setting('PZ_STATS_RETENTION_HOURS', '')
+    if raw_hours not in (None, ''):
+        try:
+            return max(3600.0, float(raw_hours) * 3600.0)
+        except (TypeError, ValueError):
+            pass
     return _float_setting('PZ_STATS_RETENTION', DEFAULT_RETENTION, 60.0)
 
 

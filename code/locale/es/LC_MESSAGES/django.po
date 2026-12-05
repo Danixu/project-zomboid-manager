@@ -2054,6 +2054,33 @@ msgstr "Logs de la aplicación"
 msgid "Application log output, appended to"
 msgstr "Salida del log de la aplicación, añadida a"
 
+msgid "Logs"
+msgstr "Logs"
+
+msgid "System metrics retention (hours)"
+msgstr "Retención de métricas del sistema (horas)"
+
+msgid "PZ stats retention (hours)"
+msgstr "Retención de estadísticas de PZ (horas)"
+
+msgid "Application log size (MB)"
+msgstr "Tamaño del log de la aplicación (MB)"
+
+msgid "Application log files to keep"
+msgstr "Ficheros de log de la aplicación a conservar"
+
+msgid "Hours of CPU, RAM, disk and network samples to keep. Default: 24."
+msgstr "Horas de muestras de CPU, RAM, disco y red que se conservan. Por defecto: 24."
+
+msgid "Hours of Project Zomboid player, zombie, FPS and network samples to keep. Default: 24."
+msgstr "Horas de muestras de jugadores, zombis, FPS y red de Project Zomboid que se conservan. Por defecto: 24."
+
+msgid "Maximum size of manager.log before it rotates. Default: 5."
+msgstr "Tamaño máximo de manager.log antes de rotar. Por defecto: 5."
+
+msgid "Number of rotated manager.log files to keep. Default: 5."
+msgstr "Número de ficheros manager.log rotados que se conservan. Por defecto: 5."
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

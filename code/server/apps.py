@@ -6,6 +6,11 @@ class ServerConfig(AppConfig):
     name = 'server'
 
     def ready(self) -> None:
+        # Apply DB-backed log rotation settings before the rest of the app logs.
+        from . import logging_setup
+
+        logging_setup.configure()
+
         # First feature: launch the Project Zomboid server binary at startup.
         from . import pz_config, pz_server
 
