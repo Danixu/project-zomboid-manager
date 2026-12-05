@@ -49,6 +49,7 @@ from . import (
     workshop,
 )
 from .models import AppSetting, AuditLog, PzMetricSample, SystemMetricSample
+from .tests_support import make_perm_user
 
 # ruff: noqa: F401,F403
 # Shared test imports; split modules live under server/.
@@ -1580,9 +1581,7 @@ class PzServerGracefulStopTests(TestCase):
 
 class PzStopViewTests(TestCase):
     def _user(self, name='stopper'):
-        u = get_user_model().objects.create_user(username=name, password='x')
-        u.user_permissions.add(Permission.objects.get(codename='change_server_status'))
-        return u
+        return make_perm_user(name, 'change_server_status')
 
     def test_stop_is_background_and_reports_saving(self):
         self.client.force_login(self._user())
@@ -1610,49 +1609,48 @@ class PzStopViewTests(TestCase):
         self.assertEqual(res.status_code, 200)
         restart.assert_called_once()
 
-    def test_ajax_start_returns_json_without_redirect(self):
-        self.client.force_login(self._user('ajaxstart'))
-        with mock.patch('server.pz_server.is_running', return_value=False), \
-             mock.patch('server.pz_server.is_starting', return_value=False), \
-             mock.patch('server.pz_server.start_server_async') as start:
-            res = self.client.post(
-                reverse('server:pz-start'),
-                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
-            )
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'application/json')
-        self.assertTrue(res.json()['ok'])
-        self.assertTrue(res.json()['message'])
-        self.assertEqual(res.json()['level'], 'success')
-        start.assert_called_once()
+    def test_ajax_control_returns_json_without_redirect(self):
+        self.client.force_login(self._user('ajaxcontrol'))
+        with self.subTest('start'):
+            with mock.patch('server.pz_server.is_running', return_value=False), \
+                 mock.patch('server.pz_server.is_starting', return_value=False), \
+                 mock.patch('server.pz_server.start_server_async') as start:
+                res = self.client.post(
+                    reverse('server:pz-start'),
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res['Content-Type'], 'application/json')
+            self.assertTrue(res.json()['ok'])
+            self.assertTrue(res.json()['message'])
+            self.assertEqual(res.json()['level'], 'success')
+            start.assert_called_once()
 
-    def test_ajax_stop_returns_json_without_redirect(self):
-        self.client.force_login(self._user('ajaxstop'))
-        with mock.patch('server.pz_server.is_running', return_value=True), \
-             mock.patch('server.pz_server.is_starting', return_value=False), \
-             mock.patch('server.pz_server.is_stopping', return_value=False), \
-             mock.patch('server.pz_server.stop_server_async') as stop:
-            res = self.client.post(
-                reverse('server:pz-stop'),
-                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
-            )
-        self.assertEqual(res.status_code, 200)
-        self.assertTrue(res.json()['ok'])
-        self.assertEqual(res.json()['level'], 'success')
-        stop.assert_called_once()
+        with self.subTest('stop'):
+            with mock.patch('server.pz_server.is_running', return_value=True), \
+                 mock.patch('server.pz_server.is_starting', return_value=False), \
+                 mock.patch('server.pz_server.is_stopping', return_value=False), \
+                 mock.patch('server.pz_server.stop_server_async') as stop:
+                res = self.client.post(
+                    reverse('server:pz-stop'),
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.json()['ok'])
+            self.assertEqual(res.json()['level'], 'success')
+            stop.assert_called_once()
 
-    def test_ajax_restart_returns_json_without_redirect(self):
-        self.client.force_login(self._user('ajaxrestart'))
-        with mock.patch('server.pz_server.is_stopping', return_value=False), \
-             mock.patch('server.pz_server.restart_server_async') as restart:
-            res = self.client.post(
-                reverse('server:pz-restart'),
-                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
-            )
-        self.assertEqual(res.status_code, 200)
-        self.assertTrue(res.json()['ok'])
-        self.assertEqual(res.json()['level'], 'success')
-        restart.assert_called_once()
+        with self.subTest('restart'):
+            with mock.patch('server.pz_server.is_stopping', return_value=False), \
+                 mock.patch('server.pz_server.restart_server_async') as restart:
+                res = self.client.post(
+                    reverse('server:pz-restart'),
+                    HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+                )
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.json()['ok'])
+            self.assertEqual(res.json()['level'], 'success')
+            restart.assert_called_once()
 
 
 class PzUserTransportTests(TestCase):
