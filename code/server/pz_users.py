@@ -31,7 +31,6 @@ import ipaddress
 import re
 import sqlite3
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from . import pz_config, pz_server
@@ -472,8 +471,6 @@ def build_rcon_command(
     """
     if action not in USER_ACTIONS:
         raise ValueError(f'unknown action: {action!r}')
-
-    u = pz_quote(username) if username else None
 
     if action == 'adduser':
         return f'adduser {pz_quote(_req(username, "username"))} {pz_quote(_req(password, "password"))}'

@@ -1,0 +1,20 @@
+[tool.ruff]
+# The code targets the Python version shipped in the Docker image.
+target-version = "py313"
+line-length = 120
+extend-exclude = [
+    "code/server/migrations",
+]
+
+[tool.ruff.lint]
+# Start with the high-signal pyflakes/import rules. More rule families can be
+# enabled incrementally once the existing codebase is clean.
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = [
+    "E501",  # long lines are handled case by case; formatting comes later
+    "E702",  # several short statements per line in compact helpers
+]
+
+[tool.ruff.lint.per-file-ignores]
+# ``from .settings import *`` intentionally re-exports the base settings.
+"code/ProjectZomboidManager/production_settings.py" = ["F405"]

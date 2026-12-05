@@ -19,7 +19,6 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-
 from ProjectZomboidManager.database import build_databases
 
 from . import metrics, metrics_sampler, pz_profiles, pz_server
@@ -455,7 +454,8 @@ class SourceRconProtocolTests(TestCase):
     """Source RCON wire protocol against a live in-process mock server."""
 
     def _start_mock(self, password='secret', response=None):
-        import socket, threading
+        import socket
+        import threading
 
         def recv_exactly(conn, n):
             b = bytearray()
@@ -1001,8 +1001,8 @@ class ProfileSecretsTests(TestCase):
         self.assertIn(f"RCONPassword={profile.settings['RCONPASSWORD']}", ini)
 
     def test_ensure_keeps_existing_passwords(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             ServerProfile.objects.create(
                 name='servertest', is_selected=True,
@@ -1019,8 +1019,8 @@ class ProfileSecretsTests(TestCase):
         self.assertEqual(profile.settings['RCONPASSWORD'], 'ExistingRcon1')
 
     def test_ensure_imports_rcon_from_existing_ini(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             (self.cache / 'Server').mkdir(parents=True)
             (self.cache / 'Server' / 'servertest.ini').write_text(
@@ -1032,15 +1032,15 @@ class ProfileSecretsTests(TestCase):
         self.assertEqual(profile.settings['RCONPASSWORD'], 'FromIniPass1')
 
     def test_default_profile_is_skipped_for_management_commands(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config.sys.argv', ['manage.py', 'test']):
             self.assertIsNone(pz_config.ensure_default_profile())
         self.assertFalse(ServerProfile.objects.exists())
 
     def test_default_profile_created_on_app_startup(self):
-        from .models import ServerProfile
         from . import pz_config
+        from .models import ServerProfile
         with mock.patch('server.pz_config.sys.argv', ['gunicorn', 'wsgi:application']), \
              mock.patch('server.pz_config._cache_dir', return_value=self.cache):
             result = pz_config.ensure_default_profile()
@@ -1048,7 +1048,6 @@ class ProfileSecretsTests(TestCase):
         self.assertTrue(ServerProfile.objects.filter(name='servertest', is_selected=True).exists())
 
     def test_server_config_create_generates_secrets(self):
-        from . import pz_config
         from .models import ServerProfile
         user = get_user_model().objects.create_user(username='newprof', password='x')
         user.user_permissions.add(Permission.objects.get(codename='change_server_config'))
@@ -1127,7 +1126,6 @@ class ServerConfigValidationTests(TestCase):
         self.assertFalse(ServerProfile.objects.filter(name='test').exists())
 
     def test_save_accepts_valid_payload(self):
-        from . import pz_config
         from .models import ServerProfile
         self.client.force_login(self._user())
         with tempfile.TemporaryDirectory() as tmp, \
@@ -1220,7 +1218,7 @@ class PresetTranslationTests(TestCase):
             (directory / 'UI.json').write_text(json.dumps(data), encoding='utf-8')
 
     def _list(self, lang):
-        from . import pz_config, pz_presets
+        from . import pz_presets
         with mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
              mock.patch('server.pz_config.list_server_presets', return_value=[
                  'Apocalypse', 'SixMonthsLater', 'SandboxVars', 'UnknownPreset',
@@ -1660,7 +1658,8 @@ class BuildRconCommandTests(TestCase):
 
 class ListBansTests(TestCase):
     def _mk_db(self):
-        import sqlite3, tempfile
+        import sqlite3
+        import tempfile
         d = tempfile.mkdtemp(); db = os.path.join(d, 'x.db')
         c = sqlite3.connect(db)
         c.executescript("""
@@ -3165,7 +3164,7 @@ class ProfilePageTests(TestCase):
 # Phase 1: PZ live stats, moderation, log sources, backups
 # ---------------------------------------------------------------------------
 
-from . import pz_stats, pz_stats_sampler, pz_logs, backups  # noqa: E402
+from . import backups, pz_logs, pz_stats, pz_stats_sampler  # noqa: E402
 from .models import PzMetricSample  # noqa: E402
 
 
@@ -3737,6 +3736,7 @@ class BackupsTests(TestCase):
     def test_upload_valid_backup(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         payload = io.BytesIO()
@@ -3756,6 +3756,7 @@ class BackupsTests(TestCase):
     def test_upload_rejects_unsafe_zip(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         payload = io.BytesIO()
@@ -3913,6 +3914,7 @@ class BackupsViewTests(TestCase):
     def test_upload_view(self):
         import io
         import zipfile
+
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         self.client.force_login(self._user('backup3'))
@@ -4458,7 +4460,7 @@ class PzModsTests(TestCase):
 # Phase 3: full INI editor, Sandbox editor, content browser, Prometheus
 # ---------------------------------------------------------------------------
 
-from . import pz_config, pz_ini_editor, pz_sandbox, pz_content, pz_prometheus  # noqa: E402
+from . import pz_config, pz_content, pz_ini_editor, pz_prometheus, pz_sandbox  # noqa: E402
 
 
 class IniEditorTests(TestCase):

@@ -36,15 +36,15 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections import deque
 import shlex
 import shutil
 import signal
 import stat
 import subprocess
-import threading
 import sys
+import threading
 import time
+from collections import deque
 from pathlib import Path
 
 from django.conf import settings

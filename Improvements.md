@@ -29,8 +29,8 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-001 | Añadir CI en GitHub Actions: tests, `manage.py check --deploy`, linter y build de la imagen en push/PR | Alta | M | Pendiente | No existe `.github/workflows/` |
-| IMP-002 | Añadir `ruff` + `pre-commit` y corregir los avisos iniciales | Alta | S | Pendiente | No hay linter configurado |
+| IMP-001 | Añadir CI en GitHub Actions: tests, `manage.py check`, migraciones, `check --deploy` y lint; build de imagen manual/tags | Alta | M | Hecho | `.github/workflows/ci.yml`; el build Docker se limita a `workflow_dispatch` y tags por el tamaño de la imagen base |
+| IMP-002 | Añadir `ruff` + `pre-commit` y corregir los avisos iniciales | Alta | S | Hecho | `pyproject.toml` y `.pre-commit-config.yaml`; 28 avisos corregidos, incluidas imports y variables sin uso |
 | IMP-003 | Añadir `dependabot.yml` para pip y la imagen base | Alta | S | Pendiente | |
 | IMP-004 | Endurecer `production_settings.py`: fallar si falta `DJANGO_SECRET_KEY`, exigir `DJANGO_ALLOWED_HOSTS` y no caer en valores inseguros | Alta | S | Pendiente | Hoy cae al `SECRET_KEY` hardcodeado y `ALLOWED_HOSTS=['*']` |
 | IMP-005 | Exponer flags de seguridad por entorno: `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`, `SECURE_CONTENT_TYPE_NOSNIFF`, `X_FRAME_OPTIONS`, `SECURE_SSL_REDIRECT` | Alta | S | Pendiente | Verificar con `check --deploy` |
@@ -261,3 +261,4 @@ Puntos de atención:
 | 2026-12-05 | Añadida la sección 6.3: diseño de tiles persistentes generados al arrancar solo si cambia el mapa. |
 | 2026-12-05 | Añadida la sección 6.4: unificar persistencia en `/app/data` (`avatars`, `map-tiles`) y usar WebP. Detección por `mtime`+tamaño, sin hash. |
 | 2026-12-05 | Implementada la unificación en `/app/data`: media en `/app/data/media` (avatares, previews y tiles), solo esa carpeta expuesta, y preview del mapa en WebP. |
+| 2026-12-05 | Implementados IMP-001 (CI) e IMP-002 (ruff + pre-commit), con los avisos iniciales corregidos. |

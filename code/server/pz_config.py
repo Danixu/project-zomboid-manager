@@ -10,7 +10,6 @@ AND known `INI_KEYS` written to `<cache>/Server/<NAME>.ini`
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -337,7 +336,6 @@ def save(post) -> dict[str, str]:
     errors = validate(post)
     if errors:
         raise ConfigValidationError(errors)
-    current = load()
     out: dict[str, str] = {}
     for _sec, fields in SECTIONS:
         for f in fields:
@@ -522,6 +520,7 @@ def _saved(servername: str | None = None) -> dict[str, str]:
     """
     try:
         from django.db import transaction
+
         from .models import ServerProfile
         with transaction.atomic():
             if servername:
@@ -874,7 +873,8 @@ def list_network_ips() -> list[str]:
         for _idx, name in socket.if_nameindex():
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                import fcntl, struct
+                import fcntl
+                import struct
                 packed = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack('256s', name[:15].encode()))
                 ips.add(socket.inet_ntoa(packed[20:24]))
                 sock.close()
@@ -1144,7 +1144,7 @@ def disarm_server_preset() -> None:
     """
     try:
         from django.db import transaction
-        from .models import ServerProfile
+
         with transaction.atomic():
             prof = _selected_profile()
             if prof is None:

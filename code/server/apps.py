@@ -18,11 +18,12 @@ class ServerConfig(AppConfig):
         pz_server.install_shutdown_handlers()
         pz_server.autostart()
 
-        # Register signals (auto-create UserProfile, etc.).
-        from . import signals  # noqa: F401
-
-        # Start the system-metrics sampler (CPU/RAM/disk/network history).
-        from . import metrics_sampler
+        # Start the system-metrics sampler (CPU/RAM/disk/network history) and
+        # register signals (auto-create UserProfile, etc.).
+        from . import (
+            metrics_sampler,
+            signals,  # noqa: F401
+        )
 
         try:
             metrics_sampler.start()
