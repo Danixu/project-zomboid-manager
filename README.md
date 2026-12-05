@@ -11,6 +11,7 @@ A web manager for a **Project Zomboid dedicated server**. Start and stop the ser
 ## Contents
 
 - [What it does](#what-it-does)
+- [Screenshots](#screenshots)
 - [Quick start with Docker](#quick-start-with-docker)
 - [First steps](#first-steps)
 - [Persistent data](#persistent-data)
@@ -74,6 +75,94 @@ A web manager for a **Project Zomboid dedicated server**. Start and stop the ser
 - Optional Prometheus/JVM metrics.
 - Server update check: compares the installed Steam build with the published build for the selected branch (`public` or `pre-release`) and shows **Up to date / Update available** next to the header status and version. SteamCMD results are cached for 6 hours.
 - Spanish and English UI, light/dark theme, user profile and avatar.
+
+---
+
+## Screenshots
+
+### Dashboard
+
+![Dashboard: server overview](docs/screenshots/01-home.webp)
+
+*Server overview with live status, registered users, Workshop and mod counts, and CPU, RAM, disk and network graphs.*
+
+### PZ Status
+
+![PZ Status: live server statistics](docs/screenshots/02-pz-status.webp)
+
+*Live Project Zomboid statistics from RCON: players, zombies, loaded cells, FPS, heap memory, network, daily kills and history charts.*
+
+### Live map
+
+![Live map: players and vehicles](docs/screenshots/03-live-map.webp)
+
+*Interactive world map with the real positions of online players and vehicles, zoom, pan and last-known positions.*
+
+### Content browser
+
+![Content browser: items and recipes](docs/screenshots/04-content-browser.webp)
+
+*Searchable catalog of world items and recipes, including mod ID, registry ID, status and removed or obsolete counts.*
+
+### Workshop
+
+![Workshop: search and add mods](docs/screenshots/05-workshop-finder.webp)
+
+*Steam Workshop search by name, ID or URL, with mod ID detection and direct add or remove from the selected server profile.*
+
+### Mod health
+
+![Mod health: configured and installed mods](docs/screenshots/06-mod-health.webp)
+
+*Compares configured and installed Workshop items, detects unconfigured mods, removed or obsolete world items and recent script errors.*
+
+### RCON console
+
+![RCON console](docs/screenshots/07-rcon-console.webp)
+
+*Direct Source RCON console to run server commands, with command history and live connection status.*
+
+### PZ users
+
+![PZ users management](docs/screenshots/08-pz-users-management.webp)
+
+*Read-only view of the PZ user database with roles, SteamID, last connection, whitelist, bans and allowed SteamIDs; changes are applied through RCON or the server console.*
+
+### Moderation
+
+![Moderation and anti-cheat](docs/screenshots/09-moderation.webp)
+
+*Warning and suspicion points, kick and ban history, moderation events and help tickets read from PZ's `userlog` and `tickets` tables.*
+
+### Server settings
+
+![Server settings](docs/screenshots/10-basic-server-settings.webp)
+
+*Guided server configuration for public access, memory, network, admin and RCON credentials, presets, mods, language and updates.*
+
+### Advanced options
+
+![Advanced server options](docs/screenshots/11-advanced-options.webp)
+
+*Editor for the complete server INI, with translated help, filtering and comment and order preservation.*
+
+### Sandbox
+
+![Sandbox settings](docs/screenshots/12-sandbox-customization.webp)
+
+*Editor for the full `SandboxVars.lua` table, preserving comments and nested structures.*
+
+### Backups
+
+![Backups management](docs/screenshots/13-backups-management.webp)
+
+*Automatic and manual ZIP backups with contents, download, restore, upload and delete actions.*
+
+### Server logs
+
+![Server logs viewer](docs/screenshots/14-logs-viewer.webp)
+
+*Live log viewer with level filters, search, wrap, follow, pause, copy, download and pagination.*
 
 ---
 
