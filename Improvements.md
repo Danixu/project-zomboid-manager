@@ -119,9 +119,9 @@ datos o la imagen ya cargada, sin consultas nuevas a PZ.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-080 | Generar varias resoluciones del preview (p. ej. 800, 1600, 2200, 4096 px) cacheadas por `mtime` + ancho | Alta | M | Pendiente | Reduce la carga inicial; al hacer zoom se pide la variante mayor |
-| IMP-081 | Selección automática de resolución con `srcset`/`sizes` o intercambio JS al cruzar umbrales de zoom | Alta | S | Pendiente | Precargar la siguiente variante para evitar parpadeo |
-| IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Media | L | Pendiente | Solo se descargan las celdas visibles; mapa nítido a zoom alto. Detalle en 6.3 |
+| IMP-080 | Preview pequeño para carga inicial y miniatura (p. ej. 512–1024 px) + preview de fallback (2200 px), cacheado por versión/`mtime` + tamaño | Alta | S | Pendiente | **Decisión:** no generar una cadena completa de previews ni un preview de 4096 px para el mapa interactivo. El preview deja de ser el mapa principal |
+| IMP-081 | Selección del preview adecuado para carga inicial/miniatura (`srcset`/`sizes` o JS) | Media | S | Pendiente | El zoom profundo lo resuelve el cliente de tiles (IMP-082/095), no variantes completas del mapa |
+| IMP-082 | Pirámide de tiles (`z/x/y`, 256 o 512 px) y capa de tiles en el cliente | Alta | L | Pendiente | **Arquitectura elegida para el mapa interactivo.** Solo se descargan los tiles visibles; el preview queda como placeholder/fallback. Detalle en 6.3 y 6.5 |
 | IMP-083 | Generación de tiles persistente al arrancar, con concurrencia limitada y reutilización por versión del mapa | Media | L | Pendiente | Solo regenera si cambia el mapa. Detalle en 6.3 |
 | IMP-084 | Usar WebP como formato único para previews y tiles | Alta | S | Hecho (preview) | Previews ya en WebP; los tiles usarán el mismo formato cuando se implementen |
 | IMP-085 | Cabeceras inmutables por versión (`Cache-Control: immutable`) y limpieza de variantes/tiles antiguos | Alta | S | Pendiente | Evita crecer sin control en disco |
@@ -131,7 +131,7 @@ datos o la imagen ya cargada, sin consultas nuevas a PZ.
 
 Idea acordada: al arrancar, comprobar si el mapa cambió. Si no hay tiles o la
 versión no coincide, generarlos **una sola vez** en una carpeta persistente
-(por ejemplo `/app/media/map-tiles`). Si el mapa no cambió, no se hace nada.
+(`/app/data/media/map-tiles`). Si el mapa no cambió, no se hace nada.
 El pico de CPU solo ocurre tras una actualización del mapa.
 
 Flujo propuesto:
@@ -166,16 +166,21 @@ Flujo propuesto:
 
 **Decisión recomendada:**
 
-0. **Fase 0:** `IMP-099` a `IMP-104` (unificar todo en `/app/data`). Es un
-   cambio pequeño y evita tener que migrar rutas después de generar tiles.
-1. **Fase 1:** `IMP-080` + `IMP-081` + `IMP-084` + `IMP-085` (varias
-   resoluciones WebP con cache inmutable). Poco código y mejora inmediata de
-   carga.
+0. **Fase 0:** `IMP-099` a `IMP-104` (unificar todo en `/app/data`). Hecho:
+   evita migrar rutas después de generar tiles.
+1. **Fase 1:** `IMP-080` + `IMP-081` + `IMP-084` + `IMP-085` con alcance
+   reducido: **un preview pequeño** para carga inicial/miniatura, el preview
+   actual como fallback y cache inmutable. **No** generar la cadena completa
+   de resoluciones ni un preview de 4096 px.
 2. **Fase 2:** `IMP-087` a `IMP-093` (generación persistente al arrancar con
-   detección por `mtime` + tamaño, generación atómica y fallback). Es
-   exactamente el enfoque de “solo rehacer si cambia el mapa”.
+   detección por `mtime` + tamaño, generación atómica y preview como fallback).
+   Es el enfoque de “solo rehacer si cambia el mapa”.
 3. **Fase 3:** `IMP-094` a `IMP-098` (pirámide completa en WebP, cliente de
-   tiles y soporte de varios mapas) si se quiere zoom profundo nítido.
+   tiles y soporte de varios mapas). Aquí se implementa el zoom profundo nítido.
+
+La pirámide de tiles es la **arquitectura principal** del mapa interactivo. El
+preview no compite con ella: solo cubre la primera carga, miniaturas y el
+periodo en el que los tiles aún se están generando.
 
 Puntos de atención para la fase 2:
 
@@ -243,6 +248,42 @@ Puntos de atención:
   permiso `view_live_map`. Si eso importa, habrá que servirlos con una vista
   dedicada en lugar de la ruta genérica de media.
 
+### 6.5. Decisión: preview pequeño + pirámide de tiles
+
+Decisión tomada el 2026-12-05:
+
+1. **Preview pequeño** para la primera carga, miniatura y fallback. Ancho
+   orientativo **512–1024 px**, en WebP. Se puede conservar el preview actual
+   de 2200 px como fallback, pero **no** se genera la cadena completa de
+   resoluciones ni un preview de 4096 px para el mapa interactivo.
+2. **Pirámide de tiles `z/x/y`** como mapa principal. Tamaño de tile a decidir
+   entre **256 px o 512 px** (IMP-097).
+3. El preview se muestra inmediatamente y se sustituye por los tiles visibles
+   en cuanto están disponibles. Después solo se usa como fallback mientras se
+   regeneran tiles o para miniaturas.
+4. El cliente pide únicamente los tiles del viewport y precarga el nivel
+   siguiente alrededor de la vista actual. Al hacer zoom no se descarga una
+   imagen completa: se cambia de nivel y se piden los tiles nuevos.
+
+Ejemplo con el mapa actual (`worldmap.png`, 10234×8314):
+
+| Tamaño de tile | Rejilla a resolución nativa | Tiles totales aprox. |
+|---|---:|---:|
+| 256 px | 40×33 | ~1.320 |
+| 512 px | 20×17 | ~340 |
+
+Los niveles con 4×4, 8×8 o 16×16 tiles son niveles intermedios de la pirámide,
+no la resolución máxima. La resolución máxima y el número de niveles se
+ajustarán en IMP-097.
+
+**Reparto de mejoras:**
+
+- **IMP-080/081:** solo preview pequeño/fallback y su selección. No compiten
+  con el mapa interactivo.
+- **IMP-082/083/095:** pirámide de tiles, generación persistente y cliente.
+- **IMP-085:** cache inmutable y limpieza para previews y tiles.
+- **IMP-092:** preview como fallback mientras la pirámide se está generando.
+
 ## 7. Diferido / decisiones tomadas
 
 | ID | Tema | Prioridad | Estado | Notas |
@@ -275,4 +316,5 @@ Puntos de atención:
 | 2026-12-05 | Implementada IMP-015 (fase 1): eliminados los `pass` silenciosos, errores de BD/configuración con log contextual y tests de fallback. |
 | 2026-12-05 | Añadida sección **Application logs** con permiso propio y fichero rotado `manager.log`; el visor reutiliza la infraestructura de `pz_logs`. |
 | 2026-12-05 | Implementada IMP-016: retención de métricas del sistema/PZ y rotación de `manager.log` configurables desde Ajustes de aplicación, con defaults por entorno. |
+| 2026-12-05 | Decisión de mapa (sección 6.5): preview pequeño para carga inicial/miniatura/fallback + pirámide de tiles como mapa interactivo; se descarta el preview completo de 4096 px. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |
