@@ -2228,6 +2228,12 @@ msgstr "Ancho máximo generado de la pirámide en píxeles. Valores mayores aña
 msgid "Maximum client zoom multiplier. Default: 12. Higher values may look blurry beyond the generated tile resolution."
 msgstr "Multiplicador máximo de zoom del cliente. Por defecto: 12. Valores mayores pueden verse borrosos por encima de la resolución generada."
 
+msgid "Click two points on the map to measure."
+msgstr "Haz clic en dos puntos del mapa para medir."
+
+msgid "Now click the second point."
+msgstr "Ahora haz clic en el segundo punto."
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

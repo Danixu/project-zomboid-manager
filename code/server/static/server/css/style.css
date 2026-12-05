@@ -1325,6 +1325,9 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-trails, .pz-map-measure { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .pz-map-trail { fill: none; stroke: var(--accent-2); stroke-width: .35; opacity: .38; vector-effect: non-scaling-stroke; }
 .pz-map-measure-line { stroke: var(--danger-2); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
+.pz-map-measure-point { fill: var(--danger-2); stroke: #fff; stroke-width: .2; vector-effect: non-scaling-stroke; }
+.pz-map-viewport.is-measuring { cursor: crosshair; }
+#pz-map-measure.is-active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-2); }
 .pz-map-measure-label {
   position: absolute; transform: translate(-50%, -50%); z-index: 5;
   background: rgba(12,16,14,.92); color: #fff; border: 1px solid var(--border-strong);

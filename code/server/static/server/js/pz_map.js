@@ -47,7 +47,9 @@
     units: ds.i18nUnits || 'units',
     cells: ds.i18nCells || 'cells',
     inMeta: ds.i18nInMeta || 'In meta',
-    vehicles: ds.i18nVehicles || 'Vehicles'
+    vehicles: ds.i18nVehicles || 'Vehicles',
+    measureStart: ds.i18nMeasureStart || 'Click two points on the map to measure.',
+    measureSecond: ds.i18nMeasureSecond || 'Now click the second point.'
   };
 
   var prefs = window.pzPrefs || {
@@ -84,6 +86,7 @@
   var noteEl = el('pz-map-note');
   var followNote = el('pz-map-follow-note');
   var cursorEl = el('pz-map-cursor');
+  var measureHint = el('pz-map-measure-hint');
   var emptyEl = el('pz-map-empty');
   var bodyEl = el('pz-map-players-body');
 
@@ -812,36 +815,54 @@
     });
   }
 
+  function measurePoint(left, top) {
+    var point = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    point.setAttribute('cx', left);
+    point.setAttribute('cy', top);
+    point.setAttribute('r', '0.8');
+    point.setAttribute('class', 'pz-map-measure-point');
+    measureSvg.appendChild(point);
+  }
+
   function drawMeasure() {
     if (!measureSvg) return;
     while (measureSvg.firstChild) measureSvg.removeChild(measureSvg.firstChild);
     if (measureLabel) measureLabel.hidden = true;
-    if (!state.measurePoints.length) return;
     var points = state.measurePoints;
-    if (points.length === 2) {
-      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', points[0].left);
-      line.setAttribute('y1', points[0].top);
-      line.setAttribute('x2', points[1].left);
-      line.setAttribute('y2', points[1].top);
-      line.setAttribute('class', 'pz-map-measure-line');
-      measureSvg.appendChild(line);
-      var a = worldFromPercent(points[0].left, points[0].top);
-      var b = worldFromPercent(points[1].left, points[1].top);
-      var distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (measureLabel) {
-        measureLabel.hidden = false;
-        measureLabel.textContent = Math.round(distance) + ' ' + T.units + ' · ' +
-          (distance / CELL_SIZE).toFixed(1) + ' ' + T.cells;
-        measureLabel.style.left = ((points[0].left + points[1].left) / 2) + '%';
-        measureLabel.style.top = ((points[0].top + points[1].top) / 2) + '%';
-      }
+    if (state.measure && measureHint) {
+      measureHint.textContent = points.length ? T.measureSecond : T.measureStart;
+    } else if (measureHint) {
+      measureHint.textContent = '';
     }
+    if (!points.length) return;
+    measurePoint(points[0].left, points[0].top);
+    if (points.length === 1) return;
+    var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', points[0].left);
+    line.setAttribute('y1', points[0].top);
+    line.setAttribute('x2', points[1].left);
+    line.setAttribute('y2', points[1].top);
+    line.setAttribute('class', 'pz-map-measure-line');
+    measureSvg.appendChild(line);
+    measurePoint(points[1].left, points[1].top);
+    var a = worldFromPercent(points[0].left, points[0].top);
+    var b = worldFromPercent(points[1].left, points[1].top);
+    var distance = Math.hypot(a.x - b.x, a.y - b.y);
+    if (measureLabel) {
+      measureLabel.hidden = false;
+      measureLabel.textContent = Math.round(distance) + ' ' + T.units + ' · ' +
+        (distance / CELL_SIZE).toFixed(1) + ' ' + T.cells;
+      measureLabel.style.left = ((points[0].left + points[1].left) / 2) + '%';
+      measureLabel.style.top = ((points[0].top + points[1].top) / 2) + '%';
+    }
+    if (measureHint) measureHint.textContent = T.measureStart;
   }
 
   function toggleMeasure() {
     state.measure = !state.measure;
     state.measurePoints = [];
+    state.dragMoved = false;
+    viewport.classList.toggle('is-measuring', state.measure);
     drawMeasure();
     var button = el('pz-map-measure');
     if (button) {
@@ -982,6 +1003,8 @@
   function removeMeasure() {
     state.measure = false;
     state.measurePoints = [];
+    state.dragMoved = false;
+    if (viewport) viewport.classList.remove('is-measuring');
     drawMeasure();
     var button = el('pz-map-measure');
     if (button) {
@@ -1082,7 +1105,11 @@
 
     var drag = null;
     viewport.addEventListener('mousedown', function (event) {
-      if (event.button !== 0 || state.measure) return;
+      if (event.button !== 0) return;
+      if (state.measure) {
+        state.dragMoved = false;
+        return;
+      }
       drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
       state.dragMoved = false;
       viewport.classList.add('is-dragging');
