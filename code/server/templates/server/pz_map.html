@@ -39,7 +39,9 @@
     data-i18n-exit-fullscreen="{% trans 'Exit fullscreen' %}"
     data-i18n-units="{% trans 'units' %}"
     data-i18n-cells="{% trans 'cells' %}"
-    data-i18n-in-meta="{% trans 'In meta' %}">
+    data-i18n-in-meta="{% trans 'In meta' %}"
+    data-i18n-measure-start="{% trans 'Click two points on the map to measure.' %}"
+    data-i18n-measure-second="{% trans 'Now click the second point.' %}">
 
     <header class="card-head metrics-head">
       <div>
@@ -75,6 +77,7 @@
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-zoom-in" aria-label="{% trans 'Zoom in' %}">+</button>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-fit">{% trans "Fit" %}</button>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-measure">{% trans "Measure" %}</button>
+      <span class="muted small" id="pz-map-measure-hint"></span>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-export-csv">{% trans "CSV" %}</button>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-export-png">{% trans "PNG" %}</button>
       <button type="button" class="btn btn-ghost btn-sm" id="pz-map-fullscreen">{% trans "Fullscreen" %}</button>
@@ -87,8 +90,9 @@
       <div class="pz-map-viewport" id="pz-map-viewport">
         <div class="pz-map-canvas" id="pz-map-canvas">
           <img id="pz-map-image" alt="{% trans 'Map' %}" draggable="false"
-               {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}"{% else %}hidden{% endif %}>
+               {% if image_available %}src="{% url 'server:pz-map-image' %}?v={{ image_mtime }}&w=768"{% else %}hidden{% endif %}>
           <div class="pz-map-grid" id="pz-map-grid" hidden></div>
+          <div class="pz-map-tile-layer" id="pz-map-tile-layer" hidden></div>
           <svg class="pz-map-trails" id="pz-map-trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="pz-map-markers" id="pz-map-markers"></div>
           <svg class="pz-map-measure" id="pz-map-measure-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>

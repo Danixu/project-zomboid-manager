@@ -2204,6 +2204,36 @@ msgstr "unidades"
 msgid "PNG"
 msgstr "PNG"
 
+msgid "Enable generated map tiles"
+msgstr "Activar tiles generados del mapa"
+
+msgid "Map tile size"
+msgstr "Tamaño de tile del mapa"
+
+msgid "Maximum map tile width"
+msgstr "Ancho máximo de los tiles del mapa"
+
+msgid "Maximum map zoom"
+msgstr "Zoom máximo del mapa"
+
+msgid "Generate the persistent WebP tile pyramid used by the live map. Requires restarting the app to start or stop generation."
+msgstr "Genera la pirámide persistente de tiles WebP usada por el mapa en vivo. Requiere reiniciar la aplicación para empezar o detener la generación."
+
+msgid "Tile size in pixels: 256 or 512. Changing it regenerates the pyramid on the next app start."
+msgstr "Tamaño del tile en píxeles: 256 o 512. Al cambiarlo se regenera la pirámide en el siguiente arranque."
+
+msgid "Maximum generated pyramid width in pixels. Higher values add detail and levels but take more CPU/disk. Default: 10240. Requires app restart to regenerate."
+msgstr "Ancho máximo generado de la pirámide en píxeles. Valores mayores añaden detalle y niveles, pero consumen más CPU/disco. Por defecto: 10240. Requiere reiniciar la aplicación para regenerar."
+
+msgid "Maximum client zoom multiplier. Default: 12. Higher values may look blurry beyond the generated tile resolution."
+msgstr "Multiplicador máximo de zoom del cliente. Por defecto: 12. Valores mayores pueden verse borrosos por encima de la resolución generada."
+
+msgid "Click two points on the map to measure."
+msgstr "Haz clic en dos puntos del mapa para medir."
+
+msgid "Now click the second point."
+msgstr "Ahora haz clic en el segundo punto."
+
 msgid "Profile update"
 msgstr "Actualización del perfil"
 

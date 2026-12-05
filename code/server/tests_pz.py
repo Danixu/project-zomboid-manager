@@ -49,6 +49,7 @@ from . import (
     workshop,
 )
 from .models import AppSetting, AuditLog, PzMetricSample, SystemMetricSample
+from .tests_support import make_backup_files
 
 # ruff: noqa: F401,F403
 # Shared test imports; split modules live under server/.
@@ -625,41 +626,41 @@ class BackupsTests(TestCase):
                 backups.delete_backup('manual', path.name)
             self.assertFalse(path.exists())
 
-    def test_manual_retention_keeps_newest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp)
-            manual = cache / 'backups' / 'manual'
-            manual.mkdir(parents=True)
-            now = time.time()
-            for index in range(4):
-                path = manual / f'manual_2026010{index}_000000.zip'
-                path.write_bytes(b'x')
-                os.utime(path, (now + index, now + index))
+    def test_manual_retention_policies(self):
+        with self.subTest('keep newest'):
+            with tempfile.TemporaryDirectory() as tmp:
+                cache = Path(tmp)
+                manual = cache / 'backups' / 'manual'
+                make_backup_files(cache, 'manual', 4)
+                with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                     override_settings(PZ_BACKUP_MANUAL_KEEP=2):
+                    removed = backups.prune_backups('manual')
+                self.assertEqual(removed, 2)
+                self.assertEqual(
+                    {path.name for path in manual.glob('*.zip')},
+                    {
+                        'manual_20260102_000000.zip',
+                        'manual_20260103_000000.zip',
+                    },
+                )
 
-            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
-                 override_settings(PZ_BACKUP_MANUAL_KEEP=2):
-                removed = backups.prune_backups('manual')
-
-            self.assertEqual(removed, 2)
-            remaining = {path.name for path in manual.glob('*.zip')}
-            self.assertEqual(
-                remaining,
-                {
-                    'manual_20260102_000000.zip',
-                    'manual_20260103_000000.zip',
-                },
-            )
+        with self.subTest('zero keeps all'):
+            with tempfile.TemporaryDirectory() as tmp:
+                cache = Path(tmp)
+                manual = cache / 'backups' / 'manual'
+                make_backup_files(cache, 'manual', 3)
+                with mock.patch('server.pz_config._cache_dir', return_value=cache), \
+                     override_settings(PZ_BACKUP_MANUAL_KEEP=0):
+                    self.assertEqual(backups.prune_backups('manual'), 0)
+                self.assertEqual(len(list(manual.glob('*.zip'))), 3)
 
     def test_uploaded_retention_and_startup_are_independent(self):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
+            make_backup_files(cache, 'uploaded', 3)
+            make_backup_files(cache, 'startup', 3)
             uploaded = cache / 'backups' / 'uploaded'
             startup = cache / 'backups' / 'startup'
-            uploaded.mkdir(parents=True)
-            startup.mkdir(parents=True)
-            for index in range(3):
-                (uploaded / f'upload_2026010{index}_file.zip').write_bytes(b'x')
-                (startup / f'backup_{index}.zip').write_bytes(b'x')
 
             with mock.patch('server.pz_config._cache_dir', return_value=cache), \
                  override_settings(
@@ -672,20 +673,6 @@ class BackupsTests(TestCase):
             self.assertEqual(len(list(uploaded.glob('*.zip'))), 1)
             # PZ automatic backups are rotated by PZ itself (BackupsCount).
             self.assertEqual(len(list(startup.glob('*.zip'))), 3)
-
-    def test_retention_zero_keeps_all(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp)
-            manual = cache / 'backups' / 'manual'
-            manual.mkdir(parents=True)
-            for index in range(3):
-                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
-
-            with mock.patch('server.pz_config._cache_dir', return_value=cache), \
-                 override_settings(PZ_BACKUP_MANUAL_KEEP=0):
-                self.assertEqual(backups.prune_backups('manual'), 0)
-
-            self.assertEqual(len(list(manual.glob('*.zip'))), 3)
 
     def test_retention_comes_from_application_settings(self):
         AppSetting.objects.update_or_create(
@@ -700,10 +687,7 @@ class BackupsTests(TestCase):
     def test_list_backups_applies_manual_retention(self):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
-            manual = cache / 'backups' / 'manual'
-            manual.mkdir(parents=True)
-            for index in range(3):
-                (manual / f'manual_2026010{index}_000000.zip').write_bytes(b'x')
+            make_backup_files(cache, 'manual', 3)
 
             with mock.patch('server.pz_config._cache_dir', return_value=cache), \
                  override_settings(PZ_BACKUP_MANUAL_KEEP=1):

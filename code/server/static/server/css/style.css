@@ -879,10 +879,14 @@ body.page-rcon .card { width: 100%; max-width: none; }
 }
 .cfg-section.backups .cfg-bool,
 .cfg-section.metrics .cfg-bool { grid-column: 1 / -1; }
+/* App settings → Map: checkbox on its own row, three inputs below. */
+.cfg-section.map { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cfg-section.map .cfg-bool { grid-column: 1 / -1; }
 @media (max-width: 30rem) {
   .cfg-section { grid-template-columns: 1fr; }
   .cfg-section.backups,
-  .cfg-section.metrics { grid-template-columns: 1fr; }
+  .cfg-section.metrics,
+  .cfg-section.map { grid-template-columns: 1fr; }
   .page-server-config .content > .card, .page-app-settings .content > .card, .page-profile .content > .card { max-width: 100%; }
 }
 
@@ -1291,6 +1295,8 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-map-canvas { position: relative; width: 100%; min-width: 100%; line-height: 0; }
 .pz-map-canvas img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .pz-map-grid { position: absolute; inset: 0; background-color: #101713; background-image: linear-gradient(rgba(143,181,55,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(143,181,55,.13) 1px, transparent 1px); background-size: 5% 5%; }
+.pz-map-tile-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pz-map-tile { position: absolute; display: block; user-select: none; -webkit-user-drag: none; }
 .pz-map-markers { position: absolute; inset: 0; pointer-events: none; }
 .pz-marker { position: absolute; transform: translate(-50%, -50%); z-index: 2; pointer-events: auto; cursor: pointer; }
 .pz-marker-dot { display: block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(0,0,0,.55); background: var(--ok); box-shadow: 0 0 0 2px rgba(143,181,55,.25); }
@@ -1317,13 +1323,18 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pz-marker.pz-z-4 .pz-marker-dot { border-color: #b5231f; }
 
 .pz-map-trails, .pz-map-measure { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pz-map-trails { z-index: 0; }
+.pz-map-measure { z-index: 4; }
 .pz-map-trail { fill: none; stroke: var(--accent-2); stroke-width: .35; opacity: .38; vector-effect: non-scaling-stroke; }
 .pz-map-measure-line { stroke: var(--danger-2); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
+.pz-map-measure-point { fill: var(--danger-2); stroke: #fff; stroke-width: .2; vector-effect: non-scaling-stroke; }
+.pz-map-viewport.is-measuring { cursor: crosshair; }
+#pz-map-measure.is-active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-2); }
 .pz-map-measure-label {
   position: absolute; transform: translate(-50%, -50%); z-index: 5;
   background: rgba(12,16,14,.92); color: #fff; border: 1px solid var(--border-strong);
-  border-radius: 4px; padding: .15rem .4rem; font-size: .7rem; white-space: nowrap;
-  pointer-events: none;
+  border-radius: 4px; padding: .2rem .45rem; font-size: .72rem; line-height: 1.35;
+  white-space: nowrap; pointer-events: none; box-sizing: border-box;
 }
 .pz-map-minimap {
   position: absolute; right: .6rem; bottom: .6rem; width: 9rem; z-index: 6;

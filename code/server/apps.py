@@ -37,6 +37,24 @@ class ServerConfig(AppConfig):
 
             logging.getLogger(__name__).exception('metrics sampler failed to start')
 
+        # Make sure persistent media directories exist before the samplers and
+        # the tile generator start writing to them.
+        from . import storage_setup
+
+        storage_setup.ensure_directories()
+
+        # Generate the persistent map tile pyramid once per map version.
+        from . import pz_tiles
+
+        try:
+            pz_tiles.ensure_async()
+        except Exception:  # noqa: BLE001 - tile generation must never block startup
+            import logging
+
+            logging.getLogger(__name__).exception(
+                'Map tile generation failed to start'
+            )
+
         # Start automatic manager database backups (SQLite/pg_dump/mysqldump).
         from . import db_backup_scheduler
 

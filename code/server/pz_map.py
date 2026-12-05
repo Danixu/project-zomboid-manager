@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 CELL_SIZE = 300.0  # worldmap.xml/image cell grid (PZ CellGrid300)
 PREVIEW_MAX_WIDTH = 2200
+PREVIEW_WIDTHS = (768, 1600, 2200)
+DEFAULT_PREVIEW_WIDTH = 768
 MAX_VEHICLES = 3000
 DEFAULT_MAP = 'Muldraugh, KY'
 
@@ -247,7 +249,33 @@ def image_size(path: Path | None) -> tuple[int, int] | None:
         return None
 
 
-def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) -> Path | None:
+def preview_width(value) -> int:
+    """Return one of the allowed preview widths."""
+    try:
+        width = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_PREVIEW_WIDTH
+    return width if width in PREVIEW_WIDTHS else DEFAULT_PREVIEW_WIDTH
+
+
+def _prune_previews(cache_dir: Path, key: str, mtime: int) -> None:
+    """Drop preview variants from older map versions."""
+    keep_prefix = f'{key}-{mtime}-'
+    try:
+        for path in cache_dir.glob(f'{key}-*.webp'):
+            if not path.name.startswith(keep_prefix):
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
+def preview_path(
+    name: str | None = None,
+    max_width: int = DEFAULT_PREVIEW_WIDTH,
+) -> Path | None:
     source = map_image_path(name)
     if source is None:
         return None
@@ -255,9 +283,11 @@ def preview_path(name: str | None = None, max_width: int = PREVIEW_MAX_WIDTH) ->
         mtime = int(source.stat().st_mtime)
     except OSError:
         return None
+    max_width = preview_width(max_width)
     cache_dir = Path(settings.MEDIA_ROOT) / 'map-previews'
     key = hashlib.sha1(str(source).encode('utf-8')).hexdigest()[:10]
     destination = cache_dir / f'{key}-{mtime}-{max_width}.webp'
+    _prune_previews(cache_dir, key, mtime)
     if destination.is_file():
         return destination
 

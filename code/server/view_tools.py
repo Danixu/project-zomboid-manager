@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from urllib.parse import quote
@@ -8,7 +10,12 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import DatabaseError
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponseNotModified,
+    JsonResponse,
+)
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -331,18 +338,41 @@ def pz_map_data(request):
         mtime = f'{int(source.stat().st_mtime)}-webp' if source else '0-webp'
     except OSError:
         mtime = '0-webp'
+    from . import pz_tiles
+
+    tile_state = pz_tiles.status(data['map_name'])
+    data['tiles'] = {
+        **tile_state,
+        'tile_size': pz_tiles.tile_size(),
+        'max_zoom': pz_tiles.max_zoom(),
+        'base_url': reverse('server:pz-map-tiles-status'),
+        'manifest': pz_tiles.manifest(
+            data['map_name'], tile_state.get('version')
+        ),
+    }
     data['image_url'] = reverse('server:pz-map-image')
     data['image_mtime'] = mtime
-    return JsonResponse(data)
+    payload = json.dumps(data, sort_keys=True, default=str)
+    etag = '"' + hashlib.sha1(payload.encode('utf-8')).hexdigest() + '"'
+    if request.headers.get('If-None-Match') == etag:
+        response = HttpResponseNotModified()
+        response['ETag'] = etag
+        response['Cache-Control'] = 'private, max-age=2'
+        return response
+    response = JsonResponse(data, json_dumps_params={'sort_keys': True})
+    response['ETag'] = etag
+    response['Cache-Control'] = 'private, max-age=2'
+    return response
 
 
 @login_required
 @permission_required(PZ_MAP_PERM, raise_exception=True)
 def pz_map_image(request):
-    """Cached JPEG preview of the configured map (generated on first use)."""
+    """Cached WebP preview of the configured map (generated on first use)."""
     from . import pz_map as pz_map_module
 
-    path = pz_map_module.preview_path()
+    width = pz_map_module.preview_width(request.GET.get('w'))
+    path = pz_map_module.preview_path(max_width=width)
     if path is None:
         raise Http404(_('Map preview not available.'))
     try:
@@ -350,7 +380,44 @@ def pz_map_image(request):
     except OSError:
         raise Http404(_('Map preview not available.'))
     response = FileResponse(handle, content_type='image/webp')
-    response['Cache-Control'] = 'public, max-age=3600'
+    # The URL carries the map version and the width, so the content is immutable.
+    response['Cache-Control'] = 'public, max-age=315360000, immutable'
+    return response
+
+
+@login_required
+@permission_required(PZ_MAP_PERM, raise_exception=True)
+def pz_map_tiles_status(request):
+    """Current map tile generation state and manifest."""
+    from . import pz_map as pz_map_module
+    from . import pz_tiles
+
+    name = (request.GET.get('map') or pz_map_module.map_name()).strip()
+    state = pz_tiles.status(name)
+    return JsonResponse({
+        **state,
+        'tile_size': pz_tiles.tile_size(),
+        'max_zoom': pz_tiles.max_zoom(),
+        'manifest': pz_tiles.manifest(name, state.get('version')),
+        'maps': pz_tiles.configured_maps(),
+    })
+
+
+@login_required
+@permission_required(PZ_MAP_PERM, raise_exception=True)
+def pz_map_tile(request, key: str, version: str, z: int, x: int, y: int):
+    """Serve one immutable WebP tile."""
+    from . import pz_tiles
+
+    path = pz_tiles.tile_path(key, version, z, x, y)
+    if path is None:
+        raise Http404(_('Map tile not found.'))
+    try:
+        handle = open(path, 'rb')
+    except OSError:
+        raise Http404(_('Map tile not found.'))
+    response = FileResponse(handle, content_type='image/webp')
+    response['Cache-Control'] = 'public, max-age=315360000, immutable'
     return response
 
 

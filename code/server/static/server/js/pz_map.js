@@ -9,6 +9,7 @@
 
   var POLL_MS = 5000;
   var MAX_VEHICLE_MARKERS = 800;
+  var MAX_ZOOM = 12;
   var CELL_SIZE = 300;
   var TRAIL_LIMIT = 24;
   var CLUSTER_ZOOM = 1.8;
@@ -46,7 +47,9 @@
     units: ds.i18nUnits || 'units',
     cells: ds.i18nCells || 'cells',
     inMeta: ds.i18nInMeta || 'In meta',
-    vehicles: ds.i18nVehicles || 'Vehicles'
+    vehicles: ds.i18nVehicles || 'Vehicles',
+    measureStart: ds.i18nMeasureStart || 'Click two points on the map to measure.',
+    measureSecond: ds.i18nMeasureSecond || 'Now click the second point.'
   };
 
   var prefs = window.pzPrefs || {
@@ -57,6 +60,7 @@
   var canvas = el('pz-map-canvas');
   var image = el('pz-map-image');
   var grid = el('pz-map-grid');
+  var tileLayer = el('pz-map-tile-layer');
   var markers = el('pz-map-markers');
   var trailsSvg = el('pz-map-trails');
   var measureSvg = el('pz-map-measure-layer');
@@ -82,15 +86,20 @@
   var noteEl = el('pz-map-note');
   var followNote = el('pz-map-follow-note');
   var cursorEl = el('pz-map-cursor');
+  var measureHint = el('pz-map-measure-hint');
   var emptyEl = el('pz-map-empty');
   var bodyEl = el('pz-map-players-body');
 
   var state = {
     data: null,
     zoom: 1,
+    maxZoom: MAX_ZOOM,
     imageLoaded: false,
     imageError: false,
     imageKey: null,
+    imageUrl: '',
+    imageVersion: '',
+    imageWidth: null,
     showPlayers: true,
     showVehicles: true,
     onlineOnly: false,
@@ -105,6 +114,8 @@
     restored: false,
     savedScroll: { x: 0, y: 0 },
     markerElements: [],
+    tiles: null,
+    tileKey: '',
     trails: {},
     dragMoved: false,
     saveTimer: null,
@@ -135,6 +146,29 @@
     if (badgeLabel) badgeLabel.textContent = label;
   }
 
+  function previewWidthForZoom() {
+    if (state.zoom >= 4) return 2200;
+    if (state.zoom >= 2) return 1600;
+    return 768;
+  }
+
+  function updateImageSource(force) {
+    if (!image || !state.imageUrl) return;
+    var width = previewWidthForZoom();
+    if (!force && state.imageWidth === width) return;
+    state.imageWidth = width;
+    var src = state.imageUrl + '?v=' + encodeURIComponent(state.imageVersion || '') +
+      '&w=' + width;
+    if (image.getAttribute('src') !== src) {
+      state.imageLoaded = false;
+      image.src = src;
+    }
+    if (minimapImg) {
+      minimapImg.src = state.imageUrl + '?v=' +
+        encodeURIComponent(state.imageVersion || '') + '&w=768';
+    }
+  }
+
   function applyZoom() {
     if (!canvas) return;
     canvas.style.width = (state.zoom * 100) + '%';
@@ -143,11 +177,13 @@
       canvas.classList.toggle('show-labels', state.labels || state.zoom >= LABEL_ZOOM);
       canvas.classList.toggle('show-vehicle-labels', state.vehicleLabels);
     }
+    updateImageSource(false);
+    renderTiles();
     updateMinimap();
   }
 
   function setZoom(value, clientX, clientY) {
-    var next = clamp(value, 1, 6);
+    var next = clamp(value, 1, state.maxZoom);
     if (Math.abs(next - state.zoom) < 0.001) return;
     var vpRect = viewport.getBoundingClientRect();
     var px = clientX === undefined ? vpRect.width / 2 : clientX - vpRect.left;
@@ -160,6 +196,7 @@
     applyZoom();
     viewport.scrollLeft = worldX * canvas.offsetWidth - px;
     viewport.scrollTop = worldY * canvas.offsetHeight - py;
+    if (state.data) renderMarkers(state.data);
     updateMinimap();
     scheduleCull();
     saveState();
@@ -185,11 +222,12 @@
     }
     if (state.imageKey !== key) {
       state.imageKey = key;
+      state.imageUrl = data.image_url;
+      state.imageVersion = data.image_mtime || '';
       state.imageLoaded = false;
       state.imageError = false;
-      var src = data.image_url + '?v=' + encodeURIComponent(data.image_mtime || '');
-      if (image.getAttribute('src') !== src) image.src = src;
-      if (minimapImg) minimapImg.src = src;
+      state.imageWidth = null;
+      updateImageSource(true);
     }
     image.hidden = false;
     if (grid) grid.hidden = true;
@@ -336,6 +374,76 @@
       }
     });
     return marker;
+  }
+
+  function setTiles(data) {
+    state.tiles = data.tiles || null;
+    if (state.tiles && state.tiles.max_zoom) {
+      var configured = Number(state.tiles.max_zoom);
+      if (configured >= 1) {
+        state.maxZoom = configured;
+        if (state.zoom > state.maxZoom) state.zoom = state.maxZoom;
+      }
+    }
+    state.tileKey = '';
+    renderTiles();
+  }
+
+  function renderTiles() {
+    if (!tileLayer) return;
+    var tiles = state.tiles;
+    var manifest = tiles && tiles.manifest;
+    if (!tiles || tiles.status !== 'ready' || !manifest || !manifest.levels) {
+      tileLayer.hidden = true;
+      while (tileLayer.firstChild) tileLayer.removeChild(tileLayer.firstChild);
+      state.tileKey = '';
+      return;
+    }
+    tileLayer.hidden = false;
+    var width = canvas.offsetWidth || 1;
+    var height = canvas.offsetHeight || 1;
+    var levels = manifest.levels || [];
+    var level = levels[levels.length - 1];
+    for (var i = 0; i < levels.length; i++) {
+      if (levels[i].width >= width) {
+        level = levels[i];
+        break;
+      }
+    }
+    if (!level) return;
+    var cols = level.cols;
+    var rows = level.rows;
+    var left = (viewport.scrollLeft / width) * cols;
+    var top = (viewport.scrollTop / height) * rows;
+    var right = ((viewport.scrollLeft + viewport.clientWidth) / width) * cols;
+    var bottom = ((viewport.scrollTop + viewport.clientHeight) / height) * rows;
+    var x0 = Math.max(0, Math.floor(left) - 1);
+    var y0 = Math.max(0, Math.floor(top) - 1);
+    var x1 = Math.min(cols - 1, Math.ceil(right) + 1);
+    var y1 = Math.min(rows - 1, Math.ceil(bottom) + 1);
+    var key = level.z + ':' + x0 + ':' + y0 + ':' + x1 + ':' + y1;
+    if (key === state.tileKey) return;
+    state.tileKey = key;
+    while (tileLayer.firstChild) tileLayer.removeChild(tileLayer.firstChild);
+    var base = (tiles.base_url || '') +
+      encodeURIComponent(tiles.key || '') + '/' +
+      encodeURIComponent(tiles.version || '');
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        var tile = document.createElement('img');
+        tile.className = 'pz-map-tile';
+        tile.alt = '';
+        tile.loading = 'eager';
+        tile.draggable = false;
+        tile.style.left = (x / cols * 100) + '%';
+        tile.style.top = (y / rows * 100) + '%';
+        tile.style.width = (100 / cols) + '%';
+        tile.style.height = (100 / rows) + '%';
+        tile.src = base + '/' + level.z + '/' + x + '/' + y + '.webp';
+        tile.addEventListener('error', function () { this.hidden = true; });
+        tileLayer.appendChild(tile);
+      }
+    }
   }
 
   function renderMarkers(data) {
@@ -613,6 +721,7 @@
     setBadge(data.running ? 'ok' : 'danger', data.running ? T.live : T.offline);
     updateTrails(filteredPlayers(data));
     setImage(data);
+    setTiles(data);
     if (canvas) {
       var b = data.bounds || {};
       var width = Math.max(1, (b.max_x - b.min_x + 1) || 66);
@@ -708,36 +817,54 @@
     });
   }
 
+  function measurePoint(left, top) {
+    var point = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    point.setAttribute('cx', left);
+    point.setAttribute('cy', top);
+    point.setAttribute('r', '0.8');
+    point.setAttribute('class', 'pz-map-measure-point');
+    measureSvg.appendChild(point);
+  }
+
   function drawMeasure() {
     if (!measureSvg) return;
     while (measureSvg.firstChild) measureSvg.removeChild(measureSvg.firstChild);
     if (measureLabel) measureLabel.hidden = true;
-    if (!state.measurePoints.length) return;
     var points = state.measurePoints;
-    if (points.length === 2) {
-      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', points[0].left);
-      line.setAttribute('y1', points[0].top);
-      line.setAttribute('x2', points[1].left);
-      line.setAttribute('y2', points[1].top);
-      line.setAttribute('class', 'pz-map-measure-line');
-      measureSvg.appendChild(line);
-      var a = worldFromPercent(points[0].left, points[0].top);
-      var b = worldFromPercent(points[1].left, points[1].top);
-      var distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (measureLabel) {
-        measureLabel.hidden = false;
-        measureLabel.textContent = Math.round(distance) + ' ' + T.units + ' · ' +
-          (distance / CELL_SIZE).toFixed(1) + ' ' + T.cells;
-        measureLabel.style.left = ((points[0].left + points[1].left) / 2) + '%';
-        measureLabel.style.top = ((points[0].top + points[1].top) / 2) + '%';
-      }
+    if (state.measure && measureHint) {
+      measureHint.textContent = points.length ? T.measureSecond : T.measureStart;
+    } else if (measureHint) {
+      measureHint.textContent = '';
     }
+    if (!points.length) return;
+    measurePoint(points[0].left, points[0].top);
+    if (points.length === 1) return;
+    var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', points[0].left);
+    line.setAttribute('y1', points[0].top);
+    line.setAttribute('x2', points[1].left);
+    line.setAttribute('y2', points[1].top);
+    line.setAttribute('class', 'pz-map-measure-line');
+    measureSvg.appendChild(line);
+    measurePoint(points[1].left, points[1].top);
+    var a = worldFromPercent(points[0].left, points[0].top);
+    var b = worldFromPercent(points[1].left, points[1].top);
+    var distance = Math.hypot(a.x - b.x, a.y - b.y);
+    if (measureLabel) {
+      measureLabel.hidden = false;
+      measureLabel.textContent = Math.round(distance) + ' ' + T.units + ' · ' +
+        (distance / CELL_SIZE).toFixed(1) + ' ' + T.cells;
+      measureLabel.style.left = ((points[0].left + points[1].left) / 2) + '%';
+      measureLabel.style.top = ((points[0].top + points[1].top) / 2) + '%';
+    }
+    if (measureHint) measureHint.textContent = T.measureStart;
   }
 
   function toggleMeasure() {
     state.measure = !state.measure;
     state.measurePoints = [];
+    state.dragMoved = false;
+    viewport.classList.toggle('is-measuring', state.measure);
     drawMeasure();
     var button = el('pz-map-measure');
     if (button) {
@@ -765,7 +892,7 @@
     var saved = prefs.get('map.state', {});
     var hash = parseHash();
     var merged = Object.assign({}, saved, hash);
-    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, 6);
+    state.zoom = clamp(parseFloat(merged.zoom) || 1, 1, state.maxZoom);
     state.showPlayers = boolValue(merged.players, true);
     state.showVehicles = boolValue(merged.vehicles, true);
     state.onlineOnly = boolValue(merged.online, false);
@@ -878,6 +1005,8 @@
   function removeMeasure() {
     state.measure = false;
     state.measurePoints = [];
+    state.dragMoved = false;
+    if (viewport) viewport.classList.remove('is-measuring');
     drawMeasure();
     var button = el('pz-map-measure');
     if (button) {
@@ -963,6 +1092,7 @@
     viewport.addEventListener('mousemove', updateCursor);
     viewport.addEventListener('mouseleave', function () { if (cursorEl) cursorEl.textContent = '—'; });
     viewport.addEventListener('scroll', function () {
+      renderTiles();
       updateMinimap();
       scheduleCull();
       saveState();
@@ -977,7 +1107,11 @@
 
     var drag = null;
     viewport.addEventListener('mousedown', function (event) {
-      if (event.button !== 0 || state.measure) return;
+      if (event.button !== 0) return;
+      if (state.measure) {
+        state.dragMoved = false;
+        return;
+      }
       drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
       state.dragMoved = false;
       viewport.classList.add('is-dragging');

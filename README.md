@@ -407,6 +407,7 @@ Changed in **Application settings**. These affect the manager, not the PZ server
 - Metric intervals.
 - Prometheus.
 - Backup schedule and retention.
+- Map tile generation, tile resolution and maximum zoom.
 - Audit log retention (default 90 days).
 - Optional Steam API key.
 
@@ -490,8 +491,8 @@ Entries are kept for **90 days** by default. Change
 `AUDIT_LOG_RETENTION_DAYS` in **Application settings → Audit**; the minimum is
 1 day. Old entries are pruned automatically as new ones are written.
 
-Manager logs (the Python/Django loggers, including the errors reviewed in
-IMP-015) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
+Manager logs (the Python/Django loggers, including the errors shown in the
+Application logs view) are written to `/app/data/logs/manager.log` and rotated at **5 MB,
 keeping 5 files** by default. The size and number of rotated files are editable
 in **Application settings → Logs** and apply immediately. They are available
 under **Application logs**, with its own `server.view_application_logs`
@@ -569,6 +570,17 @@ The image includes:
 | `GUNICORN_THREADS` | Threads, default `32` (each SSE stream uses one) |
 | `GUNICORN_TIMEOUT` | Timeout, default `300` |
 | `GUNICORN_GRACEFUL_TIMEOUT` | Graceful shutdown, default `120` |
+| `MAP_TILES_ENABLED` | Generate the persistent map tile pyramid, default `1` |
+| `MAP_TILES_TILE_SIZE` | Tile size, `256` or `512`, default `256` |
+| `MAP_TILES_MAX_WIDTH` | Maximum generated map width, default `10240` |
+| `MAP_TILES_MAX_ZOOM` | Maximum client zoom, default `12` |
+
+Pregenerate the map tile pyramid manually (avoids the first-start CPU spike):
+
+```bash
+docker compose exec web python manage.py generate_map_tiles
+docker compose exec web python manage.py generate_map_tiles --map "Muldraugh, KY" --force
+```
 
 Plain HTTP deployments (including `http://localhost:8000`) keep the secure
 cookies and SSL redirect off by default. Behind an HTTPS reverse proxy set
@@ -718,7 +730,8 @@ python manage.py compilemessages
         ├── pz_ini_editor.py    INI editor
         ├── pz_sandbox.py       SandboxVars editor
         ├── pz_users.py         Users, roles and bans
-        ├── pz_map.py           Live map
+        ├── pz_map.py           Live map, previews and bounds
+        ├── pz_tiles.py         Persistent map tile pyramid generation
         ├── pz_content.py       Items and recipes
         ├── backups.py          PZ world backups
         ├── db_backup.py        Manager DB backups (SQLite/PostgreSQL/MariaDB)

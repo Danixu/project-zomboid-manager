@@ -251,6 +251,7 @@ class PzMapTests(TestCase):
         self.assertContains(response, 'pz-map-search')
         self.assertContains(response, 'pz-map-vehicle-labels')
         self.assertContains(response, 'pz-map-measure')
+        self.assertContains(response, 'pz-map-measure-hint')
         self.assertContains(response, 'pz-map-export-png')
         self.assertContains(response, 'data-legend="in_meta"')
 
@@ -358,6 +359,76 @@ class PzMapTests(TestCase):
         self.assertIsNone(data['players'][0]['online'])
         self.assertFalse(data['online_known'])
 
+    def test_tile_pyramid_generation(self):
+        from PIL import Image
+
+        from . import pz_tiles
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'worldmap.png'
+            Image.new('RGB', (600, 400), (10, 20, 30)).save(source)
+            tiles = Path(tmp) / 'tiles'
+            with override_settings(
+                MAP_TILES_DIR=tiles,
+                MAP_TILES_MAX_WIDTH=512,
+                MAP_TILES_TILE_SIZE=256,
+            ):
+                name = 'Muldraugh, KY'
+                version = pz_tiles._version_key(name, source, None)
+                pz_tiles._generate(name, source, None, version)
+                manifest = pz_tiles.manifest(name, version)
+                key = pz_tiles.map_key(name)
+                tile = pz_tiles.tile_path(
+                    key, version, manifest['max_level'], 0, 0,
+                )
+                tile_x = pz_tiles.tile_path(
+                    key, version, manifest['max_level'], 1, 0,
+                )
+                current = pz_tiles.current_version(name)
+
+        self.assertEqual(current, version)
+        self.assertGreaterEqual(manifest['max_level'], 1)
+        self.assertTrue(tile is not None)
+        self.assertTrue(tile_x is not None)
+
+    def test_configured_maps_covers_all_profiles(self):
+        from . import pz_tiles
+
+        def ini(profile):
+            return {'Map': 'Muldraugh, KY' if profile == 'p1' else 'Raven Creek'}
+
+        with mock.patch('server.pz_map.map_name', return_value='Muldraugh, KY'), \
+             mock.patch('server.pz_config.list_server_inis', return_value=['p1', 'p2']), \
+             mock.patch('server.pz_config.read_server_ini', side_effect=ini), \
+             mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
+            maps = pz_tiles.configured_maps()
+        self.assertEqual(maps, ['Muldraugh, KY', 'Raven Creek'])
+
+    def test_generate_map_tiles_command(self):
+        from . import pz_tiles
+
+        result = {'map': 'Muldraugh, KY', 'status': 'ready', 'version': 'v1', 'error': ''}
+        with mock.patch('server.pz_tiles.configured_maps', return_value=['Muldraugh, KY']), \
+             mock.patch('server.pz_tiles.generate_sync', return_value=[result]) as generate:
+            call_command('generate_map_tiles', '--map', 'Muldraugh, KY', verbosity=0)
+        generate.assert_called_once_with(['Muldraugh, KY'], force=False)
+
+    def test_tile_endpoint_serves_immutable_tile(self):
+        user = get_user_model().objects.create_user(username='maptile', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'maps' / 'abcdef012345' / 'version' / '1' / '0'
+            path.mkdir(parents=True)
+            (path / '0.webp').write_bytes(b'webp')
+            with override_settings(MAP_TILES_DIR=Path(tmp)):
+                response = self.client.get(reverse(
+                    'server:pz-map-tile',
+                    args=['abcdef012345', 'version', 1, 0, 0],
+                ))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('immutable', response['Cache-Control'])
+
     def test_percent_outside_bounds(self):
         bounds = {'min_x': 0, 'max_x': 65, 'min_y': 0, 'max_y': 52}
         pos = pz_map._percent(-300, 300 * 100, bounds)
@@ -386,6 +457,43 @@ class PzMapTests(TestCase):
         self.assertEqual(data.json()['player_count'], 0)
         self.assertEqual(image.status_code, 404)
 
+    def test_map_preview_widths_and_immutable_cache(self):
+        user = get_user_model().objects.create_user(username='mapprev', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        with tempfile.TemporaryDirectory() as tmp:
+            preview = Path(tmp) / 'preview.webp'
+            preview.write_bytes(b'webp')
+            with mock.patch('server.pz_map.preview_path', return_value=preview) as path:
+                response = self.client.get(reverse('server:pz-map-image'))
+                self.assertEqual(response.status_code, 200)
+                path.assert_called_with(max_width=768)
+                self.assertIn('immutable', response['Cache-Control'])
+                self.client.get(reverse('server:pz-map-image'), {'w': '9999'})
+                path.assert_called_with(max_width=768)
+
+    def test_map_data_supports_etag(self):
+        user = get_user_model().objects.create_user(username='mapetag', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='view_live_map'))
+        self.client.force_login(user)
+        data = {
+            'map_name': 'Muldraugh, KY', 'map_available': False,
+            'image_size': None, 'bounds': {},
+            'players': [], 'player_count': 0, 'vehicles': [],
+            'vehicle_count': 0, 'vehicles_truncated': False,
+            'running': False, 'servername': 'servertest',
+        }
+        with mock.patch('server.pz_map.snapshot', return_value=data), \
+             mock.patch('server.pz_map.map_image_path', return_value=None):
+            first = self.client.get(reverse('server:pz-map-data'))
+            etag = first['ETag']
+            second = self.client.get(
+                reverse('server:pz-map-data'),
+                HTTP_IF_NONE_MATCH=etag,
+            )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 304)
+
     def test_map_image_is_emitted_before_ajax_data(self):
         user = get_user_model().objects.create_user(username='mapimg', password='x')
         user.user_permissions.add(Permission.objects.get(codename='view_server_status'))
@@ -394,7 +502,7 @@ class PzMapTests(TestCase):
         with mock.patch('server.pz_map.map_image_path', return_value=Path('/tmp/worldmap.png')):
             response = self.client.get(reverse('server:pz-map'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'src="/pz-map/image/?v=0-webp"')
+        self.assertContains(response, 'src="/pz-map/image/?v=0-webp&w=768"')
 
     def test_map_requires_live_map_permission(self):
         user = get_user_model().objects.create_user(username='map2', password='x')
@@ -403,6 +511,42 @@ class PzMapTests(TestCase):
         self.assertEqual(self.client.get(reverse('server:pz-map')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-data')).status_code, 403)
         self.assertEqual(self.client.get(reverse('server:pz-map-image')).status_code, 403)
+
+
+class StorageSetupTests(TestCase):
+    def test_creates_media_directories(self):
+        from . import storage_setup
+
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp) / 'media'
+            with override_settings(
+                MEDIA_ROOT=media,
+                MAP_TILES_DIR=media / 'map-tiles',
+            ):
+                created = storage_setup.ensure_directories()
+
+            expected = [
+                media,
+                media / 'avatars',
+                media / 'map-previews',
+                media / 'map-tiles',
+                media / 'map-tiles' / 'maps',
+            ]
+            self.assertEqual(created, expected)
+            for directory in expected:
+                self.assertTrue(directory.is_dir())
+
+    def test_read_only_media_does_not_raise(self):
+        from . import storage_setup
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             override_settings(
+                 MEDIA_ROOT=Path(tmp) / 'media',
+                 MAP_TILES_DIR=Path(tmp) / 'map-tiles',
+             ), \
+             mock.patch('pathlib.Path.mkdir', side_effect=PermissionError), \
+             self.assertLogs('server.storage_setup', level='WARNING'):
+            self.assertEqual(storage_setup.ensure_directories(), [])
 
 
 class MediaServingTests(TestCase):
