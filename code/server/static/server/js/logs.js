@@ -21,6 +21,7 @@
   };
 
   var feedUrl = ds.feedUrl;
+  var streamUrl = ds.streamUrl || '';
   var downloadUrl = ds.downloadUrl || '';
   var sourceSelect = document.getElementById('logs-source');
   var logPathEl = document.getElementById('log-path');
@@ -153,6 +154,54 @@
     if (text && window.pzToast) window.pzToast(text, type);
   }
 
+  var stream = null;
+  var pollTimer = null;
+  function closeStream() {
+    if (stream) {
+      stream.close();
+      stream = null;
+    }
+  }
+
+  function connectStream() {
+    if (!window.EventSource || !streamUrl) {
+      loadFeed('tail');
+      if (!pollTimer) pollTimer = window.setInterval(function () { loadFeed(); }, 1000);
+      return;
+    }
+    closeStream();
+    var url = streamUrl + '?source=' + encodeURIComponent(state.source) +
+      '&lines=' + encodeURIComponent(state.linesTarget);
+    stream = new EventSource(url);
+    stream.addEventListener('init', function (event) {
+      var data = JSON.parse(event.data);
+      state.lines = data.lines || [];
+      state.total = Number(data.total) || state.lines.length;
+      state.hasMore = state.total > state.linesTarget;
+      if (data.cursor) state.cursor = data.cursor;
+      if (data.log_path && logPathEl) logPathEl.textContent = data.log_path || '—';
+      state.connected = true;
+      render(false);
+      setLiveBadge();
+    });
+    stream.addEventListener('append', function (event) {
+      var data = JSON.parse(event.data);
+      var lines = data.lines || [];
+      if (!lines.length) return;
+      state.lines = state.lines.concat(lines);
+      if (state.lines.length > state.maxLines) {
+        state.lines = state.lines.slice(-state.maxLines);
+      }
+      state.total += lines.length;
+      if (data.log_path && logPathEl) logPathEl.textContent = data.log_path || '—';
+      state.connected = true;
+      render(false);
+      setLiveBadge();
+    });
+    stream.onopen = function () { state.connected = true; setLiveBadge(); };
+    stream.onerror = function () { state.connected = false; setLiveBadge(); };
+  }
+
   async function loadFeed(mode, notifyUser) {
     if (mode !== 'tail' && (!state.live || document.hidden)) return;
     var useCursor = mode !== 'tail' && !!state.cursor;
@@ -197,7 +246,8 @@
   pauseBtn.addEventListener('click', function () {
     state.live = !state.live;
     setLiveBadge();
-    if (state.live) loadFeed();
+    if (state.live) connectStream();
+    else closeStream();
   });
 
   refreshBtn.addEventListener('click', function () {
@@ -257,7 +307,8 @@
         url.searchParams.set('source', state.source);
         window.history.replaceState({}, '', url.toString());
       } catch (e) { /* ignore */ }
-      loadFeed('tail');
+      if (state.live) connectStream();
+      else loadFeed('tail');
     });
   }
 
@@ -316,7 +367,7 @@
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) loadFeed();
+    if (!document.hidden && state.live) connectStream();
   });
 
   document.addEventListener('keydown', function (event) {
@@ -329,6 +380,5 @@
 
   render(false);
   setLiveBadge();
-  loadFeed('tail');
-  window.setInterval(function () { loadFeed(); }, 1000);
+  connectStream();
 })();

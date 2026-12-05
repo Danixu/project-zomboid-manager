@@ -410,6 +410,23 @@
     loadText();
     var prefs = window.pzPrefs || { get: function (_k, d) { return d; }, set: function () {} };
     var range = el('pz-history-range');
+    var stream = null;
+    function connectStream() {
+      if (!window.EventSource || !root.dataset.streamUrl) return false;
+      if (stream) stream.close();
+      var url = root.dataset.streamUrl;
+      if (range) {
+        url += '?minutes=' + encodeURIComponent(range.value || '60');
+      }
+      stream = new EventSource(url);
+      stream.addEventListener('current', function (event) {
+        try { renderCurrent(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+      });
+      stream.addEventListener('history', function (event) {
+        try { renderHistory(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+      });
+      return true;
+    }
     if (range) {
       var savedRange = prefs.get('pz.status.range', '');
       var hasRange = Array.prototype.some.call(
@@ -419,7 +436,7 @@
       if (hasRange) range.value = savedRange;
       range.addEventListener('change', function () {
         prefs.set('pz.status.range', range.value);
-        refreshHistory();
+        if (!connectStream()) refreshHistory();
       });
     }
     var optionsBtn = el('pz-show-options');
@@ -440,10 +457,12 @@
 
     setText('pz-history-foot', '…');
     checkUpdate();
-    refreshCurrent();
-    refreshHistory();
-    window.setInterval(refreshCurrent, CURRENT_POLL_MS);
-    window.setInterval(refreshHistory, HISTORY_POLL_MS);
+    if (!connectStream()) {
+      refreshCurrent();
+      refreshHistory();
+      window.setInterval(refreshCurrent, CURRENT_POLL_MS);
+      window.setInterval(refreshHistory, HISTORY_POLL_MS);
+    }
   }
 
   if (document.readyState === 'loading') {

@@ -335,6 +335,23 @@
 
     var prefs = window.pzPrefs || { get: function (_k, d) { return d; }, set: function () {} };
     var range = el('metrics-range');
+    var stream = null;
+    function connectStream() {
+      if (!window.EventSource || !r.dataset.streamUrl) return false;
+      if (stream) stream.close();
+      var url = r.dataset.streamUrl;
+      if (range) {
+        url += '?minutes=' + encodeURIComponent(range.value || '60') + '&points=180';
+      }
+      stream = new EventSource(url);
+      stream.addEventListener('current', function (event) {
+        try { renderCurrent(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+      });
+      stream.addEventListener('history', function (event) {
+        try { renderHistory(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+      });
+      return true;
+    }
     if (range) {
       var savedRange = prefs.get('metrics.range', '');
       var hasRange = Array.prototype.some.call(
@@ -344,7 +361,7 @@
       if (hasRange) range.value = savedRange;
       range.addEventListener('change', function () {
         prefs.set('metrics.range', range.value);
-        refreshHistory();
+        if (!connectStream()) refreshHistory();
       });
     }
     attachHover(el('metric-cpu-spark'), 'cpu');
@@ -353,10 +370,12 @@
     attachHover(el('metric-net-spark'), 'net');
 
     setText('metrics-foot', T.collecting);
-    refreshCurrent();
-    refreshHistory();
-    setInterval(refreshCurrent, CURRENT_POLL_MS);
-    setInterval(refreshHistory, HISTORY_POLL_MS);
+    if (!connectStream()) {
+      refreshCurrent();
+      refreshHistory();
+      setInterval(refreshCurrent, CURRENT_POLL_MS);
+      setInterval(refreshHistory, HISTORY_POLL_MS);
+    }
   }
 
   if (document.readyState === 'loading') {

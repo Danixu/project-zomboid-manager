@@ -18,14 +18,15 @@ def _json(route, payload):
 def test_header_start_shows_toast(page, login):
     posts = []
 
-    def status(route):
-        _json(route, {
+    def status_stream(route):
+        body = 'event: status\ndata: ' + json.dumps({
             'pz_running': False,
             'pz_starting': False,
             'pz_stopping': False,
             'pz_version': 'e2e',
             'update': None,
-        })
+        }) + '\n\n'
+        route.fulfill(status=200, content_type='text/event-stream', body=body)
 
     def start(route):
         posts.append(route.request.method)
@@ -35,7 +36,7 @@ def test_header_start_shows_toast(page, login):
             'level': 'success',
         })
 
-    page.route('**/server-status/**', status)
+    page.route('**/events/status/**', status_stream)
     page.route('**/server/start/', start)
 
     login(page)
@@ -48,33 +49,27 @@ def test_header_start_shows_toast(page, login):
 
 
 def test_logs_feed_appends_new_lines(page, login, base_url):
-    def feed(route):
-        if 'cursor=' in route.request.url:
-            _json(route, {
-                'lines': ['incremental line'],
-                'cursor': 'e2e:2',
-                'reset': False,
-                'total': None,
-                'shown': 1,
-                'log_path': '/tmp/pz-server.log',
-                'source': 'console',
-                'available': True,
-            })
-        else:
-            _json(route, {
-                'lines': ['initial line'],
-                'cursor': 'e2e:1',
-                'reset': True,
-                'total': 1,
-                'shown': 1,
-                'has_more': False,
-                'next_lines': 300,
-                'log_path': '/tmp/pz-server.log',
-                'source': 'console',
-                'available': True,
-            })
+    def stream(route):
+        init = {
+            'lines': ['initial line'],
+            'total': 1,
+            'cursor': 'e2e:1',
+            'log_path': '/tmp/pz-server.log',
+            'source': 'console',
+        }
+        append = {
+            'lines': ['incremental line'],
+            'cursor': 'e2e:2',
+            'log_path': '/tmp/pz-server.log',
+            'source': 'console',
+        }
+        body = (
+            'event: init\ndata: ' + json.dumps(init) + '\n\n'
+            'event: append\ndata: ' + json.dumps(append) + '\n\n'
+        )
+        route.fulfill(status=200, content_type='text/event-stream', body=body)
 
-    page.route('**/logs/feed/**', feed)
+    page.route('**/logs/stream/**', stream)
 
     login(page)
     page.goto(f'{base_url}/logs/')

@@ -594,6 +594,11 @@ Periodic work (system metrics, PZ stats, manager DB backups and audit retention)
 runs in internal daemon threads protected by process locks. The image does not
 need a cron daemon and does not use `django-crontab`.
 
+Live header status, dashboard, metrics, PZ status and log viewers use
+Server-Sent Events (SSE). Each open stream holds one Gunicorn thread; the JSON
+endpoints remain as a polling fallback. Raise `GUNICORN_THREADS` if many
+dashboards/log viewers are expected to stay open simultaneously.
+
 With Docker Compose, keep:
 
 ```yaml
@@ -705,6 +710,7 @@ python manage.py compilemessages
         ├── pz_config.py        PZ configuration
         ├── app_settings.py     Application settings catalog/storage
         ├── views.py            Aggregator for the view_core/logs/config/metrics/tools/backups modules
+        ├── stream_views.py     SSE endpoints for status, metrics and logs
         ├── tests.py            Aggregator for the tests_core/server/pz/misc modules
         ├── pz_ini_editor.py    INI editor
         ├── pz_sandbox.py       SandboxVars editor

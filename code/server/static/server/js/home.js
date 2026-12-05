@@ -5,6 +5,7 @@
 
   var ds = root.dataset;
   var statsUrl = ds.statsUrl;
+  var streamUrl = ds.streamUrl;
   var busy = false;
   var T = {
     running: ds.i18nRunning || 'Running',
@@ -96,6 +97,18 @@
     setText('home-log-updated', fmtDate(log.mtime));
   }
 
+  function applyDashboard(data) {
+    if (!data) return;
+    updateStatus(data);
+    updatePlayers(data.players);
+    updateLog(data.log);
+    setText('home-users-count', data.users);
+    setText('home-bans-count', data.bans);
+    setText('home-workshop-count', data.workshop);
+    setText('home-mods-count', data.mods);
+    setText('home-maps-count', data.maps);
+  }
+
   function refresh() {
     if (busy || document.hidden) return;
     busy = true;
@@ -107,23 +120,21 @@
         if (!res.ok) throw new Error('http ' + res.status);
         return res.json();
       })
-      .then(function (data) {
-        updateStatus(data);
-        updatePlayers(data.players);
-        updateLog(data.log);
-        setText('home-users-count', data.users);
-        setText('home-bans-count', data.bans);
-        setText('home-workshop-count', data.workshop);
-        setText('home-mods-count', data.mods);
-        setText('home-maps-count', data.maps);
-      })
+      .then(applyDashboard)
       .catch(function () { /* keep the server-rendered values */ })
       .finally(function () { busy = false; });
   }
 
-  refresh();
-  window.setInterval(refresh, 5000);
+  if (window.EventSource && streamUrl) {
+    var dashboardStream = new EventSource(streamUrl);
+    dashboardStream.addEventListener('dashboard', function (event) {
+      try { applyDashboard(JSON.parse(event.data)); } catch (e) { /* ignore */ }
+    });
+  } else {
+    refresh();
+    window.setInterval(refresh, 5000);
+  }
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) refresh();
+    if (!document.hidden && !window.EventSource) refresh();
   });
 })();

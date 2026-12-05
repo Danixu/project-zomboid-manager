@@ -76,7 +76,7 @@ cerrada: sirve para priorizar, asignar y marcar avances.
 
 | ID | Mejora | Prioridad | Esfuerzo | Estado | Notas |
 |---|---|---|---|---|---|
-| IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Pendiente | Reduce peticiones y latencia |
+| IMP-040 | Sustituir polling por SSE/WebSocket para estado, logs y métricas | Baja | L | Hecho | SSE implementado en `server/stream_views.py`: estado del header, dashboard, métricas del sistema, PZ status y logs (PZ + aplicación). Los endpoints JSON y el polling se mantienen como fallback si `EventSource` no está disponible. Cada conexión SSE ocupa un hilo de Gunicorn |
 | IMP-041 | Actualización de PZ con un clic desde “Update available” | Media | L | Pendiente | Hoy solo compara versiones |
 | IMP-042 | Historial de comandos RCON y comandos favoritos | Baja | M | Pendiente | |
 | IMP-043 | API con token para automatización (más allá del endpoint Prometheus) | Baja | L | Pendiente | |
@@ -323,4 +323,5 @@ ajustarán en IMP-097.
 | 2026-12-05 | Implementadas IMP-025 e IMP-026: confirmación en Stop/Restart y revisión de contraste/foco en ambos temas. |
 | 2026-12-05 | Punto 4 (calidad): añadidos tests E2E Playwright opt-in (IMP-030), cobertura mínima 70% (IMP-031), mypy gradual (IMP-033) y convención de logging (IMP-034). IMP-032 (split de archivos grandes) queda diferida a una PR de refactor. |
 | 2026-12-05 | IMP-032 completada: separación de `views.py` por dominios, tests por áreas y ajustes de aplicación fuera de `pz_config.py`, manteniendo imports públicos y los 380 tests. |
+| 2026-12-05 | Implementada IMP-040: SSE para estado, dashboard, métricas, PZ status y logs, con polling como fallback. |
 | 2026-12-05 | IMP-011 implementada: retención configurable para ZIPs manuales/subidos del manager (`PZ_BACKUP_*_KEEP`, 10 por defecto); PZ sigue gestionando sus automáticos con `BackupsCount` y la BD con `DB_BACKUP_KEEP`. Los ajustes de backups se movieron a **Ajustes de aplicación → Backups**. |

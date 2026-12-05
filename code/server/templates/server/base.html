@@ -167,6 +167,7 @@
       var box = document.getElementById('server-status');
       if (!box) return;
       var statusUrl = "{% url 'server:pz-server-status' %}";
+      var statusStreamUrl = "{% url 'server:events-status' %}";
       var startUrl = "{% url 'server:pz-start' %}";
       var stopUrl = "{% url 'server:pz-stop' %}";
       var T = {
@@ -235,12 +236,8 @@
           });
         });
       }
-      async function refresh() {
-        if (document.hidden) return;
-        try {
-          var res = await fetch(statusUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-          if (!res.ok) return;
-          var d = await res.json();
+      function applyStatus(d) {
+        if (!d) return;
           var badge = el('pz-status-badge');
           var label = el('pz-status-label');
           var form = el('pz-toggle-form');
@@ -302,12 +299,26 @@
             if (btn) btn.disabled = true;
             if (rbtn) rbtn.disabled = true;
           }
+      }
+      async function refresh() {
+        if (document.hidden) return;
+        try {
+          var res = await fetch(statusUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+          if (!res.ok) return;
+          applyStatus(await res.json());
         } catch (e) {}
       }
       bindControl('pz-toggle-form', 'pz-toggle-btn');
       bindControl('pz-restart-form', 'pz-restart-btn');
-      refresh();
-      setInterval(refresh, 1000);
+      if (window.EventSource) {
+        var statusStream = new EventSource(statusStreamUrl);
+        statusStream.addEventListener('status', function (event) {
+          try { applyStatus(JSON.parse(event.data)); } catch (e) {}
+        });
+      } else {
+        refresh();
+        setInterval(refresh, 2000);
+      }
     })();
   </script>
   {% endif %}

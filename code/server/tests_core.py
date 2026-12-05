@@ -622,6 +622,52 @@ class PzConfigErrorLoggingTests(TestCase):
         self.assertIn('selected server profile', '\n'.join(logs.output))
 
 
+class StreamViewTests(TestCase):
+    def _user(self, name, codename='view_server_status'):
+        user = get_user_model().objects.create_user(username=name, password='x')
+        user.user_permissions.add(Permission.objects.get(codename=codename))
+        return user
+
+    def test_status_stream_emits_event(self):
+        self.client.force_login(self._user('stream-status'))
+        response = self.client.get(reverse('server:events-status'), {'once': '1'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/event-stream')
+        chunk = next(iter(response.streaming_content)).decode()
+        self.assertIn('event: status', chunk)
+        self.assertIn('pz_running', chunk)
+
+    def test_dashboard_stream_requires_login(self):
+        response = self.client.get(reverse('server:events-dashboard'))
+        self.assertIn(response.status_code, (302, 403))
+
+    def test_metrics_stream_emits_current_and_history(self):
+        self.client.force_login(self._user('stream-metrics'))
+        current = mock.Mock(content=b'{"ok": true, "kind": "current"}')
+        history = mock.Mock(content=b'{"ok": true, "kind": "history"}')
+        with mock.patch('server.stream_views.system_metrics', return_value=current), \
+             mock.patch('server.stream_views.system_metrics_history', return_value=history):
+            response = self.client.get(reverse('server:events-metrics'), {'once': '1'})
+            chunks = b''.join(response.streaming_content).decode()
+        self.assertIn('event: current', chunks)
+        self.assertIn('event: history', chunks)
+
+    def test_logs_stream_emits_initial_tail(self):
+        self.client.force_login(self._user('stream-logs', 'view_server_logs'))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'pz-server.log'
+            path.write_text('stream line\n', encoding='utf-8')
+            with mock.patch('server.pz_logs.source_file', return_value=path):
+                response = self.client.get(
+                    reverse('server:logs-stream'),
+                    {'source': 'console', 'once': '1'},
+                )
+                self.assertEqual(response.status_code, 200)
+                chunk = next(iter(response.streaming_content)).decode()
+        self.assertIn('event: init', chunk)
+        self.assertIn('stream line', chunk)
+
+
 # ---------------------------------------------------------------------------
 # Pure metric helpers
 # ---------------------------------------------------------------------------

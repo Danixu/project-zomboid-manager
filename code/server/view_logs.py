@@ -93,6 +93,7 @@ def pz_logs(request):
         'page_title': _('Server Logs'),
         'log_description': _('Project Zomboid log output, appended to'),
         'feed_url': reverse('server:pz-logs-feed'),
+        'stream_url': reverse('server:logs-stream'),
         'download_url': reverse('server:pz-logs-download'),
     }
     return render(request, 'server/logs.html', context)
@@ -208,6 +209,7 @@ def app_logs(request):
         'page_title': _('Application logs'),
         'log_description': _('Application log output, appended to'),
         'feed_url': reverse('server:app-logs-feed'),
+        'stream_url': reverse('server:app-logs-stream'),
         'download_url': reverse('server:app-logs-download'),
     })
 

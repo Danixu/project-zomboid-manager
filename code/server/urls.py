@@ -2,7 +2,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import accounts_views, auth_views, views
+from . import accounts_views, auth_views, stream_views, views
 
 app_name = 'server'
 
@@ -66,7 +66,14 @@ urlpatterns = [
     path('logs/download/', views.pz_logs_download, name='pz-logs-download'),
     path('app-logs/', views.app_logs, name='app-logs'),
     path('app-logs/feed/', views.app_logs_feed, name='app-logs-feed'),
+    path('app-logs/stream/', stream_views.app_logs_stream, name='app-logs-stream'),
     path('app-logs/download/', views.app_logs_download, name='app-logs-download'),
+    # Server-Sent Events: status, dashboard, metrics and log streams.
+    path('events/status/', stream_views.status_stream, name='events-status'),
+    path('events/dashboard/', stream_views.dashboard_stream, name='events-dashboard'),
+    path('events/metrics/', stream_views.metrics_stream, name='events-metrics'),
+    path('events/pz-status/', stream_views.pz_status_stream, name='events-pz-status'),
+    path('logs/stream/', stream_views.logs_stream, name='logs-stream'),
     # PZ live statistics + runtime options.
     path('pz-status/', views.pz_status, name='pz-status'),
     path('pz-status/data/', views.pz_status_data, name='pz-status-data'),
