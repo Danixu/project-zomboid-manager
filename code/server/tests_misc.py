@@ -203,6 +203,84 @@ class PzUpdateCheckTests(TestCase):
         self.assertTrue(response.json()['update_available'])
 
 
+class PreStartUpdateTests(TestCase):
+    def test_force_update_runs_steamcmd_with_install_dir(self):
+        from . import pz_server
+        completed = mock.Mock(returncode=0, stdout='Success!', stderr='')
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp)
+            with mock.patch(
+                'server.pz_config.load',
+                return_value={
+                    'FORCEUPDATE': '1',
+                    'FORCESTEAMCLIENTSOUPDATE': '0',
+                    'STEAMAPPBRANCH': 'pre-release',
+                },
+            ), mock.patch(
+                'server.pz_config.server_install_dir', return_value=install,
+            ), mock.patch(
+                'server.pz_updates.steamcmd_path',
+                return_value=Path('/home/steam/steamcmd/steamcmd.sh'),
+            ), mock.patch(
+                'server.pz_server.subprocess.run', return_value=completed,
+            ) as run, mock.patch(
+                'server.pz_updates.invalidate_cache',
+            ) as invalidate, mock.patch.dict(
+                os.environ, {'STEAMAPPID': ''}, clear=False,
+            ), self.assertLogs('server.pz_server', level='INFO') as logs:
+                pz_server._apply_pre_start_actions()
+
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], '/home/steam/steamcmd/steamcmd.sh')
+        self.assertIn('+force_install_dir', command)
+        self.assertEqual(
+            command[command.index('+force_install_dir') + 1], str(install)
+        )
+        self.assertIn('+app_update', command)
+        self.assertEqual(
+            command[command.index('+app_update') + 1], '380870'
+        )
+        self.assertIn('-beta', command)
+        self.assertEqual(
+            command[command.index('-beta') + 1], 'pre-release'
+        )
+        self.assertIn('validate', command)
+        self.assertEqual(run.call_args.kwargs['timeout'], 900)
+        invalidate.assert_called_once_with()
+        joined_logs = '\n'.join(logs.output)
+        self.assertIn('Running SteamCMD', joined_logs)
+        self.assertIn('Success!', joined_logs)
+        self.assertIn('finished successfully', joined_logs)
+
+    def test_force_update_skips_when_disabled(self):
+        from . import pz_server
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={
+                'FORCEUPDATE': '0',
+                'FORCESTEAMCLIENTSOUPDATE': '0',
+                'STEAMAPPBRANCH': 'public',
+            },
+        ), mock.patch('server.pz_server.subprocess.run') as run:
+            pz_server._apply_pre_start_actions()
+        run.assert_not_called()
+
+    def test_force_update_logs_missing_steamcmd(self):
+        from . import pz_server
+        with mock.patch(
+            'server.pz_config.load',
+            return_value={'FORCEUPDATE': '1', 'FORCESTEAMCLIENTSOUPDATE': '0'},
+        ), mock.patch(
+            'server.pz_config.server_install_dir', return_value=Path('/pz'),
+        ), mock.patch(
+            'server.pz_updates.steamcmd_path', return_value=None,
+        ), mock.patch('server.pz_server.subprocess.run') as run, \
+                self.assertLogs('server.pz_server', level='ERROR') as logs:
+            pz_server._apply_pre_start_actions()
+        run.assert_not_called()
+        self.assertIn('SteamCMD was not found', '\n'.join(logs.output))
+
+
 class AppUpdateCheckTests(TestCase):
     def setUp(self):
         from . import app_updates

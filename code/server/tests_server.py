@@ -444,7 +444,7 @@ class ServerConfigValidationTests(TestCase):
 
     def test_backup_schedule_values_are_validated(self):
         errors = pz_config.validate(self._post(
-            BACKUPSPERIOD='1501',
+            BACKUPSPERIOD='25',
             BACKUPSCOUNT='0',
         ))
         self.assertIn('BACKUPSPERIOD', errors)
@@ -452,6 +452,28 @@ class ServerConfigValidationTests(TestCase):
         self.assertNotIn(
             'BACKUPSPERIOD',
             pz_config.validate(self._post(BACKUPSPERIOD='0', BACKUPSCOUNT='300')),
+        )
+        self.assertNotIn(
+            'BACKUPSPERIOD',
+            pz_config.validate(self._post(BACKUPSPERIOD='1.5')),
+        )
+
+    def test_backup_period_is_converted_between_hours_and_minutes(self):
+        self.assertEqual(pz_config.backup_minutes_from_hours('2'), '120')
+        self.assertEqual(pz_config.backup_minutes_from_hours('0.5'), '30')
+        self.assertEqual(pz_config.backup_minutes_from_hours('1.5'), '90')
+        self.assertEqual(pz_config.backup_hours_from_minutes('120'), '2')
+        self.assertEqual(pz_config.backup_hours_from_minutes('90'), '1.5')
+        self.assertEqual(pz_config.backup_hours_from_minutes('0'), '0')
+        with mock.patch.object(pz_config, '_write_profile') as write_profile, \
+             mock.patch.object(pz_config, 'write_server_ini') as write_ini, \
+             mock.patch.object(pz_config, '_select_only'), \
+             mock.patch.object(pz_config, 'ensure_profile_secrets'):
+            pz_config.save(self._post(BACKUPSPERIOD='1.5'))
+        saved = write_profile.call_args.args[1]
+        self.assertEqual(saved['BACKUPSPERIOD'], '90')
+        self.assertEqual(
+            write_ini.call_args.args[0]['BACKUPSPERIOD'], '90'
         )
 
     def test_backup_schedule_is_written_to_the_server_ini(self):

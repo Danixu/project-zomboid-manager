@@ -62,7 +62,8 @@ def installed_build() -> str | None:
     return match.group(1) if match else None
 
 
-def _steamcmd() -> Path | None:
+def steamcmd_path() -> Path | None:
+    """Locate the SteamCMD launcher script, or None if it is unavailable."""
     cmd_dir = os.environ.get('STEAMCMDDIR') or ''
     for candidate in (
         Path(cmd_dir) / 'steamcmd.sh' if cmd_dir else None,
@@ -72,6 +73,16 @@ def _steamcmd() -> Path | None:
             return candidate
     found = shutil.which('steamcmd')
     return Path(found) if found else None
+
+
+def _steamcmd() -> Path | None:
+    return steamcmd_path()
+
+
+def invalidate_cache() -> None:
+    """Drop cached Steam build info (e.g. after a forced update on start)."""
+    with _LOCK:
+        _CACHE.clear()
 
 
 def _parse_branch_build(output: str, branch: str) -> str | None:

@@ -17,6 +17,7 @@ import secrets
 import shutil
 import string
 import sys
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from django.conf import settings
@@ -152,9 +153,9 @@ SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
     'choices': [{'value': 'public', 'label': 'Public'}, {'value': 'pre-release', 'label': 'pre-release'}],
     'help': 'Steam update branch; empty = public, or a pre-release branch (e.g. pre-release).'},
    {'name': 'FORCEUPDATE',
-    'label': 'Force update',
+    'label': 'Update server on start',
     'kind': 'bool',
-    'help': 'Force Steam update of the server on start.'},
+    'help': 'Run a SteamCMD update (validate) before starting the server.'},
    {'name': 'FORCESTEAMCLIENTSOUPDATE',
     'label': 'Force steamclient update',
     'kind': 'bool',
@@ -169,9 +170,9 @@ SECTIONS: list[tuple[str, list[dict]]] = [('Public access',
     'kind': 'bool',
     'help': 'Create a full ZIP backup when the Project Zomboid build changes.'},
    {'name': 'BACKUPSPERIOD',
-    'label': 'Backup period (minutes)',
+    'label': 'Automatic backup frequency (hours)',
     'kind': 'number',
-    'help': 'Minutes between automatic backups. 0 disables periodic backups; range 0–1500.'},
+    'help': 'Hours between automatic backups. 0 disables periodic backups; range 0–24.'},
    {'name': 'BACKUPSCOUNT',
     'label': 'Backups to keep',
     'kind': 'number',
@@ -313,8 +314,19 @@ def validate(post) -> dict[str, str]:
             errors[name] = 'Enter a valid port (1-65535).'
 
     period = (post.get('BACKUPSPERIOD') or '').strip()
-    if period and (not period.isdigit() or not (0 <= int(period) <= 1500)):
-        errors['BACKUPSPERIOD'] = 'Enter 0-1500 minutes.'
+    if period:
+        try:
+            hours = Decimal(period)
+        except InvalidOperation:
+            hours = None
+        if (
+            hours is None
+            or not hours.is_finite()
+            or hours < 0
+            or hours > 24
+            or not re.fullmatch(r'\d+(?:\.\d+)?', period)
+        ):
+            errors['BACKUPSPERIOD'] = 'Enter a value between 0 and 24 hours.'
     count = (post.get('BACKUPSCOUNT') or '').strip()
     if count and (not count.isdigit() or not (1 <= int(count) <= 300)):
         errors['BACKUPSCOUNT'] = 'Enter 1-300 backups.'
@@ -336,6 +348,34 @@ def validate(post) -> dict[str, str]:
         errors['MAX_MEMORY'] = 'Max memory must be greater than or equal to min memory.'
 
     return errors
+
+
+def backup_minutes_from_hours(value: str) -> str:
+    """Convert the UI's backup frequency in hours to PZ's INI minutes."""
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    try:
+        hours = Decimal(text)
+    except InvalidOperation:
+        return text
+    minutes = (hours * 60).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+    return str(int(minutes))
+
+
+def backup_hours_from_minutes(value: str) -> str:
+    """Convert PZ's stored/INI backup minutes to hours for the settings UI."""
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    try:
+        minutes = Decimal(text)
+    except InvalidOperation:
+        return text
+    hours = (minutes / 60).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if hours == hours.to_integral_value():
+        return str(int(hours))
+    return format(hours.normalize(), 'f')
 
 
 def defaults() -> dict[str, str]:
@@ -408,6 +448,8 @@ def save(post) -> dict[str, str]:
                 val = (post.get(name) or '').strip()
                 if name == 'MOD_IDS' and val:
                     val = ';'.join(normalize_mod_ids(val))
+                if name == 'BACKUPSPERIOD' and val:
+                    val = backup_minutes_from_hours(val)
                 if val:
                     out[name] = val
     # All options are tied to this server profile (keyed by SERVERNAME).

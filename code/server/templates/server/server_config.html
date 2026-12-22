@@ -141,7 +141,7 @@
                           </span>
                           {% endwith %}
                         {% else %}
-                          <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.name in required_fields %} required{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}>
+                          <input type="{% if f.kind == 'number' %}number{% else %}text{% endif %}" name="{{ f.name }}" value="{{ cfg|get_item:f.name }}"{% if f.name == 'BACKUPSPERIOD' %} min="0" max="24" step="any"{% endif %}{% if f.name in required_fields %} required{% endif %}{% if f.help %} title="{% trans f.help %}"{% endif %}>
                           {% if f.name == 'WORKSHOP_IDS' or f.name == 'MOD_IDS' %}
                             <span class="cfg-locked-hint small muted" hidden>{% trans "Locked while Self-managed mods is enabled." %}</span>
                           {% endif %}

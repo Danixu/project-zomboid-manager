@@ -1557,8 +1557,8 @@ msgstr "Rama de actualización"
 msgid "pre-release"
 msgstr "pre-release"
 
-msgid "Force update"
-msgstr "Forzar actualización"
+msgid "Update server on start"
+msgstr "Actualizar servidor al arrancar"
 
 msgid "Force steamclient update"
 msgstr "Forzar actualización de steamclient"
@@ -1668,8 +1668,8 @@ msgstr "IDs de mods separados por «;»; las barras invertidas de B42 se añaden
 msgid "Steam update branch; empty = public, or a pre-release branch (e.g. pre-release)."
 msgstr "Rama de actualización de Steam; vacío = pública, o una rama pre-release (p. ej. pre-release)."
 
-msgid "Force Steam update of the server on start."
-msgstr "Forzar la actualización de Steam del servidor al arrancar."
+msgid "Run a SteamCMD update (validate) before starting the server."
+msgstr "Ejecutar una actualización (validate) con SteamCMD antes de arrancar el servidor."
 
 msgid "Force a Steam client update on start."
 msgstr "Forzar una actualización del cliente Steam al arrancar."
@@ -2132,8 +2132,8 @@ msgstr "Copia al arrancar el servidor"
 msgid "Backup on version change"
 msgstr "Copia al cambiar de versión"
 
-msgid "Backup period (minutes)"
-msgstr "Periodo de copia (minutos)"
+msgid "Automatic backup frequency (hours)"
+msgstr "Frecuencia de copia automática (horas)"
 
 msgid "Backups to keep"
 msgstr "Copias a conservar"
@@ -2144,14 +2144,14 @@ msgstr "Crea una copia ZIP completa cada vez que arranca Project Zomboid."
 msgid "Create a full ZIP backup when the Project Zomboid build changes."
 msgstr "Crea una copia ZIP completa cuando cambia la versión de Project Zomboid."
 
-msgid "Minutes between automatic backups. 0 disables periodic backups; range 0–1500."
-msgstr "Minutos entre copias automáticas. 0 desactiva las copias periódicas; rango 0–1500."
+msgid "Hours between automatic backups. 0 disables periodic backups; range 0–24."
+msgstr "Horas entre copias automáticas. 0 desactiva las copias periódicas; rango 0–24."
 
 msgid "How many automatic ZIPs PZ keeps per kind (startup, version and period). Range 1–300."
 msgstr "Cuántas copias ZIP automáticas conserva PZ por tipo (arranque, versión y periodo). Rango 1–300."
 
-msgid "Enter 0-1500 minutes."
-msgstr "Introduce un valor entre 0 y 1500 minutos."
+msgid "Enter a value between 0 and 24 hours."
+msgstr "Introduce un valor entre 0 y 24 horas."
 
 msgid "Enter 1-300 backups."
 msgstr "Introduce un valor entre 1 y 300 copias."

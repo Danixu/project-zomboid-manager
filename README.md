@@ -1,6 +1,12 @@
-# Project Zomboid Manager
+<p align="center">
+  <img src="code/server/static/server/img/logo.svg" alt="Project Zomboid Manager" width="112" height="112">
+</p>
 
-[![CI](https://github.com/Danixu/project-zomboid-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/Danixu/project-zomboid-manager/actions/workflows/ci.yml)
+<h1 align="center">Project Zomboid Manager</h1>
+
+<p align="center">
+  <a href="https://github.com/Danixu/project-zomboid-manager/actions/workflows/ci.yml"><img src="https://github.com/Danixu/project-zomboid-manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
 A web manager for a **Project Zomboid dedicated server**. Start and stop the server, check its status, read logs, manage users and bans, run RCON commands, view the live map, handle backups and edit PZ settings from the browser — without touching a console or editing files by hand.
 

@@ -367,38 +367,94 @@ def _apply_pre_start_actions() -> None:
       = default public branch, ``pre-release`` = pre-release).
     """
     try:
-        from . import pz_config
+        from . import pz_config, pz_updates
         data = pz_config.load()
         # two checkboxes; pz_config.load() already normalizes bools to '1'/'0'
         force_steamclient = data.get('FORCESTEAMCLIENTSOUPDATE') == '1'
         force_update = data.get('FORCEUPDATE') == '1'
+        if not (force_steamclient or force_update):
+            return
         branch = str(data.get('STEAMAPPBRANCH') or '').strip()
-        steamapp = os.environ.get('STEAMAPPDIR') or ''
-        steamcmd = os.environ.get('STEAMCMDDIR') or ''
-        steamappid = os.environ.get('STEAMAPPID') or ''
-        if force_steamclient and steamcmd:
-            for src_rel, dst_rel in (
-                ('linux64/steamclient.so', 'linux64/steamclient.so'),
-                ('linux32/steamclient.so', 'steamclient.so'),
-            ):
-                src = Path(steamcmd) / src_rel
-                dst = Path(steamapp) / dst_rel
-                if src.is_file():
-                    shutil.copy(str(src), str(dst))
-                    logger.info('Steamclient update: copied %s -> %s', src, dst)
-        if force_update and steamcmd:
-            branch_args: list[str] = []
-            # pasted-bash condition: no -z && != public -> no -beta
-            if branch and branch != 'public':
-                branch_args = ['-beta', branch]
-            subprocess.run(
-                ['bash', str(Path(steamcmd) / 'steamcmd.sh'),
-                 '+force_install_dir', str(steamapp),
-                 '+login', 'anonymous',
-                 '+app_update', steamappid, *branch_args, 'validate', '+quit'],
-                check=False, capture_output=True, text=True, timeout=900,
-            )
-            logger.info('Forced Steam update ran for %s (branch=%s)', steamapp, branch)
+        branch_label = branch or 'public'
+        install = pz_config.server_install_dir()
+        steamcmd = pz_updates.steamcmd_path()
+        steamappid = str(
+            os.environ.get('STEAMAPPID') or pz_updates.APP_ID
+        ).strip()
+        if force_steamclient:
+            if steamcmd is None or install is None:
+                logger.error(
+                    'Steamclient update skipped: SteamCMD or server install '
+                    'directory was not found.'
+                )
+            else:
+                cmd_dir = steamcmd.parent
+                for src_rel, dst_rel in (
+                    ('linux64/steamclient.so', 'linux64/steamclient.so'),
+                    ('linux32/steamclient.so', 'steamclient.so'),
+                ):
+                    src = cmd_dir / src_rel
+                    dst = install / dst_rel
+                    if src.is_file():
+                        try:
+                            shutil.copy(str(src), str(dst))
+                            logger.info(
+                                'Steamclient update: copied %s -> %s', src, dst
+                            )
+                        except OSError as exc:
+                            logger.error(
+                                'Could not copy Steamclient %s -> %s: %s',
+                                src, dst, exc,
+                            )
+        if force_update:
+            if steamcmd is None:
+                logger.error(
+                    'Forced Steam update skipped: SteamCMD was not found.'
+                )
+            elif install is None:
+                logger.error(
+                    'Forced Steam update skipped: the server install directory '
+                    'is not configured.'
+                )
+            else:
+                branch_args: list[str] = []
+                if branch and branch != 'public':
+                    branch_args = ['-beta', branch]
+                command = [
+                    str(steamcmd),
+                    '+force_install_dir', str(install),
+                    '+login', 'anonymous',
+                    '+app_update', steamappid, *branch_args,
+                    'validate', '+quit',
+                ]
+                logger.info(
+                    'Starting forced Steam update on server start '
+                    '(branch=%s, install=%s).', branch_label, install,
+                )
+                logger.info('Running SteamCMD: %s', ' '.join(command))
+                result = subprocess.run(
+                    command,
+                    check=False, capture_output=True, text=True, timeout=900,
+                )
+                raw_output = (
+                    str(result.stdout or '') + '\n' + str(result.stderr or '')
+                )
+                for line in re.sub(
+                    r'\x1b\[[0-9;]*m', '', raw_output
+                ).splitlines():
+                    if line.strip():
+                        logger.info('SteamCMD: %s', line.rstrip())
+                if result.returncode == 0:
+                    pz_updates.invalidate_cache()
+                    logger.info(
+                        'Forced Steam update finished successfully '
+                        '(branch=%s).', branch_label,
+                    )
+                else:
+                    logger.error(
+                        'Forced Steam update failed (branch=%s, exit=%s).',
+                        branch_label, result.returncode,
+                    )
     except Exception as exc:  # noqa: BLE001 - pre-start must never crash the launcher
         logger.warning('Pre-start action (force update) failed: %s', exc)
 

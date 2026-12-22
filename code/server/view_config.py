@@ -50,7 +50,11 @@ def _server_config_context(pz_config, preview=None, cfg=None, errors=None) -> di
     from . import pz_presets
 
     locale_options = pz_config.list_locale_options()
-    loaded = cfg if cfg is not None else pz_config.load(preview)
+    loaded = dict(cfg if cfg is not None else pz_config.load(preview))
+    if loaded.get('BACKUPSPERIOD') is not None:
+        loaded['BACKUPSPERIOD'] = pz_config.backup_hours_from_minutes(
+            loaded['BACKUPSPERIOD']
+        )
     presets = pz_presets.list_presets(preview)
     selected_preset = loaded.get('SERVERPRESET', '')
     preset_description = next(
@@ -78,6 +82,10 @@ def _server_config_context(pz_config, preview=None, cfg=None, errors=None) -> di
 def _cfg_from_post(pz_config, preview, post) -> dict:
     """Load saved config and overlay the submitted values (for error rendering)."""
     cfg = pz_config.load(preview)
+    if cfg.get('BACKUPSPERIOD') is not None:
+        cfg['BACKUPSPERIOD'] = pz_config.backup_hours_from_minutes(
+            cfg['BACKUPSPERIOD']
+        )
     for _section, fields in pz_config.SECTIONS:
         for field in fields:
             name = field['name']
