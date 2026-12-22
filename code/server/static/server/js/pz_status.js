@@ -391,12 +391,31 @@
     });
   }
 
+  function renderUpdateOutput(update) {
+    var pre = el('pz-update-output');
+    if (!pre) return;
+    var text = (update && update.output) || '';
+    pre.hidden = !text;
+    pre.textContent = text;
+  }
+
+  function showUpdateFailure(update) {
+    var applyBtn = el('pz-apply-update');
+    if (applyBtn) applyBtn.hidden = false;
+    var output = el('pz-update');
+    if (output) {
+      output.textContent = T.updateFailed +
+        (update && update.error ? ' (' + update.error + ')' : '');
+    }
+  }
+
   function pollUpdateProgress() {
     var root = el('pz-status');
     var output = el('pz-update');
     if (!root) return;
     fetchJSON(root.dataset.updateProgressUrl).then(function (payload) {
       var update = (payload && payload.update) || {};
+      renderUpdateOutput(update);
       if (update.running) {
         if (output) output.textContent = T.updateProgress;
         window.setTimeout(pollUpdateProgress, 5000);
@@ -405,18 +424,39 @@
       if (update.ok) {
         if (output) output.textContent = T.updateDone;
         if (window.pzToast) window.pzToast(T.updateDone, 'success');
-        checkUpdate();
       } else {
-        var applyBtn = el('pz-apply-update');
-        if (applyBtn) applyBtn.hidden = false;
-        if (output) {
-          output.textContent = T.updateFailed +
-            (update.error ? ' (' + update.error + ')' : '');
-        }
+        showUpdateFailure(update);
         if (window.pzToast) window.pzToast(T.updateFailed, 'error');
       }
     }).catch(function () {
       window.setTimeout(pollUpdateProgress, 5000);
+    });
+  }
+
+  function restoreUpdate() {
+    var root = el('pz-status');
+    var output = el('pz-update');
+    if (!root || !root.dataset.updateProgressUrl) {
+      checkUpdate();
+      return;
+    }
+    fetchJSON(root.dataset.updateProgressUrl).then(function (payload) {
+      var update = (payload && payload.update) || {};
+      renderUpdateOutput(update);
+      if (update.running) {
+        var applyBtn = el('pz-apply-update');
+        if (applyBtn) applyBtn.hidden = true;
+        if (output) output.textContent = T.updateProgress;
+        pollUpdateProgress();
+      } else if (update.finished_at && update.ok) {
+        if (output) output.textContent = T.updateDone;
+      } else if (update.finished_at) {
+        showUpdateFailure(update);
+      } else {
+        checkUpdate();
+      }
+    }).catch(function () {
+      checkUpdate();
     });
   }
 
@@ -452,6 +492,7 @@
         return;
       }
       button.hidden = true;
+      renderUpdateOutput(payload.update || {});
       if (output) output.textContent = T.updateProgress;
       pollUpdateProgress();
     }).catch(function () {
@@ -543,7 +584,7 @@
     }
 
     setText('pz-history-foot', '…');
-    checkUpdate();
+    restoreUpdate();
     if (!connectStream()) {
       refreshCurrent();
       refreshHistory();

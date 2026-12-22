@@ -8,6 +8,7 @@ import sqlite3
 import stat
 import tempfile
 import time
+import urllib.error
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
@@ -57,6 +58,14 @@ class PzUpdateCheckTests(TestCase):
     def setUp(self):
         from . import pz_updates
         pz_updates._CACHE.clear()
+        pz_updates._UPDATE_STATE = {
+            'running': False,
+            'ok': False,
+            'error': '',
+            'output': '',
+            'started_at': None,
+            'finished_at': None,
+        }
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.install = Path(self.tmp.name)
@@ -102,16 +111,38 @@ class PzUpdateCheckTests(TestCase):
         from . import pz_updates
         completed = mock.Mock(returncode=0, stdout='Success! App installed', stderr='')
         with mock.patch('server.pz_updates._steamcmd', return_value=Path('/bin/true')), \
-             mock.patch('server.pz_updates.subprocess.run', return_value=completed) as run:
+             mock.patch('server.pz_config.server_install_dir', return_value=self.install), \
+             mock.patch('server.pz_updates.subprocess.run', return_value=completed) as run, \
+             self.assertLogs('server.pz_updates', level='INFO') as logs:
             pz_updates._run_update('public')
 
         command = run.call_args.args[0]
+        self.assertIn('+force_install_dir', command)
+        self.assertEqual(command[command.index('+force_install_dir') + 1], str(self.install))
         self.assertIn('+app_update', command)
         self.assertIn('380870', command)
         self.assertIn('validate', command)
         state = pz_updates.update_status()
         self.assertFalse(state['running'])
         self.assertTrue(state['ok'])
+        self.assertIn('Success! App installed', state['output'])
+        joined_logs = '\n'.join(logs.output)
+        self.assertIn('Starting PZ server update', joined_logs)
+        self.assertIn('Success! App installed', joined_logs)
+        self.assertIn('finished successfully', joined_logs)
+
+    def test_update_runner_fails_without_install_dir(self):
+        from . import pz_updates
+        with mock.patch('server.pz_updates._steamcmd', return_value=Path('/bin/true')), \
+             mock.patch('server.pz_config.server_install_dir', return_value=None), \
+             mock.patch('server.pz_updates.subprocess.run') as run, \
+             self.assertLogs('server.pz_updates', level='ERROR'):
+            pz_updates._run_update('public')
+        run.assert_not_called()
+        state = pz_updates.update_status()
+        self.assertFalse(state['running'])
+        self.assertFalse(state['ok'])
+        self.assertEqual(state['error'], 'install-dir-missing')
 
     def test_install_update_requires_stopped_server(self):
         user = get_user_model().objects.create_user(username='upd-install', password='x')
@@ -129,11 +160,35 @@ class PzUpdateCheckTests(TestCase):
         payload = {'ok': True, 'checking': False, 'branch': 'public',
                    'installed': '1', 'published': '2',
                    'update_available': True, 'error': ''}
+        app_payload = {'ok': True, 'checking': False, 'current': '2026.12.05',
+                       'latest': '2026.12.06', 'update_available': True,
+                       'url': 'https://example.test/release', 'error': ''}
         with mock.patch('server.pz_updates.start_check_async'), \
-             mock.patch('server.pz_updates.cached_check', return_value=payload):
+             mock.patch('server.pz_updates.cached_check', return_value=payload), \
+             mock.patch('server.app_updates.start_check_async'), \
+             mock.patch('server.app_updates.cached_check', return_value=app_payload):
             response = self.client.get(reverse('server:pz-server-status'))
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['update']['update_available'])
+        self.assertTrue(response.json()['app_update']['update_available'])
+
+    def test_server_controls_blocked_while_update_running(self):
+        user = get_user_model().objects.create_user(username='upd-controls', password='x')
+        user.user_permissions.add(Permission.objects.get(codename='change_server_status'))
+        self.client.force_login(user)
+        with mock.patch('server.pz_updates.update_status', return_value={'running': True}), \
+             mock.patch('server.pz_server.start_server_async') as start, \
+             mock.patch('server.pz_server.restart_server_async') as restart:
+            res_start = self.client.post(
+                reverse('server:pz-start'), HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+            res_restart = self.client.post(
+                reverse('server:pz-restart'), HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+        self.assertEqual(res_start.json()['level'], 'error')
+        self.assertEqual(res_restart.json()['level'], 'error')
+        start.assert_not_called()
+        restart.assert_not_called()
 
     def test_endpoint(self):
         user = get_user_model().objects.create_user(username='upd1', password='x')
@@ -146,6 +201,51 @@ class PzUpdateCheckTests(TestCase):
             response = self.client.get(reverse('server:pz-status-update'))
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['update_available'])
+
+
+class AppUpdateCheckTests(TestCase):
+    def setUp(self):
+        from . import app_updates
+        app_updates._CACHE = None
+        app_updates._CHECKING = False
+
+    def test_version_format_and_comparison(self):
+        from . import app_updates
+        self.assertEqual(app_updates._format_version('V20261206'), '2026.12.06')
+        self.assertEqual(app_updates._format_version('2026.12.06'), '2026.12.06')
+        self.assertGreater(
+            app_updates._version_key('V20261207'),
+            app_updates._version_key('2026.12.06'),
+        )
+
+    def test_release_update_available(self):
+        from . import app_updates
+        release = {
+            'tag_name': 'V20261207',
+            'html_url': 'https://github.com/Danixu/project-zomboid-manager/releases/tag/V20261207',
+        }
+        with mock.patch.object(app_updates, 'APP_VERSION', '2026.12.06'), \
+             mock.patch.object(app_updates, '_get_json', return_value=release):
+            result = app_updates.check()
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['current'], '2026.12.06')
+        self.assertEqual(result['latest'], '2026.12.07')
+        self.assertTrue(result['update_available'])
+        self.assertIn('V20261207', result['url'])
+
+    def test_falls_back_to_tags_without_release(self):
+        from . import app_updates
+        not_found = urllib.error.HTTPError(
+            app_updates.RELEASES_API, 404, 'Not Found', None, None,
+        )
+        tags = [{'name': 'v20261204'}, {'name': 'V20261206'}, {'name': 'v20261205'}]
+        with mock.patch.object(app_updates, 'APP_VERSION', '2026.12.06'), \
+             mock.patch.object(app_updates, '_get_json', side_effect=[not_found, tags]):
+            result = app_updates.check()
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['latest'], '2026.12.06')
+        self.assertFalse(result['update_available'])
+        self.assertIn('V20261206', result['url'])
 
 
 class SteamProfileTests(TestCase):

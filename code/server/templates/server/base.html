@@ -7,6 +7,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Project Zomboid Manager{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'server/img/favicon.svg' %}">
+  <link rel="icon" type="image/x-icon" href="{% static 'server/img/favicon.ico' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'server/img/favicon-32.png' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'server/img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'server/css/style.css' %}">
 </head>
 <body class="app {% block body_class %}{% endblock %}">
@@ -14,7 +18,7 @@
   {% if request.user.is_authenticated %}
   <aside class="sidebar">
     <a class="brand" href="{% url 'server:home' %}">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <img class="brand-mark" src="{% static 'server/img/logo.svg' %}" alt="" aria-hidden="true">
       <span class="brand-name">Project Zomboid
         <span class="brand-sub">Manager</span>
       </span>
@@ -121,6 +125,12 @@
     {% endif %}
 
     <div class="sidebar-footer">
+      <div class="sidebar-app-version" id="app-version">
+        <span class="app-version-label" title="{% trans 'Version' %}">{% trans "Application" %} <span id="app-version-label">{{ app_version }}</span></span>
+        <a class="badge warn app-update-link" id="app-update-badge"
+           href="{{ app_update.url }}" target="_blank" rel="noopener noreferrer"
+           title="{% trans 'Update available' %}"{% if not app_update.update_available %} hidden{% endif %}>{% trans "Update available" %}</a>
+      </div>
       <div class="user-chip">
         {% if request.user.profile.avatar %}<img class="avatar" src="{{ request.user.profile.avatar.url }}" alt="" aria-hidden="true">{% else %}<span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>{% endif %}
         <span>
@@ -179,6 +189,7 @@
         start: "{% trans 'Start'|escapejs %}",
         stop: "{% trans 'Stop'|escapejs %}",
         updateChecking: "{% trans 'Checking update…'|escapejs %}",
+        updateRunning: "{% trans 'Updating…'|escapejs %}",
         updateAvailable: "{% trans 'Update available'|escapejs %}",
         updateCurrent: "{% trans 'Up to date'|escapejs %}",
         updateError: "{% trans 'Update unknown'|escapejs %}",
@@ -253,7 +264,11 @@
               ubadge.hidden = true;
             } else {
               ubadge.hidden = false;
-              if (update.checking) {
+              if (update.updating) {
+                ubadge.className = 'badge warn';
+                ulabel.textContent = T.updateRunning;
+                ubadge.title = T.updateRunning;
+              } else if (update.checking) {
                 ubadge.className = 'badge warn';
                 ulabel.textContent = T.updateChecking;
                 ubadge.title = T.updateChecking;
@@ -272,8 +287,24 @@
               }
             }
           }
+          var appVersionLabel = el('app-version-label');
+          var appUpdateBadge = el('app-update-badge');
+          var appUpdate = d.app_update || null;
+          if (appVersionLabel && appUpdate && appUpdate.current) {
+            appVersionLabel.textContent = appUpdate.current;
+          }
+          if (appUpdateBadge && appUpdate) {
+            if (appUpdate.update_available) {
+              appUpdateBadge.href = appUpdate.url || appUpdateBadge.href;
+              appUpdateBadge.title = (appUpdate.current || '') + ' → ' + (appUpdate.latest || appUpdateBadge.title);
+              appUpdateBadge.hidden = false;
+            } else {
+              appUpdateBadge.hidden = true;
+            }
+          }
+          var updating = !!(d.update && d.update.updating);
           var rbtn = el('pz-restart-btn');
-          if (rbtn) rbtn.disabled = !d.pz_running || d.pz_stopping || d.pz_starting;
+          if (rbtn) rbtn.disabled = !d.pz_running || d.pz_stopping || d.pz_starting || updating;
           if (d.pz_stopping) {
             if (badge) badge.className = 'badge warn';
             if (label) label.textContent = T.stopping;
@@ -295,6 +326,10 @@
             if (label) label.textContent = T.stopped;
             if (form) form.action = startUrl;
             if (btn) { btn.textContent = T.start; btn.className = 'btn btn-primary'; btn.disabled = false; }
+          }
+          if (updating) {
+            if (btn) btn.disabled = true;
+            if (rbtn) rbtn.disabled = true;
           }
           if (Date.now() < busyUntil || actionBusy) {
             if (btn) btn.disabled = true;

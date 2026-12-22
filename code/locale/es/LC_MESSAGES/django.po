@@ -3401,6 +3401,9 @@ msgstr "Comprobando actualización…"
 msgid "Update available"
 msgstr "Hay actualización"
 
+msgid "Cannot change the server state while an update is in progress."
+msgstr "No se puede cambiar el estado del servidor mientras hay una actualización en curso."
+
 msgid "Up to date"
 msgstr "Actualizado"
 

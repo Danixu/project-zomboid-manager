@@ -91,11 +91,20 @@ def _action_response(request, message: str, level: str = 'info'):
     return _redirect_after(request)
 
 
+def _pz_update_running() -> bool:
+    from . import pz_updates
+
+    return bool(pz_updates.update_status().get('running'))
+
+
 @login_required
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_start(request):
-    if pz_server.is_running():
+    if _pz_update_running():
+        message = _('Cannot change the server state while an update is in progress.')
+        level = 'error'
+    elif pz_server.is_running():
         message = _('The server is already running.')
         level = 'info'
     elif pz_server.is_starting():
@@ -116,7 +125,10 @@ def pz_start(request):
 def pz_stop(request):
     # Graceful stop can wait up to 60s for the world save; do it in the
     # background so the HTTP request returns immediately.
-    if pz_server.is_stopping():
+    if _pz_update_running():
+        message = _('Cannot change the server state while an update is in progress.')
+        level = 'error'
+    elif pz_server.is_stopping():
         message = _('The server is already stopping.')
         level = 'info'
     elif not (pz_server.is_running() or pz_server.is_starting()):
@@ -134,7 +146,10 @@ def pz_stop(request):
 @permission_required('server.change_server_status', raise_exception=True)
 @require_POST
 def pz_restart(request):
-    if pz_server.is_stopping():
+    if _pz_update_running():
+        message = _('Cannot change the server state while an update is in progress.')
+        level = 'error'
+    elif pz_server.is_stopping():
         message = _('The server is already stopping.')
         level = 'info'
     else:
@@ -148,15 +163,19 @@ def pz_restart(request):
 @permission_required('server.view_server_status', raise_exception=True)
 def pz_server_status(request):
     """Real-time server status for the header (JSON, GET, login-required)."""
-    from . import pz_updates
+    from . import app_updates, pz_updates
 
     pz_updates.start_check_async()
+    app_updates.start_check_async()
+    update = pz_updates.cached_check()
+    update['updating'] = bool(pz_updates.update_status().get('running'))
     return JsonResponse({
         'pz_running': pz_server.is_running(),
         'pz_starting': pz_server.is_starting(),
         'pz_stopping': pz_server.is_stopping(),
         'pz_version': pz_server.get_pz_version(),
-        'update': pz_updates.cached_check(),
+        'update': update,
+        'app_update': app_updates.cached_check(),
     })
 
 

@@ -1,5 +1,5 @@
 """Template context available on every page."""
-from . import pz_server
+from . import app_updates, pz_server, pz_updates
 
 
 def pz_status(request):
@@ -12,5 +12,8 @@ def pz_status(request):
         'pz_running': pz_server.is_running(),
         'pz_starting': pz_server.is_starting(),
         'pz_stopping': pz_server.is_stopping(),
+        'pz_updating': bool(pz_updates.update_status().get('running')),
         'pz_version': pz_server.get_pz_version(),
+        'app_version': app_updates.current_version(),
+        'app_update': app_updates.cached_check(),
     }

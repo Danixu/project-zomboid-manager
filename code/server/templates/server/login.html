@@ -6,6 +6,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% trans "Log in" %} · Project Zomboid Manager</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'server/img/favicon.svg' %}">
+  <link rel="icon" type="image/x-icon" href="{% static 'server/img/favicon.ico' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'server/img/favicon-32.png' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'server/img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'server/css/style.css' %}">
 </head>
 <body class="auth-page">
@@ -13,7 +17,7 @@
   <main class="auth-wrap">
     <section class="card auth-card">
       <a class="brand" href="#">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <img class="brand-mark" src="{% static 'server/img/logo.svg' %}" alt="" aria-hidden="true">
         <span class="brand-name">Project Zomboid
           <span class="brand-sub">Manager</span>
         </span>

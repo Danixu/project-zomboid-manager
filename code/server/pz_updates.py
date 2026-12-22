@@ -203,16 +203,35 @@ def update_status() -> dict:
         return dict(_UPDATE_STATE)
 
 
+def _output_text(raw) -> str:
+    if raw is None:
+        return ''
+    if isinstance(raw, bytes):
+        return raw.decode('utf-8', errors='replace')
+    return str(raw)
+
+
+def _log_steamcmd_output(output: str) -> None:
+    for line in re.sub(r'\x1b\[[0-9;]*m', '', output or '').splitlines():
+        line = line.rstrip()
+        if line:
+            logger.info('SteamCMD: %s', line)
+
+
 def _run_update(branch: str) -> None:
     global _UPDATE_STATE
     steamcmd = _steamcmd()
+    install = _install_dir()
+    branch_label = branch or 'public'
     with _UPDATE_LOCK:
-        _UPDATE_STATE['started_at'] = time.time()
+        _UPDATE_STATE['started_at'] = _UPDATE_STATE.get('started_at') or time.time()
         _UPDATE_STATE['finished_at'] = None
         _UPDATE_STATE['output'] = ''
         _UPDATE_STATE['error'] = ''
         _UPDATE_STATE['ok'] = False
+
     if steamcmd is None:
+        logger.error('PZ server update failed: SteamCMD was not found.')
         with _UPDATE_LOCK:
             _UPDATE_STATE.update({
                 'running': False,
@@ -220,11 +239,32 @@ def _run_update(branch: str) -> None:
                 'finished_at': time.time(),
             })
         return
+    if install is None:
+        logger.error(
+            'PZ server update failed: the server install directory is not configured.'
+        )
+        with _UPDATE_LOCK:
+            _UPDATE_STATE.update({
+                'running': False,
+                'error': 'install-dir-missing',
+                'finished_at': time.time(),
+            })
+        return
 
-    command = [str(steamcmd), '+login', 'anonymous', '+app_update', APP_ID]
+    command = [
+        str(steamcmd),
+        '+force_install_dir', str(install),
+        '+login', 'anonymous',
+        '+app_update', APP_ID,
+    ]
     if branch and branch != 'public':
         command.extend(['-beta', branch])
     command.extend(['validate', '+quit'])
+    logger.info(
+        'Starting PZ server update (branch=%s, install=%s)',
+        branch_label, install,
+    )
+    logger.info('Running SteamCMD: %s', ' '.join(command))
     try:
         result = subprocess.run(
             command,
@@ -233,21 +273,47 @@ def _run_update(branch: str) -> None:
             timeout=UPDATE_TIMEOUT,
             check=False,
         )
-        output = ((result.stdout or '') + '\n' + (result.stderr or ''))[-4000:]
+        raw_output = (
+            _output_text(result.stdout) + '\n' + _output_text(result.stderr)
+        ).strip()
         error = '' if result.returncode == 0 else 'steamcmd-error'
         ok = result.returncode == 0
-    except subprocess.TimeoutExpired:
-        output = ''
+    except subprocess.TimeoutExpired as exc:
+        raw_output = (
+            _output_text(exc.stdout) + '\n' + _output_text(exc.stderr)
+        ).strip()
+        logger.error(
+            'PZ server update timed out after %.0f seconds.', UPDATE_TIMEOUT
+        )
         error = 'timeout'
         ok = False
-    except OSError:
-        output = ''
+    except OSError as exc:
+        raw_output = ''
+        logger.error('Could not run SteamCMD for the PZ server update: %s', exc)
         error = 'steamcmd-error'
         ok = False
+    except Exception:  # noqa: BLE001 - never leave the update stuck in running
+        raw_output = ''
+        logger.exception('Unexpected error during the PZ server update')
+        error = 'steamcmd-error'
+        ok = False
+
+    if raw_output:
+        _log_steamcmd_output(raw_output)
+    output = raw_output[-4000:]
 
     if ok:
         with _LOCK:
             _CACHE.clear()
+        logger.info(
+            'PZ server update finished successfully (branch=%s, build=%s).',
+            branch_label, installed_build() or 'unknown',
+        )
+    else:
+        logger.error(
+            'PZ server update failed (branch=%s, error=%s).',
+            branch_label, error,
+        )
     with _UPDATE_LOCK:
         _UPDATE_STATE.update({
             'running': False,
@@ -274,6 +340,10 @@ def start_update_async(servername: str | None = None) -> dict:
         }
         state = dict(_UPDATE_STATE)
     branch = _branch(servername)
+    logger.info(
+        'PZ server update requested (branch=%s, install=%s).',
+        branch or 'public', _install_dir() or 'unknown',
+    )
     threading.Thread(
         target=_run_update, args=(branch,), name='pz-update', daemon=True
     ).start()

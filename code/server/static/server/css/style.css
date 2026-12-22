@@ -116,14 +116,9 @@ body::before {
 }
 .brand:hover { text-decoration: none; }
 .brand-mark {
-  width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px;
-  background: linear-gradient(135deg, var(--accent-2), var(--accent));
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 8px rgba(143,181,55,.4);
-  position: relative;
-}
-.brand-mark::after {           /* grim cross/skull hint, no artwork */
-  content: ""; position: absolute; inset: 8px; border: 2px solid rgba(0,0,0,.35);
-  border-radius: 3px; border-top-color: transparent;
+  width: 30px; height: 30px; flex: 0 0 auto; display: block;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(143,181,55,.4);
 }
 .brand-name { font-size: .98rem; }
 .brand-sub { display: block; font-size: .72rem; color: var(--text-dim); font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
@@ -144,6 +139,11 @@ body::before {
 
 /* Sidebar footer: user + logout */
 .sidebar-footer { margin-top: auto; padding-top: .9rem; border-top: 1px solid var(--border); }
+.sidebar-app-version { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; padding: 0 .45rem .55rem; }
+.sidebar-app-version .app-version-label { font-size: .72rem; color: var(--text-dim); letter-spacing: .04em; }
+.sidebar-app-version .badge { font-size: .62rem; text-decoration: none; }
+.sidebar-app-version .badge:hover,
+.server-status a.badge:hover { filter: brightness(1.15); text-decoration: none; }
 .user-chip { display: flex; align-items: center; gap: .6rem; padding: .35rem .45rem .7rem; }
 .avatar {
   width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%;
@@ -1502,6 +1502,8 @@ dialog.modal .modal-actions { justify-content: flex-end; }
 .pzu-steam-badges { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
 .pzu-steam-badges .badge { font-size: .65rem; }
 .pz-runtime-val.is-warn { color: var(--warn); }
+.pz-update-output { margin: .5rem 0 0; padding: .5rem .6rem; max-height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--mono); font-size: .72rem; line-height: 1.35; }
+.pz-update-output[hidden] { display: none; }
 .mod-history-summary { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .6rem; }
 .mod-history-details { margin: .35rem 0; }
 .mod-history-details > summary { cursor: pointer; font-weight: 600; font-size: .84rem; }
